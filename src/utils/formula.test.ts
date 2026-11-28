@@ -162,3 +162,10 @@ test('the Requests margin and the Limits coefficient are each resource own', () 
     'the CPU keeps the margin of the system'
   );
 });
+
+test('a basis of one percentile writes the Requests from that percentile alone', () => {
+  const lines = moduleFormulaLines({ ...form, rec_caliber: 'P95' }, previewWords);
+  const requests = plain(lines.find(item => item.label === 'CPU Requests')!.tokens);
+  assert.ok(requests.startsWith('CPU Requests = P95 ÷ 0.9'), requests);
+  assert.ok(!requests.includes('max'), 'MAX is not in the line');
+});

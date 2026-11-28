@@ -562,81 +562,71 @@ const local = {
       openEffect: 'Effect report'
     },
     rule: {
-      listTitle: 'Fixed formula results',
-      listHelp:
-        'The replicas each module needs and the CPU and memory Requests of one Pod, worked out by a fixed formula from the P90, P95 and P99 of the real use, with no forecast in it. It is a source of its own next to the algorithm forecasts, and each module follows one of the two. Each module has its newest calculation, the source it follows and how far the decision has gone.',
-      keyword: 'Search module, namespace, workload',
-      empty: 'No modules',
-      retry: 'Retry',
+      calcTitle: 'Recommendation mode calculation',
+      basisTag: 'basis {basis}',
+      calcAt: 'real use over {period}, calculated {at}',
+      notActedOn: 'Shown only, the operator and admission do not act on it: {why}',
+      calcField: 'Field',
+      calcRecommended: 'Recommended',
+      calcFrom: 'Worked out from',
+      cpuLimit: 'CPU Limits',
+      memoryLimit: 'Memory Limits',
+      fromRequests:
+        'basis {basis}: use of one Pod (held for the sustain window when one is set) {use}; the percentile of the basis over its target share, plus the margin',
+      fromLimits: 'P99 use of one Pod x the Limits coefficient, not below the recommended Requests',
+      fromReplicas:
+        'basis {basis}: the summed use of all Pods over the Requests of one Pod (and the Limits guard), within the replica bounds of the module',
+      noFigures: 'No usable calculation: the replicas and resources stay as they are: {why}',
       loadFailed: 'Could not be read',
-      disabled: 'disabled',
-      detail: 'Dispatch detail',
-      colName: 'Module',
-      colSource: 'Decision source',
-      colReplicasNow: 'Replicas now',
-      colReplicasNeed: 'Replicas needed',
-      colCertain: 'Confidence',
-      colPeriod: 'Period',
-      colChecked: 'Last calculated',
       certain: 'Usable',
       uncertain: 'Not certain',
       mode: 'Mode',
       state: 'Decision progress',
       cpuRequest: 'CPU Requests',
       memoryRequest: 'Memory Requests',
-      colCpu: 'CPU Requests (now → needed)',
-      colMemory: 'Memory Requests (now → needed)',
-      replicasOutranked:
-        'The replicas did not take the result of the formula: a source that ranks higher decides them ({source}: a fixed count, a fixed period, the bypass). The CPU and memory Requests of a Pod are not affected.',
       source_algorithm: 'Algorithm forecast',
-      source_rule: 'Fixed formula',
+      source_rule: 'Recommendation mode',
       mode_observe: 'Observe',
       mode_recommend: 'Recommend',
       mode_admission: 'Admission',
       mode_auto: 'Auto',
-      state_not_followed: 'Formula not followed',
+      state_not_followed: 'Not in the recommendation mode',
       state_observe_only: 'Observe only',
-      state_unavailable: 'No usable calculation',
+      state_unavailable: 'No calculation to act on',
       state_pending: 'Waiting to be taken',
       state_recommended: 'Recommended',
       state_admission: 'Applied at admission',
       state_waiting_operator: 'Waiting for the Operator',
       state_executed: 'Done by the Operator',
-      stateNote_not_followed:
-        'The module follows the algorithm forecasts; the result of the formula is shown for comparison and decides nothing.',
+      stateNote_not_followed: 'The module is not in the recommendation mode now.',
       stateNote_observe_only:
-        'The module is in observe mode: the formula is calculated and shown, nothing is recommended and the cluster is not touched.',
+        'The module only observes: it is calculated and shown, no recommendation is made and the cluster is not changed.',
       stateNote_unavailable:
-        'The module follows the formula but there is no calculation it can take (none yet, too old or not certain); the algorithm forecasts decide.',
+        'There is no calculation to act on (none yet, too old, the basis just changed, or not certain): the replicas and resources stay as they are.',
       stateNote_pending: 'The calculation is made; the next run of the module takes it into a recommendation.',
       stateNote_recommended:
-        'The recommendation took the result of the formula; in the recommend mode it is only shown and nothing is written to the cluster.',
+        'The recommendation took the calculation; Recommend only shows it and writes nothing to the cluster.',
       stateNote_admission:
-        'The recommendation took the result of the formula; the CPU and memory of a Pod are written when the Pod is admitted, and the platform does not scale the replicas.',
+        'The recommendation took the calculation; admission writes the CPU and memory of a Pod when it is created or updated, and the platform does not scale the replicas.',
       stateNote_waiting_operator:
-        'The recommendation took the result of the formula; the Operator will scale to it and has not reported an action on it yet.',
-      stateNote_executed: 'The recommendation took the result of the formula and the Operator acted on it.',
+        'The recommendation took the calculation; the operator scales to it, and has reported no action yet.',
+      stateNote_executed: 'The recommendation took the calculation and the operator has acted on it.',
       modeEffect_observe: 'Observe: calculates and records; nothing is recommended and the cluster is not touched.',
       modeEffect_recommend:
         'Recommend: a recommendation is made and shown, nothing is written to the cluster; a person decides whether to apply it to the module.',
       modeEffect_admission:
         'Admission: the CPU and memory Requests of a Pod are written at admission as recommended; the replicas are not changed by the platform.',
       modeEffect_auto:
-        'Auto: the Operator scales the replicas to the recommendation; the Requests of a Pod are still written at admission.',
+        'Auto: the operator adjusts the replicas from the recommendation; admission writes the CPU and memory of a Pod, and an operator started with --adjust-pod-spec writes them on the workload too.',
       dispatchTitle: 'Dispatch detail',
-      secSource: 'Decision source and mode',
-      secCompare: 'What the two sources say',
+      secSource: 'Decision mode and run mode',
       secPath: 'From calculation to execution',
       module: 'Module',
-      followsSource: 'Follows',
+      followsSource: 'Decision mode',
       now: 'Now',
-      difference: 'Difference',
       replicas: 'Replicas',
-      basis:
-        'Basis: the use of one Pod over {period}, CPU P90 {p90}, P95 {p95}, P99 {p99}; memory P90 {m90}, P95 {m95}, P99 {m99}; calculated at {at}.',
-      notCertain: 'This calculation is not certain ({why}) and is not taken by the module.',
       noCalculation: 'Nothing has been calculated yet: press Calculate now, or wait for the scheduled calculation.',
-      step_calculated: 'Formula calculated',
+      step_calculated: 'Calculated',
       step_taken: 'Recommendation took it',
       step_mode: 'Mode writes it to the cluster',
       step_executed: 'Operator acted',
@@ -650,24 +640,7 @@ const local = {
       fromTo: 'Replicas',
       result: 'Result',
       reason: 'Reason',
-      calculate: 'Calculate now',
-      stripTitle: 'Recommendation mode (background)',
-      stripReplicas: 'Replicas',
-      stripCpu: 'CPU Requests',
-      stripMemory: 'Memory Requests',
-      stripAt: 'assessed {at}',
-      stripOpen: 'Open the recommendations',
-      stripNone:
-        'The background has made no recommendation-mode calculation of this module yet (every 10 minutes, for an enabled module).',
-      stripNote:
-        'The fixed formula the background makes on a schedule. It is independent of the analysis below, which asks Prometheus now; read this line while that one is slow.',
-      switchToRule: 'Follow the fixed formula',
-      switchToAlgorithm: 'Follow the algorithm forecasts',
-      switchConfirmRule:
-        'From now on the replicas and the CPU and memory Requests of a Pod are those of the fixed formula (the mode {mode} says how far it goes, and the bounds on the replicas hold as before). Change it?',
-      switchConfirmAlgorithm:
-        'From now on the replicas and the CPU and memory Requests of a Pod are decided by the algorithm forecasts. Change it?',
-      switched: 'The module now follows {source}'
+      calculate: 'Calculate now'
     },
     overprovision: {
       basisRaw1: 'raw {v}',
@@ -1137,6 +1110,19 @@ const local = {
       points: 'Points',
       colCpuLimit: 'CPU Limits',
       colMemLimit: 'Memory Limits',
+      resourcesPending: '{n} modules are still being read',
+      figurePending: 'Reading',
+      figureNoMetric: 'No metric bound',
+      figureFailed: 'Read failed',
+      nodeType: 'Node type',
+      nodeTypeHelp:
+        'The kind of node the recommended Pod suits, from its memory over its CPU: at or above the GiB per core of the system parameter "analysis.node_memory_heavy_gib_per_core" a memory-intensive node, below it a CPU-intensive one. With node pools configured it also names the pool whose nodes the Pod leaves least unused.',
+      nodeKind_cpu: 'CPU-intensive nodes',
+      nodeKind_memory: 'Memory-intensive nodes',
+      nodeBasis:
+        'recommended Pod at {basis}: {cpu}, {memory}, {ratio} GiB per core (memory-intensive from {threshold})',
+      nodePool: 'node pool {name}: {n} Pods per node, {percent}% of the resources used',
+      nodeNoPool: 'no node pool configured',
       resourcesFailed: 'Requests and limits could not be read',
       noModuleChosen: 'No module is chosen: pick one in the module list of the resource dashboard.',
       detailPageTitle: 'Module resource analysis',
@@ -2579,14 +2565,6 @@ const local = {
         descRecommend:
           'The recommendation mode follows the fixed formula, no forecast. A background task works the result out of the real use (P90, P95, P99, MAX) on a schedule and stores it; the operator and admission read it, nobody has to open the resource dashboard.',
         recommendTitle: 'How it is worked out',
-        recommendStep1:
-          'It reads the real CPU and memory use of the module over the last stretch and takes the P90, P95, P99 and the maximum.',
-        recommendStep2:
-          'With the target shares and margins of "Coefficients" it works out the CPU and memory Requests of one Pod; the Limits are the use times a multiple.',
-        recommendStep3:
-          'The total use of all the Pods over the Requests of one Pod gives the recommended replicas, and how many more or fewer than now.',
-        recommendStep4:
-          'With too little data the result is marked uncertain and the operator does not follow it; read the result and its reasons under Recommendations and Execution > Resource Recommendations.',
         triggerRulesTitle: 'How a trigger is worked out',
         triggerRule1:
           'At every check each trigger reduces its metric over the last N minutes with its statistic (latest, average, maximum, minimum, or P90, P95, P99) to one figure and compares it with the threshold; which metric, which statistic and which threshold are written in the sentence of each trigger.',
@@ -2613,6 +2591,35 @@ const local = {
           'The run mode is Admission: when a workload is created or updated, admission puts the Node Selector of the recommended pool on the Pod.',
         nodePoolNote_auto:
           'The run mode is Auto: besides admission, an operator started with --adjust-pod-spec writes the Node Selector of the recommended pool on the workload, which rolls its Pods.',
+        sectionCoeffForecast: 'Coefficients of the forecast mode',
+        descCoeffForecast:
+          'For the forecast only: how the forecast peak becomes the replicas and the CPU and memory of one Pod. The recommendation mode has coefficients of its own; neither touches the other.',
+        sectionCoeffRule: 'Coefficients of the recommendation mode',
+        descCoeffRule:
+          'For the fixed formula of the recommendation mode only: pick the basis, then the target shares, margins and Limits coefficients below make the result; a 0 follows the system setting. The resource dashboard analyses this module with the same coefficients.',
+        recCaliber: 'Basis',
+        recCaliberHint:
+          'Which percentile of the real use the recommended figures come from. MAX: P90, P95 and P99 each ask for a Requests, the largest is taken; P90, P95 or P99: that percentile alone. The Limits and the replicas use the same basis.',
+        caliber_MAX: 'MAX (the largest need of P90, P95 and P99)',
+        caliber_P90: 'P90',
+        caliber_P95: 'P95',
+        caliber_P99: 'P99',
+        caliberNote_MAX:
+          'Recommended Requests = the largest of the needs of P90, P95 and P99; the replicas take the most the three ask for. An over-provisioned resource is never raised, a short one never lowered.',
+        caliberNote_P90:
+          'Recommended Requests = P90 use over the P90 target share (plus the margin); the replicas by P90. Saves resources, the tail is borne by the Limits.',
+        caliberNote_P95:
+          'Recommended Requests = P95 use over the P95 target share (plus the margin); the replicas by P95.',
+        caliberNote_P99:
+          'Recommended Requests = P99 use over the P99 target share (plus the margin); the replicas by P99. Safer, holds more resources.',
+        recommendStep1:
+          'It reads the real CPU and memory use of the module over the recommendation period and takes the P90, P95 and P99.',
+        recommendStep2:
+          'With the basis and the target shares and margins below it works out the Requests of one Pod; after an OOM kill or CPU throttling not below the safety floor. Limits = P99 use x the Limits coefficient, not below the Requests.',
+        recommendStep3:
+          'The summed use of all Pods at the same basis over the Requests of one Pod (and the Limits guard) gives the recommended replicas and how many to add or remove, within the replica bounds of the module.',
+        recommendStep4:
+          'Made in the background on a schedule and stored. With too little data the result is marked uncertain: the figures are shown and neither the operator nor admission acts on them; with none at all the workload keeps what it has, no fallback default stands in. Read it under Recommendations and Execution > Resource Recommendations.',
         groupStrategy: 'Decision mode and strategies',
         groupStrategyDesc:
           'Pick what decides the replicas and the resources: the forecast, the recommendation mode, or one of the three strategies (time periods, metric triggers, a fixed count).',
@@ -2706,46 +2713,16 @@ const local = {
         capPeriodTotal: 'No period: a product of settings.',
         capReplicasMin: 'least replicas',
         capReplicasMax: 'most replicas',
-        coeffGroupForecast: 'Forecast recommendation (CPU, memory, replicas)',
-        coeffGroupRequests: 'Resource dashboard: recommended Requests',
-        coeffGroupLimits: 'Resource dashboard: recommended Limits and replicas',
-        coeffGroupForecastNote:
-          'The input is the peak the forecast gives; the result is the forecast recommendation of CPU, memory and replicas, which admission and the operator use.',
+        coeffGroupRequests: 'Recommended Requests',
+        coeffGroupLimits: 'Recommended Limits and replicas',
         coeffGroupRequestsNote:
-          'The input is the use measured in Prometheus (P90, P95, P99); the result is the recommended Requests of the resource dashboard.',
-        coeffGroupLimitsNote:
-          'The input is the measured P99; the result is the recommended Limits and replicas of the resource dashboard.',
-        coeffGroupOtherNote:
-          'Corrects the error of the forecast itself and only works on the dynamic replicas; the floor coefficient sits with the floor values under the floor and cap of the recommendation.',
+          'The input is the use measured in Prometheus (P90, P95, P99); the result is the recommended Requests.',
+        coeffGroupLimitsNote: 'The input is the measured P99; the result is the recommended Limits and replicas.',
         coeffFloorSwitch: 'Floor from the stated request',
         floorNote:
           'Now: stated Pod CPU request {stated} m x {ratio} = {byRatio} m, against the CPU floor value {fixed} m, the lower bound is the larger, {floor} m. Memory is the same.',
         floorNoteNoRequest:
           'The stated Pod request (under capacity and replicas) is not entered, so this floor does nothing now.',
-        matrixTitle: 'Which coefficients make each result',
-        matrixForecast: 'Forecast recommendation (input: the predicted peak)',
-        matrixBoard: 'Resource dashboard (input: the measured use)',
-        matrixRow_cpuRequests: 'CPU Requests',
-        matrixRow_memoryRequests: 'Memory Requests',
-        matrixRow_cpuLimits: 'CPU Limits',
-        matrixRow_memoryLimits: 'Memory Limits',
-        matrixRow_replicas: 'Replicas',
-        matrixForecast_cpuRequests:
-          'predicted peak x recommendation coefficient / capacity reserve coefficient, then held by the floor and the cap',
-        matrixForecast_memoryRequests: 'as CPU; after an OOM kill also not below the OOM floor',
-        matrixForecast_cpuLimits: 'final Requests x CPU limit factor (written at admission only)',
-        matrixForecast_memoryLimits: 'final Requests x memory limit factor (written at admission only)',
-        matrixForecast_replicas:
-          'ceil(predicted peak x recommendation coefficient / safe capacity of a Pod); a measured shortfall (within the cap) replaces the recommendation coefficient',
-        matrixBoard_cpuRequests:
-          'max(P90 / P90 target share, P95 / P95 target share, P99 / P99 target share) x (1 + CPU Requests margin)',
-        matrixBoard_memoryRequests:
-          'as CPU with the memory Requests margin; after an OOM kill also not below the OOM floor',
-        matrixBoard_cpuLimits: 'max(recommended Requests, P99 x CPU Limits coefficient)',
-        matrixBoard_memoryLimits: 'max(recommended Requests, P99 x memory Limits coefficient)',
-        matrixBoard_replicas:
-          'from the recommended Requests, then not below the total P99 use / (Pod Limits x peak share limit)',
-        coeffGroupOther: 'Forecast shortfall',
         coeffOomMoved:
           'The OOM protection coefficient and the OOM calculation coefficients are set under "OOM protection" below, the JVM pressure under "JVM pressure".',
         coeffP90: 'P90 target share',
@@ -2879,7 +2856,7 @@ const local = {
         descData:
           'How much history is read, how far ahead it forecasts, the step the data is put on and the floor of the data quality.',
         descMetrics:
-          'The metrics the forecast and the recommendation are calculated from (the algorithm metrics); several can be added and their queries previewed.',
+          'The metrics the forecast and the recommendation are calculated from; several can be added and their queries previewed.',
         descBoard:
           'Metrics that are only shown (the charts and cards of the resource dashboard); no algorithm reads them.',
         descPeriods:
@@ -2890,9 +2867,6 @@ const local = {
           'How long a recommendation is valid and the algorithm score below which it is no longer taken; what happens after it expires or is not taken is in the "?" of each.',
         descPace:
           'How many replicas one action adds or removes and how long to wait since the last action in that direction. It holds over the whole run cycle (normal scaling and the fallback), with no time-of-day distinction; 0 = no limit. The pace limits how fast, the replica bounds limit how many: they do not overlap.',
-        descCoeff:
-          'The coefficients the recommendation, the capacity and the replicas are worked out with, set for each module; press the "?" beside one for its definition, what it does, its formula, an example and where it applies. The formulas below change as you type.',
-        sectionCoeff: 'Calculation coefficients',
         coeffReserve: 'Capacity reserve coefficient',
         coeffReserveHint:
           'The most of the capacity of a Pod (its request) that is used, 0.1 to 1; empty or 0 counts as 1 (nothing held back). The recommendation is the result divided by the capacity reserve coefficient: 0.8 leaves 20% free, and the CPU and memory recommended are (predicted peak x recommendation coefficient) / 0.8; in the dynamic replicas the capacity of a Pod is its request x this coefficient. 0.8 is only an example: the value here is what is read.',
@@ -3195,6 +3169,18 @@ const local = {
         range: 'Window'
       },
       recommendations: {
+        specVersion: 'Pod spec version',
+        specVersionTag: 'Spec v{version}',
+        specHeld: 'Spec held',
+        specHeldTip:
+          'The forecast differs from the spec in force by less than {percent}% (or a decrease waits until the spec has stood {hours} hours): the Pod spec is unchanged.',
+        specChanged: 'Spec updated',
+        history: 'Snapshot history',
+        replicasHint: 'Replicas (scaling)',
+        specHint: 'Pod spec (admission)',
+        source_rule: 'Recommendation mode',
+        advisory: 'Shown only',
+        dispatch: 'Dispatch',
         nodePool: 'Node pool',
         nodePoolHelp:
           'The node pool in which the Pod of this recommendation (its CPU and memory) leaves the nodes with the least unused. Only for a module that recommends a node pool; the run mode decides whether it is moved there: admission puts the Node Selector on a new Pod, and in auto mode an operator started with --adjust-pod-spec writes it on the workload.',
@@ -3777,6 +3763,8 @@ const local = {
         openSnapshot: 'Recommendation no. {version}'
       },
       fallbacks: {
+        reason_rule_unavailable: 'No calculation of the recommendation mode',
+        reason_rule_uncertain: 'The recommendation calculation is not certain',
         title: 'Fallback and degradation records',
         help: 'Degradation: the forecast, the data or the decision service is not usable, so a safe preset runs (a degradation starts at its first degraded snapshot and ends at the next healthy one). Rollback: a change that was decided was not applied and the workload stays on the configuration that was valid before. Each record says why, from which configuration to which, what became of it and when.',
         empty: 'No degradation or rollback records.',
@@ -3989,6 +3977,10 @@ const local = {
         deleteConfirm: 'Deleting a source also deletes the history collected for it.'
       },
       need: {
+        calcNeeded: 'Calculated need',
+        ruleBasis: 'Recommendation mode calculation',
+        helpRule:
+          'Needed is what the newest calculation of the recommendation mode asks for (before the bounds of the module); Recommended is after the bounds and the rounding. Its basis is in the recommendation detail under the calculation.',
         title: 'Need compared',
         conservative: 'conservative ({what})',
         conservativeHelp:
@@ -4784,7 +4776,7 @@ const local = {
           'The module samples every {step}s, finer than the {query}s query step of the metric template "{name}", and finer data cannot be made from coarser samples: set the module step to {query}s or a multiple of it, or set the step of that template to {step}s or finer',
         stepMultiple:
           'The module step ({step}s) must be a whole multiple of the {query}s query step of the metric template "{name}": change one of them',
-        title: 'Algorithm metrics',
+        title: 'Calculation metrics',
         preview: 'Preview',
         empty: 'The module has no metrics yet. Add a metric template; a metric that is not added takes no part.',
         add: 'Add a metric template',

@@ -47,17 +47,16 @@ export function fetchGetOverprovisionClusters() {
   });
 }
 
-/** the requests and limits of one Pod of every enabled module, each asked of Prometheus now */
-export function fetchGetOverprovisionResources(wait?: UntilAnsweredOptions) {
-  return untilAnswered(
-    () =>
-      request<Api.Overprovision.ResourceList>({
-        url: `${base}/overprovision/resources`,
-        method: 'get',
-        headers: { 'X-Silent-Error': '1' }
-      }),
-    { retryGatewayCut: true, ...wait }
-  );
+/**
+ * the requests and limits of one Pod of every module, asked of Prometheus: what has been read is answered at once, the modules still being read are marked pending (`pending` counts them)
+ * and are in a later answer
+ */
+export function fetchGetOverprovisionResources() {
+  return request<Api.Overprovision.ResourceList>({
+    url: `${base}/overprovision/resources`,
+    method: 'get',
+    headers: { 'X-Silent-Error': '1' }
+  });
 }
 
 /** the periodic AI advice of the dashboard: the task, the newest report and the newest run (a failed one is seen beside the report before it) */

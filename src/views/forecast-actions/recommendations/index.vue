@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import RecommendationExplain from '@/components/business/recommendation-explain.vue';
+import RuleDispatchModal from '@/components/business/rule-dispatch-modal.vue';
 import SnapshotHistoryModal from '@/components/business/snapshot-history-modal.vue';
 import { useForecastModules } from '@/hooks/business/use-forecast-modules';
 import { usePagedList } from '@/hooks/business/use-paged-list';
@@ -111,13 +112,43 @@ function source(value: string, set: boolean, text: string) {
     : h(NTag, { size: 'small', bordered: false }, { default: () => t('page.forecast.recommendations.keepOriginal') });
 }
 
+/** what decided a recommendation, in words: the modes of the module form */
+function decisionName(mode: string) {
+  const names: Record<string, string> = {
+    algorithm: 'algorithm',
+    recommend: 'recommend',
+    'strategy:periods': 'periods',
+    'strategy:triggers': 'triggers',
+    'strategy:fixed_replicas': 'fixed',
+    none: 'none'
+  };
+  return t(`page.forecast.modules.decision_${names[mode] ?? 'none'}`);
+}
+const dispatchModule = ref(0);
+
 const columnMap: Record<string, any> = {
   module: {
     title: t('page.forecast.modules.name'),
     key: 'module',
-    width: 150,
+    width: 220,
     resizable: true,
-    render: (row: Api.Forecast.Recommendation) => moduleName(row.module_id)
+    // the name, what decided the recommendation, and whether it is only to be looked at
+    render: (row: Api.Forecast.Recommendation) =>
+      h(NSpace, { size: 4, align: 'center', wrap: true }, () => [
+        h('span', moduleName(row.module_id)),
+        row.decision_mode
+          ? h(
+              NTag,
+              { size: 'small', bordered: false, type: row.decision_mode === 'recommend' ? 'success' : 'info' },
+              () => decisionName(row.decision_mode)
+            )
+          : null,
+        row.advisory
+          ? h(NTag, { size: 'small', bordered: false, type: 'warning', title: row.advisory_reason }, () =>
+              t('page.forecast.recommendations.advisory')
+            )
+          : null
+      ])
   },
   version: {
     title: t('page.forecast.recommendations.version'),
@@ -226,7 +257,11 @@ const columnMap: Record<string, any> = {
   operate: {
     title: t('common.operate'),
     key: 'operate',
-    width: operateWidth([t('page.forecast.recommendations.explain'), t('page.forecast.recommendations.history')]),
+    width: operateWidth([
+      t('page.forecast.recommendations.explain'),
+      t('page.forecast.recommendations.history'),
+      t('page.forecast.recommendations.dispatch')
+    ]),
     fixed: 'right',
     align: 'center',
     render: (row: Api.Forecast.Recommendation) =>
@@ -236,7 +271,15 @@ const columnMap: Record<string, any> = {
         ),
         h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => openSnapshots(row) }, () =>
           t('page.forecast.recommendations.history')
-        )
+        ),
+        // the calculation of the recommendation mode and how far it has gone to the cluster
+        row.decision_mode === 'recommend'
+          ? h(
+              NButton,
+              { size: 'tiny', type: 'info', secondary: true, onClick: () => (dispatchModule.value = row.module_id) },
+              () => t('page.forecast.recommendations.dispatch')
+            )
+          : null
       ])
   }
 };
@@ -348,6 +391,13 @@ onMounted(async () => {
       :module-id="historyOf"
       :module-name="historyOf ? moduleName(historyOf) : ''"
       @update:show="value => !value && (historyOf = null)"
+    />
+    <RuleDispatchModal
+      v-if="dispatchModule"
+      :show="true"
+      :module-id="dispatchModule"
+      @update:show="value => !value && (dispatchModule = 0)"
+      @changed="list.reload()"
     />
   </div>
 </template>

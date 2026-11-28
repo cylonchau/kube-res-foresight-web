@@ -123,6 +123,13 @@ const modeOptions = computed(() =>
     value
   }))
 );
+/** the basis of the recommendation mode: MAX (stored empty) or one percentile alone */
+const caliberOptions = computed(() =>
+  (['', 'P90', 'P95', 'P99'] as const).map(value => ({
+    label: t(`page.forecast.modules.caliber_${value || 'MAX'}`),
+    value
+  }))
+);
 const predictModeOptions = computed(() =>
   (['dynamic', 'fixed', 'none'] as const).map(value => ({
     label: t(`page.forecast.modules.predictMode_${value}`),
@@ -249,6 +256,7 @@ function emptyForm() {
     periods_enabled: false,
     triggers_enabled: false,
     node_pool_enabled: false,
+    rec_caliber: '' as Api.Forecast.Module['rec_caliber'],
     decision_source: 'algorithm' as 'algorithm' | 'rule',
     headroom_ratio: 1,
     limit_cpu_ratio: 0,
@@ -326,6 +334,19 @@ const coefficientLines = computed(() => {
     keepsNeed: ''
   });
 });
+
+/** the formulas of the forecast mode, and those of the recommendation mode (the Requests and Limits of its percentiles), each shown with its own coefficients */
+const recommendLabels = computed(() =>
+  ['formulaCpuRequests', 'formulaMemoryRequests', 'formulaCpuLimits', 'formulaMemoryLimits'].map(key =>
+    t(`page.forecast.modules.${key}`)
+  )
+);
+const forecastLines = computed(() =>
+  coefficientLines.value.filter(line => !recommendLabels.value.includes(line.label))
+);
+const recommendModeLines = computed(() =>
+  coefficientLines.value.filter(line => recommendLabels.value.includes(line.label))
+);
 
 /** what the system settings say where a module leaves a share at 0: read once, shown in the examples of the "?" (0 = not read) */
 const system = reactive({ p90: 0, p95: 0, p99: 0, limitFactor: 0, limitGuard: 0, sustain: 0 });
@@ -606,9 +627,6 @@ const boundsNote = computed(() => {
   if (!(min > 0)) return `${m('boundsFixed', { min: 0, max })}`;
   return m('boundsFixed', { min, max });
 });
-
-/** the rows of the table that says which coefficient makes which result, in the two calculations */
-const coeffMatrixRows = ['cpuRequests', 'memoryRequests', 'cpuLimits', 'memoryLimits', 'replicas'] as const;
 
 /** the floor coefficient with the figures of the form: the stated Pod request times it, against the fixed floor value, the larger is the lower bound */
 const floorNote = computed(() => {
@@ -905,6 +923,7 @@ function payloadFromForm(): Api.Forecast.ModulePayload {
     periods_enabled: form.periods_enabled,
     triggers_enabled: form.triggers_enabled,
     node_pool_enabled: form.node_pool_enabled,
+    rec_caliber: form.rec_caliber,
     decision_source: form.decision_source,
     headroom_ratio: form.headroom_ratio,
     limit_cpu_ratio: form.limit_cpu_ratio,
@@ -1820,14 +1839,12 @@ onMounted(() => {
           </div>
         </section>
 
-        <section v-if="modeKey === 'algorithm' || modeKey === 'recommend'" class="mod-sec">
+        <section v-if="modeKey === 'algorithm'" class="mod-sec">
           <div class="mod-sec-title">
-            <span>{{ t('page.forecast.modules.sectionCoeff') }}</span>
+            <span>{{ t('page.forecast.modules.sectionCoeffForecast') }}</span>
           </div>
-          <div class="mod-sec-desc">{{ t('page.forecast.modules.descCoeff') }}</div>
+          <div class="mod-sec-desc">{{ t('page.forecast.modules.descCoeffForecast') }}</div>
           <NForm :model="form" label-placement="top">
-            <div class="sub-title">{{ t('page.forecast.modules.coeffGroupForecast') }}</div>
-            <div class="group-note">{{ t('page.forecast.modules.coeffGroupForecastNote') }}</div>
             <NFormItem>
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffReserve')" :doc="docOf('reserve')" />
@@ -1840,6 +1857,40 @@ onMounted(() => {
               </template>
               <NInputNumber v-model:value="form.headroom_ratio" :min="1" :max="10" :step="0.05" class="w-full" />
             </NFormItem>
+            <NFormItem>
+              <template #label>
+                <ParamLabel :label="t('page.forecast.modules.coeffShortfall')" :doc="docOf('shortfall')" />
+              </template>
+              <NInputNumber v-model:value="form.max_shortfall" :min="0.05" :max="0.9" :step="0.05" class="w-full" />
+            </NFormItem>
+          </NForm>
+          <div class="live-note">{{ t('page.forecast.modules.coeffOomMoved') }}</div>
+          <div class="coeff-preview">
+            <div class="coeff-preview-title">{{ t('page.forecast.modules.coeffPreview') }}</div>
+            <FormulaView :lines="forecastLines" />
+          </div>
+        </section>
+
+        <section v-if="modeKey === 'recommend'" class="mod-sec">
+          <div class="mod-sec-title">
+            <span>{{ t('page.forecast.modules.sectionCoeffRule') }}</span>
+          </div>
+          <div class="mod-sec-desc">{{ t('page.forecast.modules.descCoeffRule') }}</div>
+          <NForm :model="form" label-placement="top">
+            <NFormItem>
+              <template #label>
+                <span class="inline-flex items-center gap-4px">
+                  {{ t('page.forecast.modules.recCaliber') }}
+                  <IconTooltip icon="mdi-help-circle" placement="top">
+                    <div class="max-w-420px leading-22px">{{ t('page.forecast.modules.recCaliberHint') }}</div>
+                  </IconTooltip>
+                </span>
+              </template>
+              <NSelect v-model:value="form.rec_caliber" :options="caliberOptions" />
+            </NFormItem>
+            <div class="live-note form-note">
+              {{ t(`page.forecast.modules.caliberNote_${form.rec_caliber || 'MAX'}`) }}
+            </div>
             <div class="sub-title">{{ t('page.forecast.modules.coeffGroupRequests') }}</div>
             <div class="group-note">{{ t('page.forecast.modules.coeffGroupRequestsNote') }}</div>
             <NFormItem>
@@ -1931,38 +1982,10 @@ onMounted(() => {
               </template>
               <NInputNumber v-model:value="form.rec_limit_guard" :min="0" :max="1" :step="0.05" class="w-full" />
             </NFormItem>
-            <div class="sub-title">{{ t('page.forecast.modules.coeffGroupOther') }}</div>
-            <div class="group-note">{{ t('page.forecast.modules.coeffGroupOtherNote') }}</div>
-            <NFormItem>
-              <template #label>
-                <ParamLabel :label="t('page.forecast.modules.coeffShortfall')" :doc="docOf('shortfall')" />
-              </template>
-              <NInputNumber v-model:value="form.max_shortfall" :min="0.05" :max="0.9" :step="0.05" class="w-full" />
-            </NFormItem>
           </NForm>
-          <div class="live-note">{{ t('page.forecast.modules.coeffOomMoved') }}</div>
-          <div class="coeff-matrix">
-            <div class="order-title">{{ t('page.forecast.modules.matrixTitle') }}</div>
-            <table>
-              <thead>
-                <tr>
-                  <th></th>
-                  <th>{{ t('page.forecast.modules.matrixForecast') }}</th>
-                  <th>{{ t('page.forecast.modules.matrixBoard') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in coeffMatrixRows" :key="row">
-                  <th>{{ t(`page.forecast.modules.matrixRow_${row}`) }}</th>
-                  <td>{{ t(`page.forecast.modules.matrixForecast_${row}`) }}</td>
-                  <td>{{ t(`page.forecast.modules.matrixBoard_${row}`) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
           <div class="coeff-preview">
             <div class="coeff-preview-title">{{ t('page.forecast.modules.coeffPreview') }}</div>
-            <FormulaView :lines="coefficientLines" />
+            <FormulaView :lines="recommendModeLines" />
           </div>
         </section>
 
@@ -2712,40 +2735,6 @@ onMounted(() => {
   font-size: 12px;
   line-height: 18px;
   opacity: 0.7;
-}
-
-.coeff-matrix {
-  margin: 4px 0 10px;
-  padding: 8px 12px;
-  border: 1px dashed rgba(128, 128, 128, 0.4);
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 20px;
-  overflow-x: auto;
-}
-
-.coeff-matrix table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.coeff-matrix th,
-.coeff-matrix td {
-  padding: 4px 8px;
-  border-top: 1px solid rgba(128, 128, 128, 0.2);
-  text-align: left;
-  vertical-align: top;
-}
-
-.coeff-matrix thead th {
-  border-top: 0;
-  font-weight: 600;
-  opacity: 0.8;
-}
-
-.coeff-matrix tbody th {
-  white-space: nowrap;
-  font-weight: 600;
 }
 
 .coeff-preview-title {

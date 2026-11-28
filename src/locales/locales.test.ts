@@ -72,3 +72,13 @@ for (const [name, locale] of [
     assert.deepEqual(broken, []);
   });
 }
+
+// A key one language has and the other lacks shows as the raw key text on the page of the other.
+test('both languages have the same keys', () => {
+  const keys = (value: unknown) => {
+    const out: Array<[string, string]> = [];
+    leaves(value, '', out);
+    return out.map(([path]) => path).sort();
+  };
+  assert.deepEqual(keys(en), keys(zh));
+});

@@ -311,6 +311,8 @@ declare namespace Api {
       triggers_enabled: boolean;
       /** the platform recommends a node pool for the Pod of the module */
       node_pool_enabled: boolean;
+      /** the basis of the recommendation mode: '' is MAX (the largest need of P90, P95 and P99), or one percentile alone */
+      rec_caliber: '' | 'P90' | 'P95' | 'P99';
       /** what the replicas and the Pod spec follow: the algorithm forecasts (the default) or the fixed formula of the resource analysis */
       decision_source: 'algorithm' | 'rule';
       headroom_ratio: number;
@@ -475,7 +477,8 @@ declare namespace Api {
 
     interface NeedDetail {
       algorithm?: string;
-      basis: 'forecast' | 'none';
+      /** where the need comes from: the forecast, the calculation of the recommendation mode, or nothing */
+      basis: 'forecast' | 'rule' | 'none';
       replicas: NeedField;
       cpu_milli: NeedField;
       memory_bytes: NeedField;
@@ -1215,6 +1218,11 @@ declare namespace Api {
       /** kept as history (the first, every change, one an hour at least) and why */
       snapshot: boolean;
       snapshot_reason: string;
+      /** what decided the module when it was made: algorithm, recommend, strategy:<name> or none ('' for records made before it was kept) */
+      decision_mode: string;
+      /** the figures are shown and nobody acts on them (a calculation of the recommendation mode that is not certain), and why */
+      advisory: boolean;
+      advisory_reason: string;
       /** the node pool recommended for the Pod (0 and empty = none) */
       node_pool_id: number;
       node_pool: string;

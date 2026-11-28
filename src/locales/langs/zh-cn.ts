@@ -553,74 +553,65 @@ const local = {
       openEffect: '效果报告'
     },
     rule: {
-      listTitle: '固定公式计算结果',
-      listHelp:
-        '用 P90、P95、P99 的实际使用量按固定公式算出每个模块需要的副本数和单个 Pod 的 CPU、内存 Requests，不含预测；和算法预测是两个独立的来源，模块选择跟随哪一个。这里列出每个模块最新一次计算、它跟随哪个来源，以及决策走到了哪一步。',
-      keyword: '搜索模块名、命名空间、工作负载',
-      empty: '没有模块',
-      retry: '重试',
+      calcTitle: '推荐模式计算',
+      basisTag: '口径 {basis}',
+      calcAt: '用 {period} 的实际使用量，{at} 计算',
+      notActedOn: '结果只展示，Operator 和准入不按它执行：{why}',
+      calcField: '字段',
+      calcRecommended: '推荐',
+      calcFrom: '由什么算出',
+      cpuLimit: 'CPU Limits',
+      memoryLimit: '内存 Limits',
+      fromRequests:
+        '口径 {basis}：单 Pod 实际使用量（设了持续时间窗口时是持续使用量）{use}；按口径对应百分位 ÷ 目标占比，再加余量',
+      fromLimits: '单 Pod P99 使用量 × Limits 系数，不低于推荐的 Requests',
+      fromReplicas:
+        '口径 {basis}：全部 Pod 的使用量之和 ÷ 单个 Pod 的 Requests（及 Limits 护栏），落在模块副本上下限内',
+      noFigures: '没有可用的计算结果，副本数和资源保持现状：{why}',
       loadFailed: '读取失败',
-      disabled: '未启用',
-      detail: '调度详情',
-      colName: '模块',
-      colSource: '决策来源',
-      colReplicasNow: '当前副本',
-      colReplicasNeed: '需要副本',
-      colCertain: '可信度',
-      colPeriod: '计算周期',
-      colChecked: '最近计算',
       certain: '可采用',
       uncertain: '不确定',
       mode: '运行模式',
       state: '决策进度',
       cpuRequest: 'CPU Requests',
       memoryRequest: '内存 Requests',
-      colCpu: 'CPU Requests（现在 → 需要）',
-      colMemory: '内存 Requests（现在 → 需要）',
-      replicasOutranked:
-        '副本数没有采用公式的结果：它被优先级更高的来源决定（{source}：固定副本数、固定周期、旁路等）。Pod 的 CPU、内存 Requests 不受影响。',
       source_algorithm: '算法预测',
-      source_rule: '固定公式',
+      source_rule: '推荐模式',
       mode_observe: '仅观察',
       mode_recommend: '仅推荐',
       mode_admission: '准入',
       mode_auto: '自动',
-      state_not_followed: '未跟随公式',
+      state_not_followed: '未使用推荐模式',
       state_observe_only: '仅观察',
-      state_unavailable: '没有可用的计算',
+      state_unavailable: '没有可执行的计算',
       state_pending: '等待推荐采用',
       state_recommended: '已推荐',
       state_admission: '随准入生效',
       state_waiting_operator: '等待 Operator',
       state_executed: 'Operator 已执行',
-      stateNote_not_followed: '模块跟随算法预测；固定公式的结果只作对照，不参与决策。',
-      stateNote_observe_only: '模块处于仅观察模式：公式照常计算并显示，不产生推荐，也不改动集群。',
+      stateNote_not_followed: '模块现在不是推荐模式。',
+      stateNote_observe_only: '模块处于仅观察模式：照常计算并显示，不产生推荐，也不改动集群。',
       stateNote_unavailable:
-        '模块跟随固定公式，但没有可以采用的计算（还没算过、已经太旧或结果不确定），这时由算法预测决定。',
+        '没有可以照着执行的计算（还没算过、已经太旧、口径刚改过，或结果不确定）：副本数和资源保持现状。',
       stateNote_pending: '已算出结果，下一次模块运行时推荐会采用它。',
-      stateNote_recommended: '推荐已采用公式的结果；仅推荐模式只显示，不写入集群。',
-      stateNote_admission:
-        '推荐已采用公式的结果；Pod 的 CPU、内存在 Pod 创建或更新经过准入时写入，副本数不由平台扩缩。',
-      stateNote_waiting_operator: '推荐已采用公式的结果；Operator 会按它调整副本数，目前还没有它的执行记录。',
-      stateNote_executed: '推荐已采用公式的结果，Operator 已按它执行。',
+      stateNote_recommended: '推荐已采用计算结果；仅推荐模式只显示，不写入集群。',
+      stateNote_admission: '推荐已采用计算结果；Pod 的 CPU、内存在 Pod 创建或更新经过准入时写入，副本数不由平台扩缩。',
+      stateNote_waiting_operator: '推荐已采用计算结果；Operator 会按它调整副本数，目前还没有它的执行记录。',
+      stateNote_executed: '推荐已采用计算结果，Operator 已按它执行。',
       modeEffect_observe: '仅观察：只计算和记录，不产生推荐，不改动集群。',
       modeEffect_recommend: '仅推荐：产生推荐并显示，不写入集群，由人决定是否应用到模块。',
       modeEffect_admission: '准入：Pod 的 CPU、内存 Requests 在准入时按推荐写入；副本数不由平台调整。',
-      modeEffect_auto: '自动：Operator 按推荐调整副本数，Pod 的 CPU、内存 Requests 仍在准入时写入。',
+      modeEffect_auto:
+        '自动：Operator 按推荐调整副本数；Pod 的 CPU、内存在准入时写入，Operator 以 --adjust-pod-spec 启动时也会写到工作负载上。',
       dispatchTitle: '调度详情',
-      secSource: '决策来源与运行模式',
-      secCompare: '两个来源的结果',
+      secSource: '决策方式与运行模式',
       secPath: '从计算到执行',
       module: '模块',
-      followsSource: '跟随的来源',
+      followsSource: '决策方式',
       now: '现在',
-      difference: '差额',
       replicas: '副本数',
-      basis:
-        '依据：{period} 内单个 Pod 的使用量，CPU P90 {p90}、P95 {p95}、P99 {p99}；内存 P90 {m90}、P95 {m95}、P99 {m99}；最近计算于 {at}。',
-      notCertain: '这次计算不确定（{why}），不会被模块采用。',
       noCalculation: '还没有计算过：点“立即计算”，或等待定时计算。',
-      step_calculated: '公式算出结果',
+      step_calculated: '算出结果',
       step_taken: '推荐采用',
       step_mode: '模式写入集群',
       step_executed: 'Operator 执行',
@@ -634,21 +625,7 @@ const local = {
       fromTo: '副本数',
       result: '结果',
       reason: '原因',
-      calculate: '立即计算',
-      stripTitle: '推荐模式（后台计算）',
-      stripReplicas: '副本',
-      stripCpu: 'CPU Requests',
-      stripMemory: '内存 Requests',
-      stripAt: '{at} 评估',
-      stripOpen: '查看推荐',
-      stripNone: '后台还没有这个模块的推荐模式计算结果（每 10 分钟算一次，需要模块启用）。',
-      stripNote: '后台定时算的固定公式结果，和下面现在读 Prometheus 的分析互相独立；下面读得慢时先看这一行。',
-      switchToRule: '改为跟随固定公式',
-      switchToAlgorithm: '改为跟随算法预测',
-      switchConfirmRule:
-        '模块之后的副本数和 Pod 的 CPU、内存 Requests 取固定公式的结果（运行模式“{mode}”决定能做到哪一步，最小 / 最大副本数等限制照常）。确定改吗？',
-      switchConfirmAlgorithm: '模块之后的副本数和 Pod 的 CPU、内存 Requests 由算法预测决定。确定改吗？',
-      switched: '模块现在跟随“{source}”'
+      calculate: '立即计算'
     },
     overprovision: {
       basisRaw1: '原始 {v}',
@@ -1086,6 +1063,18 @@ const local = {
       points: '点数',
       colCpuLimit: 'CPU Limits',
       colMemLimit: 'Memory Limits',
+      resourcesPending: '还有 {n} 个模块在读取',
+      figurePending: '读取中',
+      figureNoMetric: '未配置指标',
+      figureFailed: '读取失败',
+      nodeType: '节点类型',
+      nodeTypeHelp:
+        '按推荐的单个 Pod 的内存与 CPU 之比判断适合哪类节点：每核内存（GiB）达到系统参数“analysis.node_memory_heavy_gib_per_core”设定的值，适合内存密集型节点，低于它适合 CPU 密集型节点。节点池管理里配置了节点池时，同时给出这个 Pod 放进去后节点剩余最少的那个池子。',
+      nodeKind_cpu: 'CPU 密集型节点',
+      nodeKind_memory: '内存密集型节点',
+      nodeBasis: '按 {basis} 推荐的单 Pod {cpu}、{memory}，每核 {ratio} GiB（达到 {threshold} 为内存密集型）',
+      nodePool: '推荐节点池 {name}：每个节点放 {n} 个，资源利用 {percent}%',
+      nodeNoPool: '没有配置节点池',
       resourcesFailed: '请求与限制没有查到',
       noModuleChosen: '没有选模块：从资源大盘的模块列表里选一个。',
       detailPageTitle: '模块资源分析',
@@ -2443,11 +2432,6 @@ const local = {
         descRecommend:
           '推荐模式按固定公式计算，不用预测算法。后台任务定时用实际使用量（P90、P95、P99、MAX）算出结果存进数据库，Operator 和准入直接读它，不用等人打开资源大盘。',
         recommendTitle: '计算过程',
-        recommendStep1: '读取模块最近一段时间的实际 CPU、内存使用量，取 P90、P95、P99 和最大值。',
-        recommendStep2:
-          '按“计算系数”里的目标占比和余量，算出单个 Pod 的 CPU、内存 Requests；Limits 由使用量乘以倍数得出。',
-        recommendStep3: '全部 Pod 的总使用量除以单个 Pod 的 Requests，得出推荐副本数，以及比现在增加或减少多少。',
-        recommendStep4: '数据不够时标记为“不确定”，Operator 不会照它调整；结果和依据在“推荐与执行 → 资源推荐”里看。',
         triggerRulesTitle: '触发策略怎么算',
         triggerRule1:
           '每个检测周期，把每条触发策略在“最近 N 分钟”的指标按统计方式（最新值、平均值、最大值、最小值，或 P90、P95、P99）归成一个数，和阈值比较；用的是哪个指标、什么口径、什么阈值，都写在每一条的“当……就……”里。',
@@ -2473,6 +2457,33 @@ const local = {
           '运行模式是“准入”：新建或更新工作负载时，准入把推荐节点池的 Node Selector 加到 Pod 上。',
         nodePoolNote_auto:
           '运行模式是“自动”：除了准入，Operator 以 --adjust-pod-spec 启动时还会把推荐节点池的 Node Selector 写到工作负载上，会滚动更新 Pod。',
+        sectionCoeffForecast: '预测模式计算系数',
+        descCoeffForecast:
+          '只用于算法预测：把预测峰值换算成副本数和单个 Pod 的 CPU、内存。推荐模式的系数在推荐模式里单独配置，两边互不影响。',
+        sectionCoeffRule: '推荐模式计算系数',
+        descCoeffRule:
+          '只用于推荐模式的固定公式：先选计算口径，再按下面的目标占比、余量和 Limits 系数算出结果；留 0 的项跟随系统设置。资源大盘对这个模块的分析用的也是这些系数。',
+        recCaliber: '计算口径',
+        recCaliberHint:
+          '推荐值由哪个百分位的实际使用量算出。MAX：P90、P95、P99 各自算出一个需要的 Requests，取最大的一个；P90、P95、P99：只按这一个百分位算。Limits 和副本数用同一个口径。',
+        caliber_MAX: 'MAX（P90、P95、P99 中要求最大的一个）',
+        caliber_P90: 'P90',
+        caliber_P95: 'P95',
+        caliber_P99: 'P99',
+        caliberNote_MAX:
+          '推荐 Requests = P90、P95、P99 三个需求里最大的一个；副本数同样取三者要求最多的。资源超配时不会推荐高于现状，不足时不会推荐低于现状。',
+        caliberNote_P90:
+          '推荐 Requests = P90 使用量 ÷ P90 目标占比（再加余量）；副本数按 P90 算。偏省资源，尾部超出由 Limits 承担。',
+        caliberNote_P95: '推荐 Requests = P95 使用量 ÷ P95 目标占比（再加余量）；副本数按 P95 算。',
+        caliberNote_P99:
+          '推荐 Requests = P99 使用量 ÷ P99 目标占比（再加余量）；副本数按 P99 算。偏稳妥，占用资源更多。',
+        recommendStep1: '读取模块在推荐周期内的实际 CPU、内存使用量，得出 P90、P95、P99。',
+        recommendStep2:
+          '按“计算口径”和下面的目标占比、余量算出单个 Pod 的 Requests；发生过 OOM 或 CPU 限流时不低于安全地板。Limits = P99 使用量 × Limits 系数，不低于 Requests。',
+        recommendStep3:
+          '全部 Pod 使用量之和按同一口径除以单个 Pod 的 Requests（并过 Limits 护栏），得出推荐副本数和要增减的个数，落在模块副本上下限内。',
+        recommendStep4:
+          '后台定时计算并存库。数据不够时结果标为“不确定”：照样展示算出的数，Operator 和准入不执行；一次都算不出时保持现状，不用降级默认值代替。结果在“推荐与执行 → 资源推荐”里看。',
         groupStrategy: '决策方式与策略',
         groupStrategyDesc:
           '选一种方式决定副本数和资源：算法预测、推荐模式，或时间周期、指标触发、固定副本数三种策略之一。',
@@ -2556,39 +2567,14 @@ const local = {
         capPeriodTotal: '不统计周期：由配置值相乘得到。',
         capReplicasMin: '最小副本数',
         capReplicasMax: '最大副本数',
-        coeffGroupForecast: '预测推荐（CPU、内存、副本数）',
-        coeffGroupRequests: '资源大盘：推荐 Requests',
-        coeffGroupLimits: '资源大盘：推荐 Limits 与副本',
-        coeffGroupForecastNote:
-          '输入是预测算法给出的峰值，结果是“预测推荐”的 CPU、内存和副本数，准入和 Operator 用它。',
-        coeffGroupRequestsNote: '输入是 Prometheus 实测的使用量（P90、P95、P99），结果是资源大盘的推荐 Requests。',
-        coeffGroupLimitsNote: '输入是实测的 P99，结果是资源大盘的推荐 Limits 和副本数。',
-        coeffGroupOtherNote: '修正预测本身的偏差，只作用于动态副本；保底系数在“推荐值的保底与封顶”里和保底值放在一起。',
+        coeffGroupRequests: '推荐 Requests',
+        coeffGroupLimits: '推荐 Limits 与副本',
+        coeffGroupRequestsNote: '输入是 Prometheus 实测的使用量（P90、P95、P99），结果是推荐 Requests。',
+        coeffGroupLimitsNote: '输入是实测的 P99，结果是推荐 Limits 和副本数。',
         coeffFloorSwitch: '按声明请求量保底',
         floorNote:
           '现在的设置：声明的 Pod CPU 请求量 {stated} m × {ratio} = {byRatio} m，与 CPU 保底值 {fixed} m 比较，下限取较大的 {floor} m。内存同理。',
         floorNoteNoRequest: '还没有填声明的 Pod 请求量（在“容量与副本”里），这条保底现在不起作用。',
-        matrixTitle: '每个结果用哪些系数',
-        matrixForecast: '预测推荐（输入：预测峰值）',
-        matrixBoard: '资源大盘（输入：实测使用量）',
-        matrixRow_cpuRequests: 'CPU Requests',
-        matrixRow_memoryRequests: '内存 Requests',
-        matrixRow_cpuLimits: 'CPU Limits',
-        matrixRow_memoryLimits: '内存 Limits',
-        matrixRow_replicas: '副本数',
-        matrixForecast_cpuRequests: '预测峰值 × 推荐值系数 ÷ 容量保留系数，再受保底、封顶限制',
-        matrixForecast_memoryRequests: '同 CPU；发生过 OOM 时再不低于 OOM 地板',
-        matrixForecast_cpuLimits: '最终 Requests × CPU limit 系数（只在准入时写入）',
-        matrixForecast_memoryLimits: '最终 Requests × 内存 limit 系数（只在准入时写入）',
-        matrixForecast_replicas:
-          '⌈预测峰值 × 推荐值系数 ÷ 单 Pod 安全容量⌉；有实测偏差时用预测偏差上限内的偏差代替推荐值系数',
-        matrixBoard_cpuRequests:
-          'max(P90 ÷ P90 目标占比, P95 ÷ P95 目标占比, P99 ÷ P99 目标占比) × (1 + CPU Requests 余量)',
-        matrixBoard_memoryRequests: '同 CPU，用内存 Requests 余量；发生过 OOM 时再不低于 OOM 地板',
-        matrixBoard_cpuLimits: 'max(推荐 Requests, P99 × CPU Limits 系数)',
-        matrixBoard_memoryLimits: 'max(推荐 Requests, P99 × 内存 Limits 系数)',
-        matrixBoard_replicas: '按推荐 Requests 折算，再不低于 P99 总用量 ÷ (Pod Limits × 峰值占比上限)',
-        coeffGroupOther: '预测偏差',
         coeffOomMoved: 'OOM 保护系数和 OOM 计算系数在下面的“OOM 保护”里设置，JVM 压力在“JVM 压力”里设置。',
         coeffP90: 'P90 目标占比',
         coeffP95: 'P95 目标占比',
@@ -2706,7 +2692,7 @@ const local = {
           '单个 Pod 能安全承载多少请求、副本数怎么求。容量保留系数在「计算系数」里设置；最小、最大副本数在「安全边界 > 副本边界」里。',
         descBasic: '这个模块管的是哪个工作负载，以及是否预测、以什么方式运行。',
         descData: '读多久的历史、预测多远、按什么步长整理数据，以及数据质量的底线。',
-        descMetrics: '参与预测和推荐计算的指标（算法计算指标），可以添加多个并预览查询。',
+        descMetrics: '参与预测和推荐计算的指标，可以添加多个并预览查询。',
         descBoard: '只用来展示的监控指标（资源大盘上的图表和卡片），不参与算法。',
         descPeriods: '统计用的时区和固定时间段：某些时段可以固定资源或副本数。',
         descCapacity:
@@ -2714,9 +2700,6 @@ const local = {
         descApply: '推荐的有效时间，以及算法综合分低到多少就不再采用；过期或不采用之后怎么处理，见各项旁边的“?”。',
         descPace:
           '副本每次增减的步长和同方向动作的间隔，对完整的运行周期（正常扩缩容和降级）都生效，不分时间段；0 不限制。它限制动作的快慢，副本边界限制数量的上下限，两者不重复。',
-        descCoeff:
-          '推荐值、容量和副本数的计算用到的系数，每个模块单独设置，点每个系数旁边的“?”看定义、作用、公式、示例和适用范围。下面的公式随填写的值实时变化。',
-        sectionCoeff: '计算系数',
         coeffReserve: '容量保留系数',
         coeffReserveHint:
           '一个 Pod 的容量（请求量）里最多用到多少，范围 0.1 到 1，留空或 0 按 1（不保留）。推荐值 = 计算结果 ÷ 容量保留系数：0.8 表示留 20% 的余量，CPU、内存推荐值是（预测峰值 × 推荐值系数）÷ 0.8；动态副本数里单 Pod 的承载 = Pod 请求量 × 该系数。0.8 只是例子，实际读的是这里的值。',
@@ -2999,6 +2982,9 @@ const local = {
         range: '统计范围'
       },
       recommendations: {
+        source_rule: '推荐模式',
+        advisory: '仅展示',
+        dispatch: '执行状态',
         title: '资源推荐',
         executions: '扩缩容记录',
         allModules: '全部模块',
@@ -3564,6 +3550,8 @@ const local = {
         openSnapshot: '第 {version} 版推荐'
       },
       fallbacks: {
+        reason_rule_unavailable: '推荐模式没有可用的计算结果',
+        reason_rule_uncertain: '推荐模式的计算结果不确定',
         title: '降级与回退记录',
         help: '降级：预测算法、指标数据或决策服务不可用，改用预设的安全配置继续运行（一次降级从第一个降级快照开始，到下一个正常快照结束）。回退：已经决定的变更没有成功落地，工作负载保持在此前有效的配置上。每条记录写明触发原因、原配置、目标配置、实际执行结果和发生时间。',
         empty: '没有降级或回退记录。',
@@ -3770,6 +3758,10 @@ const local = {
         addTitle: '新增指标来源'
       },
       need: {
+        calcNeeded: '计算需求',
+        ruleBasis: '推荐模式的计算',
+        helpRule:
+          '“需要”是推荐模式最近一次计算算出的数（还没落进模块的上下限），“推荐”是落进上下限、取整之后的数；计算依据见推荐详情里的“推荐模式计算”。',
         title: '需求对比',
         conservative: '偏保守（{what}）',
         conservativeHelp:
@@ -4511,7 +4503,7 @@ const local = {
         stepFiner:
           '模块每 {step} 秒采样一次，比指标模板「{name}」{query} 秒的查询步长更细，数据无法从更粗的样本里得到：请把模块的采样间隔改成 {query} 秒或它的整数倍，或把该模板的查询步长改成 {step} 秒或更细',
         stepMultiple: '模块的采样间隔（{step} 秒）必须是指标模板「{name}」查询步长（{query} 秒）的整数倍：请改其中一个',
-        title: '算法计算指标',
+        title: '计算指标',
         preview: '预览',
         empty:
           '这个模块还没有指标。点“添加指标模板”，选择要用的模板并设置权重；没有添加的指标不参与它的预测、评分和资源决策。',

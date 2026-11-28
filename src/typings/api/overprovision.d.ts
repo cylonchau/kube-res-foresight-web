@@ -299,7 +299,27 @@ declare namespace Api {
       values: number[];
     }
 
+    /** the kind of node the recommended Pod suits, and the node pool of the configured ones it fills best */
+    interface NodeAdvice {
+      kind: 'cpu' | 'memory';
+      /** the memory of the recommended Pod over its CPU, and the ratio from which a Pod is memory-intensive (a system parameter) */
+      gib_per_core: number;
+      threshold: number;
+      cpu_milli: number;
+      memory_bytes: number;
+      /** the basis the figures were taken at ('' = MAX) */
+      caliber: string;
+      /** the pool recommended among the configured ones; absent when none is configured for the cluster */
+      pools?: {
+        pool?: { name: string; kind: string; pods_per_node: number; efficiency: number };
+        reason: string;
+      };
+    }
+
     interface Detail {
+      /** the basis of the recommendation mode of the module ('' = MAX) */
+      caliber: string;
+      node?: NodeAdvice;
       module_id: number;
       name: string;
       namespace: string;
@@ -496,13 +516,17 @@ declare namespace Api {
       memory_request: number | null;
       memory_limit: number | null;
       errors: Record<string, string>;
+      /** the module is still being read and nothing of it is known yet */
+      pending?: boolean;
+      /** when the figures were read */
+      read_at?: string;
     }
 
     interface ResourceList {
       at: string;
       rows: ModuleResources[];
-      partial: boolean;
-      skipped: number;
+      /** how many modules are still being read: ask again for them */
+      pending: number;
     }
   }
 }

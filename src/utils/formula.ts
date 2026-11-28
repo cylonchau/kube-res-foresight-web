@@ -172,6 +172,8 @@ export function recommendationLines(
 }
 
 export interface CoefficientForm {
+  /** the basis of the recommendation mode: '' or absent is MAX */
+  rec_caliber?: '' | 'P90' | 'P95' | 'P99';
   headroom_ratio: number;
   target_utilization: number;
   rec_p90_target: number;
@@ -263,25 +265,33 @@ export function moduleFormulaLines(f: CoefficientForm, w: PreviewWords): Formula
       ]
     });
   const target = (v: number) => coef(v > 0 ? formatDecimal(v, 4) : w.system, v > 0 ? w.reserve : w.system);
+  const shares = { P90: f.rec_p90_target, P95: f.rec_p95_target, P99: f.rec_p99_target };
+  // MAX takes the largest need of the three percentiles; a basis of one percentile takes that one alone
+  const need = () =>
+    f.rec_caliber
+      ? [name(f.rec_caliber), op('÷'), target(shares[f.rec_caliber])]
+      : [
+          name('max'),
+          op('('),
+          name('P90'),
+          op('÷'),
+          target(f.rec_p90_target),
+          op(','),
+          name('P95'),
+          op('÷'),
+          target(f.rec_p95_target),
+          op(','),
+          name('P99'),
+          op('÷'),
+          target(f.rec_p99_target),
+          op(')')
+        ];
   const requests = (label: string, margin: number): FormulaLine => ({
     label,
     tokens: [
       name(label),
       op('='),
-      name('max'),
-      op('('),
-      name('P90'),
-      op('÷'),
-      target(f.rec_p90_target),
-      op(','),
-      name('P95'),
-      op('÷'),
-      target(f.rec_p95_target),
-      op(','),
-      name('P99'),
-      op('÷'),
-      target(f.rec_p99_target),
-      op(')'),
+      ...need(),
       ...(margin > 0
         ? [op('×'), op('('), num('1'), op('+'), coef(formatDecimal(margin, 4), w.requestHeadroom), op(')')]
         : [])

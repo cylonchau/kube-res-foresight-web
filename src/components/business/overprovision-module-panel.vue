@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   NButton,
   NCheckbox,
@@ -475,6 +475,33 @@ function adjustHelp(row: RecRow): string[] {
 
 /** the caliber chosen: the three percentiles together (the largest need decides) or one of them alone */
 const caliber = ref<Caliber>('all');
+// the page opens at the basis of the module: the percentile its recommendation mode rests on (MAX when it sets none)
+watch(
+  () => [props.detail?.module_id, props.detail?.caliber],
+  () => {
+    caliber.value = (props.detail?.caliber as Caliber) || 'all';
+  },
+  { immediate: true }
+);
+/** the kind of node the recommended Pod suits, written out with the figures it comes from */
+const nodeLine = computed(() => {
+  const node = props.detail?.node;
+  if (!node) return null;
+  const pool = node.pools?.pool;
+  return {
+    kind: node.kind,
+    basis: p('nodeBasis', {
+      cpu: formatCores(node.cpu_milli / 1000, 3),
+      memory: formatBytes(node.memory_bytes, 2),
+      ratio: formatDecimal(node.gib_per_core, 1),
+      threshold: formatDecimal(node.threshold, 1),
+      basis: node.caliber || 'MAX'
+    }),
+    pool: pool
+      ? p('nodePool', { name: pool.name, n: pool.pods_per_node, percent: Math.round(pool.efficiency * 100) })
+      : (node.pools?.reason ?? p('nodeNoPool'))
+  };
+});
 const CALIBERS = ['P90', 'P95', 'P99'] as const;
 const caliberOptions = computed(() => [
   { label: p('caliberAll'), value: 'all' as Caliber },
@@ -1079,6 +1106,24 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                       </td>
                     </tr>
                   </template>
+                  <!-- the kind of node the recommended Pod suits: one more line of the configuration recommendation -->
+                  <tr v-if="way === 'config' && nodeLine" class="group-start">
+                    <td>
+                      {{ p('nodeType') }}
+                      <IconTooltip placement="top">
+                        <div class="help-pop">{{ p('nodeTypeHelp') }}</div>
+                      </IconTooltip>
+                    </td>
+                    <td :colspan="COLUMNS.length + 2">
+                      <span class="inline-flex flex-wrap items-center gap-8px">
+                        <NTag size="small" :bordered="false" :type="nodeLine.kind === 'memory' ? 'warning' : 'info'">
+                          {{ p(`nodeKind_${nodeLine.kind}`) }}
+                        </NTag>
+                        <span>{{ nodeLine.basis }}</span>
+                        <span class="opacity-75">{{ nodeLine.pool }}</span>
+                      </span>
+                    </td>
+                  </tr>
                 </tbody>
               </NTable>
             </div>

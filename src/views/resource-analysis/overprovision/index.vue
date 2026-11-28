@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref, watch } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NCard, NInput, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
@@ -32,7 +32,8 @@ const modulesLoading = ref(false);
 const resources = ref<Map<number, Api.Overprovision.ModuleResources>>(new Map());
 const resourcesLoading = ref(false);
 const resourcesError = ref('');
-const resourcesPartial = ref(0);
+/** how many modules are still being read */
+const resourcesPending = ref(0);
 
 /** every module of the module management, in the pages the server gives (200 at most a page), enabled or not */
 async function loadModules() {
@@ -56,26 +57,43 @@ function reasonOf(error: unknown) {
   return response?.data?.msg || response?.data?.message || (error as any)?.message || '';
 }
 
-/** the requests and limits come in a request of their own, so the list is there at once and the figures follow */
+/**
+ * the requests and limits come in requests of their own, so the list is there at once and the figures follow, module by module: each answer carries what has been read, and the page asks
+ * again while modules are still being read (a module that is slow holds back its own row only)
+ */
 let resourcesSeq = 0;
+const RESOURCE_ASK_AGAIN_MS = 3000;
+const RESOURCE_WAIT_MS = 330_000;
 async function loadResources() {
   resourcesSeq += 1;
   const seq = resourcesSeq;
   resourcesLoading.value = true;
   resourcesError.value = '';
+  const started = Date.now();
   try {
-    const { data, error } = await fetchGetOverprovisionResources({ cancelled: () => seq !== resourcesSeq });
-    if (seq !== resourcesSeq) return;
-    if (!data) {
-      resourcesError.value = reasonOf(error);
-      return;
+    for (;;) {
+      const { data, error } = await fetchGetOverprovisionResources();
+      if (seq !== resourcesSeq) return;
+      if (!data) {
+        resourcesError.value = reasonOf(error);
+        return;
+      }
+      resources.value = new Map(data.rows.map(row => [row.module_id, row]));
+      resourcesPending.value = data.pending;
+      // the figures that came are on the page: the spinner of the table goes with the first answer
+      resourcesLoading.value = false;
+      if (!data.pending || Date.now() - started > RESOURCE_WAIT_MS) return;
+      await new Promise(resolve => setTimeout(resolve, RESOURCE_ASK_AGAIN_MS));
+      if (seq !== resourcesSeq) return;
     }
-    resources.value = new Map(data.rows.map(row => [row.module_id, row]));
-    resourcesPartial.value = data.skipped;
   } finally {
-    resourcesLoading.value = false;
+    if (seq === resourcesSeq) resourcesLoading.value = false;
   }
 }
+onBeforeUnmount(() => {
+  // a page that is left asks no more
+  resourcesSeq += 1;
+});
 
 function reload() {
   loadModules();
@@ -132,9 +150,13 @@ const figure = (row: Api.Forecast.Module, field: Field) => {
   const value = got?.[field] ?? null;
   const memory = field.startsWith('memory');
   const text = value === null || value === undefined ? '-' : memory ? formatBytes(value, 2) : formatCores(value, 2);
+  if (text !== '-') return text;
+  if (got?.pending) return h('span', { class: 'opacity-60' }, p('figurePending'));
+  // a figure that is not there says why in the cell, not only on hover: the metric the module has not bound, or the query that failed
   const why = got?.errors?.[field] || got?.errors?.all || '';
-  if (text !== '-' || !why) return text;
-  return h('span', { class: 'opacity-60', title: why }, '-');
+  if (!why) return text;
+  const missing = why.includes('has no k8s_');
+  return h('span', { class: 'opacity-60', title: why }, p(missing ? 'figureNoMetric' : 'figureFailed'));
 };
 const figureColumn = (key: Field, title: string) => ({
   title,
@@ -220,10 +242,10 @@ onMounted(() => {
           <NTag v-if="resourcesError" size="small" :bordered="false" type="warning" :title="resourcesError">
             {{ p('resourcesFailed') }}
           </NTag>
-          <NTag v-else-if="resourcesPartial" size="small" :bordered="false" type="warning">
-            {{ p('promPartial', { n: resourcesPartial }) }}
+          <NTag v-else-if="resourcesPending" size="small" :bordered="false" type="info">
+            {{ p('resourcesPending', { n: resourcesPending }) }}
           </NTag>
-          <NButton v-if="resourcesError || resourcesPartial" size="small" secondary @click="loadResources">
+          <NButton v-if="resourcesError || resourcesPending" size="small" secondary @click="loadResources">
             {{ p('retry') }}
           </NButton>
         </div>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, h } from 'vue';
-import { NDataTable, NEmpty, NTag } from 'naive-ui';
+import { NAlert, NDataTable, NEmpty, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import AheadExplain from '@/components/business/ahead-explain.vue';
 import NeedCompare from '@/components/business/need-compare.vue';
+import RuleCalculation from '@/components/business/rule-calculation.vue';
 import ReplicaExplain from '@/components/business/replica-explain.vue';
 import { formatDateTime } from '@/utils/date';
 import { formatCpuMilli, formatMemoryBytes, formatPercent } from '@/utils/format';
@@ -118,6 +119,10 @@ interface Detail {
       score?: number;
     }>;
   };
+  /** what decided the module: algorithm, recommend, strategy:<name> or none */
+  decision_mode?: string;
+  /** the calculation of the recommendation mode the figures came from, and why nothing acts on it (empty when it may) */
+  rule?: { source: string; decision_id?: number; unavailable?: string; calculation?: Api.Rule.Decision };
   /** the node pool recommended for the Pod (only for a module that uses node pools): the pool, why, and the pools that fitted less well */
   node_pool?: {
     pool?: {
@@ -497,13 +502,24 @@ const sourceColumns = computed(() => [
       </template>
     </div>
 
+    <template v-if="parsed.decision_mode === 'recommend'">
+      <RuleCalculation
+        v-if="parsed.rule?.calculation"
+        :calculation="parsed.rule.calculation"
+        :unavailable="parsed.rule.unavailable"
+      />
+      <NAlert v-else type="warning" :show-icon="false">
+        {{ t('page.rule.noFigures', { why: parsed.rule?.unavailable || '-' }) }}
+      </NAlert>
+    </template>
+
     <div v-if="parsed.algorithm" class="flex flex-wrap items-center gap-8px text-13px">
       <span class="font-medium">{{ t('page.forecast.explain.decidedBy') }}</span>
       <NTag size="small" :bordered="false" type="success">{{ parsed.algorithm }}</NTag>
       <span v-if="parsed.score !== undefined">{{ t('page.forecast.scores.score') }} {{ parsed.score.toFixed(2) }}</span>
     </div>
 
-    <NeedCompare v-if="parsed.need" :need="parsed.need" :module-id="moduleId" />
+    <NeedCompare v-if="parsed.need && parsed.decision_mode !== 'recommend'" :need="parsed.need" :module-id="moduleId" />
 
     <div v-if="parsed.resource_spec" class="flex flex-col gap-6px">
       <div class="flex flex-wrap items-center gap-8px text-13px">
