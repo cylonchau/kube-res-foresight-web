@@ -170,11 +170,7 @@ const wall = computed<WallCard[]>(() => {
       help: p('oomTimesHelp'),
       value: moments[0] ?? '-',
       sub: moments.length
-        ? p('oomTimesSub', {
-            n: oom.moments,
-            shown: Math.min(5, moments.length),
-            list: moments.slice(0, 5).join(' · ')
-          })
+        ? p('oomTimesSub', { n: oom.moments, list: moments.slice(0, 3).join(' · ') })
         : p('oomTimesNone'),
       level: moments.length ? 'danger' : 'good'
     });

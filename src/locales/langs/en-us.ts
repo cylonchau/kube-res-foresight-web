@@ -754,11 +754,10 @@ const local = {
         'Limits are about the peaks: the P99 use {use} x factor {factor}, never below the Requests recommended. They do not move with the caliber above and are not a fixed share of the Requests.',
       percentileRule:
         'How a percentile is made: the use of one Pod at each sample of the period ({period}, step {step}) is sorted from small to large, and P90 is the ⌈0.90 x n⌉-th of them (n is the number of samples; nearest rank, no interpolation); P95 and P99 the same, Max is the largest. The platform makes P50, P90, P95, P99 and Max, and no P75. The recommended Requests use the use held for a while (see the basis), the Limits the P99 of the raw points.',
-      profileCapacityFormula:
-        'Normal capacity = {n} normal replicas x {request} Requests of one Pod x {target} target share = {v}',
-      profileBarNormal: 'normal hours (green)',
-      profileBarBusy: 'hours of higher use (orange)',
-      profileTickLegend: 'replicas the use asks for, estimated (not the real replicas)',
+      profileCapacityFormula: 'Usual capacity = usual {n} x Requests of a Pod {request} x target {target} = {v}',
+      profileBarNormal: 'usual',
+      profileBarBusy: 'above usual',
+      profileTickLegend: 'estimated need (not actual)',
       profileActualNote: 'the bars are the replicas measured',
       profileActualBasis:
         'A bar is the replicas the workload really ran in that hour, from 0, with the figure above it: the median of the samples of the replicas metric of the module ({source}) in that hour of the day over every day. It is not a forecast and not an estimate; an hour with no sample has no bar and shows "-".',
@@ -797,11 +796,10 @@ const local = {
       profileSummary: 'Estimate: usual {normal}, busiest {peak}.',
       profilePeakHours: 'Above usual: {hours}.',
       profileAbove:
-        '{r}: the use of all the replicas is above what {normal} replicas carry for {share} of the time, in {events} stretches, the longest {longest} minutes.',
+        '{r} above what the usual {normal} carry: {share} of the time, {events} stretches, the longest {longest} min.',
       profileWorth:
-        'A count that follows the hours (normal, and the busiest count in the busy hours) runs about {saved} fewer replica-hours than {peak} replicas all day. A scale-out needs lead time and a cooldown, so less is saved in practice.',
-      profileFlat:
-        'The hours ask for about the same count (or the busy hours save little): there is no room for a count that follows the hours, and the replicas of the whole day are set by the busiest resource, for example a memory that stays and a CPU that peaks.',
+        'Following the hours saves about {saved} replica-hours against {peak} all day (less in practice, for lead time and cooldown).',
+      profileFlat: 'The hours ask for about the same: little to save by following them.',
       caliberAllName: 'MAX',
       caliberHelp:
         'Which percentile the recommendation is made of: P90, P95 and P99 are each worked out, and MAX is the largest of the three (the most replicas, or the largest Requests; it is what the platform recommends, after the bounds of the module). The caliber chosen is the one the adjustment column, the basis and "Apply to the module" use; every column of the table is the result of one caliber alone.',
@@ -927,7 +925,7 @@ const local = {
       oomTimes: 'OOM moments',
       oomTimesHelp:
         'When containers were killed for memory in the window: the latest on the card, the latest few below.',
-      oomTimesSub: '{n} moments, the latest {shown}: {list}',
+      oomTimesSub: '{n} in all, latest: {list}',
       oomTimesNone: 'No OOM kill in the window',
       oomScore: 'OOM score',
       oomScoreSub: 'Each kill takes {weight} away',

@@ -735,10 +735,10 @@ const local = {
         'Limits 看峰值：P99 使用量 {use} × 系数 {factor}，且不低于推荐的 Requests；不随上面的口径变化，也不是 Requests 的固定比例。',
       percentileRule:
         '分位数怎么算：取这段时间（{period}，步长 {step}）里每个采样点的单 Pod 使用量，从小到大排好，P90 取第 ⌈0.90×n⌉ 个（n 是采样点数，最近邻秩法，不插值）；P95、P99 同理，Max 是最大的那个。平台只算 P50、P90、P95、P99 和 Max，没有 P75。推荐 Requests 用持续一段时间的使用量（见计算依据），Limits 用原始点的 P99。',
-      profileCapacityFormula: '常态承载 = 常态 {n} 个副本 × 单 Pod Requests {request} × 目标占比 {target} = {v}',
-      profileBarNormal: '常态小时（绿）',
-      profileBarBusy: '用量高于常态的小时（橙）',
-      profileTickLegend: '按使用量估算需要的副本数（不是实际副本数）',
+      profileCapacityFormula: '常态承载 = 常态 {n} × 单 Pod Requests {request} × 目标 {target} = {v}',
+      profileBarNormal: '常态',
+      profileBarBusy: '高于常态',
+      profileTickLegend: '估算需要（非实际）',
       profileActualNote: '条形是实测的实际副本数',
       profileActualBasis:
         '条形长度 = 这个小时实际运行的副本数，从 0 起算，数字写在条形上方：取模块配置的副本数指标（{source}）在这个小时里所有天的采样的中位数，不是预测值，也不是估算值；这个小时没有采样就不画条形、写“-”。',
@@ -776,12 +776,9 @@ const local = {
       profileHourTitle: '{hour}：需要 {need} 个副本（CPU {cpu}，内存 {memory}）',
       profileSummary: '估算：常态 {normal}，最忙 {peak}。',
       profilePeakHours: '高于常态：{hours}。',
-      profileAbove:
-        '{r}：全副本使用量超过 {normal} 个副本能承载的部分，占 {share} 的时间，分 {events} 段，最长连续 {longest} 分钟。',
-      profileWorth:
-        '按时段调整（常态 + 高峰时段加到最忙的数量），比全天保持 {peak} 个副本，副本小时约少 {saved}。扩缩容要有提前量和冷却，实际省的会少一些。',
-      profileFlat:
-        '各小时需要的副本数相近（或高于常态的时段省不了多少），没有按时段调整的空间；这时全天的副本数由最忙的那个资源决定，比如内存常驻、CPU 有高峰。',
+      profileAbove: '{r}超过常态 {normal} 的承载：时间占 {share}，{events} 段，最长 {longest} 分钟。',
+      profileWorth: '按时段调整比全天保持 {peak} 约省 {saved} 副本小时（扩缩容提前量和冷却会让实际更少）。',
+      profileFlat: '各时段需求相近，按时段调整节省有限。',
       caliberAllName: 'MAX',
       caliberHelp:
         '推荐值可以按哪个百分位算：P90、P95、P99 各算一个，MAX 是这三个结果里取最大的那个（对副本数是最大的副本数，对 CPU、内存是最大的 Requests；平台的推荐值就是它，再经过模块的边界）。选了某个口径，“调整”一列、计算依据和“应用到模块”都按它；表里每一列是各口径单独算的结果。',
@@ -897,7 +894,7 @@ const local = {
       chartAllHidden: '曲线都被隐藏了，勾选上面的分组再看',
       oomTimes: 'OOM 发生时间点',
       oomTimesHelp: '窗口内容器因内存被杀的时间点，最近的一次写在卡片上，最近几次写在下面。',
-      oomTimesSub: '共 {n} 个时间点，最近 {shown} 个：{list}',
+      oomTimesSub: '共 {n} 次，最近：{list}',
       oomTimesNone: '窗口内没有发生 OOM',
       oomScore: 'OOM 评分',
       oomScoreSub: '每次 OOM 扣 {weight}',
