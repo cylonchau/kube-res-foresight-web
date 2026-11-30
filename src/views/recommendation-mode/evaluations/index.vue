@@ -56,86 +56,67 @@ const usedTag = (checked: boolean, covered: boolean, used: number) =>
     ? h(NTag, { size: 'small', bordered: false, type: covered ? 'success' : 'error' }, () => formatPercent(used, 0))
     : '-';
 
+/** what was recommended beside what the use then was, with the share of it that was used */
+const against = (recommended: string, actual: string, tag: ReturnType<typeof usedTag>) =>
+  h('span', { class: 'inline-flex items-center gap-6px whitespace-nowrap' }, [
+    h('b', recommended),
+    h('span', { class: 'opacity-70' }, actual),
+    tag === '-' ? null : tag
+  ]);
+
 const columnMap: Record<string, any> = {
   computed_at: {
     title: t('page.recommendationMode.computedAt'),
     key: 'computed_at',
     width: 170,
-    render: (row: Row) => formatDateTime(row.computed_at)
+    render: (row: Row) =>
+      h('span', { title: `${formatDateTime(row.from)} ~ ${formatDateTime(row.to)}` }, formatDateTime(row.computed_at))
   },
   module: {
     title: t('page.forecast.modules.name'),
     key: 'module',
-    width: 150,
+    width: 140,
     resizable: true,
     render: (row: Row) => copyCell(row.module || String(row.module_id))
   },
-  caliber: {
-    title: t('page.recommendationMode.caliber'),
-    key: 'caliber',
-    width: 130,
+  verdict: {
+    title: t('page.recommendationMode.verdict'),
+    key: 'verdict',
+    width: 150,
     align: 'center',
     render: (row: Row) =>
       h('span', { class: 'inline-flex items-center gap-4px' }, [
-        h(NTag, { size: 'small', bordered: false, type: 'info' }, () => row.caliber),
+        h(
+          NTag,
+          { size: 'small', bordered: false, type: row.covered ? 'success' : 'error' },
+          () => `${row.caliber} ${t(row.covered ? 'page.recommendationMode.fitted' : 'page.recommendationMode.short')}`
+        ),
         row.adopted ? h(NTag, { size: 'small', bordered: false }, () => t('page.recommendationMode.adopted')) : null
       ])
   },
-  covered: {
-    title: t('page.recommendationMode.verdict'),
-    key: 'covered',
-    width: 100,
-    align: 'center',
+  cpu: {
+    title: t('page.recommendationMode.cpuCompared'),
+    key: 'cpu',
+    minWidth: 430,
     render: (row: Row) =>
-      h(NTag, { size: 'small', bordered: false, type: row.covered ? 'success' : 'error' }, () =>
-        t(row.covered ? 'page.recommendationMode.fitted' : 'page.recommendationMode.short')
+      against(
+        row.cpu_milli ? formatMilli(row.cpu_milli) : '-',
+        useQuad([row.cpu_p90, row.cpu_p95, row.cpu_p99, row.cpu_max], 'cpu'),
+        usedTag(row.cpu_checked, row.cpu_covered, row.cpu_used)
       )
   },
-  cpu: {
-    title: t('page.recommendationMode.cpuRequests'),
-    key: 'cpu',
-    width: 120,
-    align: 'center',
-    render: (row: Row) => (row.cpu_milli ? formatMilli(row.cpu_milli) : '-')
-  },
-  cpu_use: {
-    title: t('page.recommendationMode.cpuActual'),
-    key: 'cpu_use',
-    width: 330,
-    align: 'center',
-    render: (row: Row) => useQuad([row.cpu_p90, row.cpu_p95, row.cpu_p99, row.cpu_max], 'cpu')
-  },
-  cpu_used: {
-    title: t('page.recommendationMode.cpuUsed'),
-    key: 'cpu_used',
-    width: 100,
-    align: 'center',
-    render: (row: Row) => usedTag(row.cpu_checked, row.cpu_covered, row.cpu_used)
-  },
   memory: {
-    title: t('page.recommendationMode.memoryRecommended'),
+    title: t('page.recommendationMode.memoryCompared'),
     key: 'memory',
-    width: 180,
-    align: 'center',
+    minWidth: 450,
     render: (row: Row) => {
-      if (!row.memory_bytes) return '-';
-      const limit = row.memory_limit_bytes ? formatBytes(row.memory_limit_bytes, 2) : '-';
-      return `${formatBytes(row.memory_bytes, 2)} / ${limit}`;
+      const limit = row.memory_limit_bytes ? formatBytes(row.memory_limit_bytes, 1) : '-';
+      return against(
+        row.memory_bytes ? `${formatBytes(row.memory_bytes, 1)} / ${limit}` : '-',
+        useQuad([row.memory_p90, row.memory_p95, row.memory_p99, row.memory_max], 'memory'),
+        usedTag(row.memory_checked, row.memory_covered, row.memory_used)
+      );
     }
-  },
-  memory_use: {
-    title: t('page.recommendationMode.memoryActual'),
-    key: 'memory_use',
-    width: 330,
-    align: 'center',
-    render: (row: Row) => useQuad([row.memory_p90, row.memory_p95, row.memory_p99, row.memory_max], 'memory')
-  },
-  memory_used: {
-    title: t('page.recommendationMode.memoryUsed'),
-    key: 'memory_used',
-    width: 100,
-    align: 'center',
-    render: (row: Row) => usedTag(row.memory_checked, row.memory_covered, row.memory_used)
   },
   replicas: {
     title: t('page.recommendationMode.replicasCompared'),
@@ -143,30 +124,12 @@ const columnMap: Record<string, any> = {
     width: 130,
     align: 'center',
     render: (row: Row) => `${row.replicas || '-'} / ${row.actual_replicas || '-'}`
-  },
-  stretch: {
-    title: t('page.recommendationMode.stretch'),
-    key: 'stretch',
-    width: 330,
-    render: (row: Row) => `${formatDateTime(row.from)} ~ ${formatDateTime(row.to)}`
   }
 };
 const cfg = useTableColumnConfig({
   pageCode: 'recommendation_evaluation',
   columnMap,
-  defaultKeys: [
-    'computed_at',
-    'module',
-    'caliber',
-    'covered',
-    'cpu',
-    'cpu_use',
-    'cpu_used',
-    'memory',
-    'memory_use',
-    'memory_used',
-    'replicas'
-  ]
+  defaultKeys: ['computed_at', 'module', 'verdict', 'cpu', 'memory', 'replicas']
 });
 
 onMounted(async () => {

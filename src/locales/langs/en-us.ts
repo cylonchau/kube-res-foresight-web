@@ -649,6 +649,16 @@ const local = {
       calculate: 'Calculate now'
     },
     overprovision: {
+      profileBounded: '{n} hours were outside the replica bounds and are counted at the bound.',
+      replicasDesiredReady: 'Replicas desired / ready',
+      figureFrom_prometheus: 'From Prometheus',
+      figureFrom_kubernetes: 'From the Kubernetes Pod template',
+      figureUnset: 'Not set',
+      classFrom_requests: 'From the Requests of a Pod now',
+      classFrom_recommendation: 'From the newest result of the recommendation mode',
+      classFrom_module: 'Set on the module',
+      class_memory: 'Memory-intensive',
+      class_cpu: 'CPU-intensive',
       basisRaw1: 'raw {v}',
       basisSustained:
         'The recommendation is made of the sustained use: every point is the mean of the use over the {n} minutes before it; the small figure is the percentile of the raw points. A peak shorter than {n} minutes is spread over it, a high load that lasts longer counts in full; the Limits is still sized for the raw peak.',
@@ -759,8 +769,7 @@ const local = {
       profileActualSourceNone: 'no replicas metric is set up',
       profileNoActual:
         'There are no real replicas: the module has no replicas metric, or it returned nothing for this period, so no bar is drawn and the estimate does not take its place. Set up a replicas metric for the module (module management) or check its query. The blue dashes below are only what the use asks for.',
-      profileActualSummary:
-        'Real replicas: normally {normal} (the middle of the {hours} hours that have data), at most {peak}; from "{source}", the median of the samples of each hour ({samples} samples).',
+      profileActualSummary: 'Actual: usual {normal}, most {peak} ({source})',
       profileHourTitleActual:
         '{hour}: {actual} replicas really ran (the samples of the hour: fewest {min}, most {max}, {samples} samples); the use asks for {need} (CPU {cpu}, memory {memory})',
       profileHourTitleNoActual:
@@ -778,16 +787,15 @@ const local = {
       profileLoadHelp:
         'The use over the last 24 hours (whole hours; the last one up to now) in 24 blocks, one for each hour, each cut into cells of 5 or 10 minutes. The colour of a cell is the mean use of all the replicas against what the normal count of replicas carries: blue is the normal load, deeper nearer the limit; orange to red is a high load (over what the normal count carries); grey is no data. The ground of a block is the mean of its cells, and an hour with a high load has an orange border.',
       profileLoadNote: 'the last 24 hours, {m} minutes a cell',
-      profileCapacity: '{n} normal replicas carry {v}',
+      profileCapacity: 'usual {n} · carries {v}',
       profileNormal: 'normal load',
       profileHigh: 'high load',
       profileNoData: 'no data',
       profileCellTitle: '{at}: all replicas really use {use}, {share} of the normal capacity ({capacity}) ({level})',
       profileCellNone: '{at}: no data',
       profileHourTitle: '{hour}: {need} replicas (CPU {cpu}, memory {memory})',
-      profileSummary:
-        'Estimated from the use: the normal hour asks for {normal} replicas, the busiest {peak} (an estimate, not the real replicas).',
-      profilePeakHours: 'Above the normal count: {hours}.',
+      profileSummary: 'Estimate: usual {normal}, busiest {peak}.',
+      profilePeakHours: 'Above usual: {hours}.',
       profileAbove:
         '{r}: the use of all the replicas is above what {normal} replicas carry for {share} of the time, in {events} stretches, the longest {longest} minutes.',
       profileWorth:
@@ -860,16 +868,12 @@ const local = {
       basisKeepsReplicasNote:
         'Changing the Pod changes only the Requests and Limits of a Pod, never the replicas; it and changing the replicas are worked out apart and their results are not mixed.',
       replicasAbnormal: 'Not-ready replicas',
-      replicasAbnormalHelp:
-        'Pods that are not ready (failed to start, being rebuilt, probes failing). They are not subtracted from the replicas now: the replicas now are what the workload is set to in Kubernetes.',
-      replicasRolling: 'Rolling out: {n} Pods exist, old and new together',
-      replicasEstimated:
-        'The newest figure of Prometheus is {latest} (old and new Pods of a rollout together); the replicas are estimated from what the period usually had, and the reading of Kubernetes corrects it',
-      replicasWhy_no_operator:
-        'The operator did not report this workload, so there is no replica count from Kubernetes',
-      replicasWhy_stale: 'The report of the operator is too old to be "now"',
-      replicasWhy_missing: 'The operator cannot find this workload in the cluster',
-      replicasWhy_error: 'The operator failed to read this workload',
+      replicasRolling: 'rolling out, {n} Pods',
+      replicasEstimated: 'estimated from the usual count (latest {latest} includes old and new Pods of a rollout)',
+      replicasWhy_no_operator: 'no Operator report',
+      replicasWhy_stale: 'Operator report out of date',
+      replicasWhy_missing: 'Operator cannot find the workload',
+      replicasWhy_error: 'Operator read failed',
       basisTotalUse: 'all-replica use',
       basisGuard: 'Limits guard share',
       basisResult: 'Replicas needed',
@@ -928,11 +932,7 @@ const local = {
       oomScore: 'OOM score',
       oomScoreSub: 'Each kill takes {weight} away',
       oomScoreOff: 'The module does not count OOM kills into the score',
-      replicasDesired: 'Desired replicas',
-      replicasReady: 'Ready replicas',
-      replicasReadyHelp:
-        'Pods that run and are ready. It is not the desired replicas: while a Pod starts, is rebuilt or fails the ready count is below the desired one. The replicas now are only what the workload is set to in Kubernetes, never a count of the time series Prometheus holds.',
-      replicasNotReady: '{n} not ready yet',
+      replicasNotReady: '{n} abnormal',
       jvmRatio: 'JVM heap share (P99)',
       jvmRatioHelp:
         'The P99 of the heap used over the heap maximum in the window. Calculated apart from OOM: above the heap pressure threshold of module management the replicas are raised.',
@@ -1199,31 +1199,30 @@ const local = {
       limDown: 'at most {n} removed at a time',
       limNone: 'this module sets no replica constraint',
       schemeLimits: 'Replica constraints of this module in module management: {text}.',
-      schemeRange:
-        'In the recommendation period the replicas were at least {min} and at most {max}, now {now}: when the load swings the recommendation is of the percentiles of the period, not of this moment.',
+      schemeRange: 'Ran {min}–{max} in the period, {now} now.',
       schemeByReplicas: '1. Change the replicas (the Pod stays)',
       schemeByConfig: '2. Change the Pod (the replicas stay)',
       schemeFirst: 'first',
       schemeLegend:
         'Colours: green = reasonable, nothing to change; orange = more than needed (fewer replicas, a lower Requests); red = less than needed (more replicas, a higher Requests); blue = information only (OOM, throttling or too little data). The figures of a column are what that percentile recommends, not the measured use; the measured P90, P95 and P99 are in the use table and the charts below, the raw values of Prometheus, which no Requests, Limits or coefficient changes. The Limits is always the measured P99 times the Limits coefficient, so it is the same in every column.',
-      repOut: 'add {n} replicas ({share})',
-      repIn: 'remove {n} replicas ({share})',
-      repSame: 'The replicas are right, no change',
-      repUnknown: 'The replicas now are not known: only the number needed is given, not by how many',
-      repNoPlan: 'The use of all the replicas together is not known, so the replicas cannot be worked out',
+      repOut: 'add {n} ({share})',
+      repIn: 'remove {n} ({share})',
+      repSame: 'no change',
+      repUnknown: 'current count unknown',
+      repNoPlan: 'no use of all replicas',
       schemeConfigFirst: 'The replicas cannot move, so change the Pod: ',
       fixedReplicasNote:
         'The table below is the detail of way 2: the replicas stay at {n} and only the Requests / Limits of one Pod change.',
       recReplicas: 'Recommended replicas',
       recReplicasHelp:
-        'The replicas needed when every Pod keeps the Requests it has now, from the sum of the use of all the replicas over the recommendation period. It is worked out apart from the replicas now and never changes them.',
+        'With the Requests of a Pod unchanged, worked out of the use of all replicas over the recommendation period, within the minimum and maximum of the module.',
       replicasHelp:
-        'The replicas the workload has now: first the spec.replicas the operator read from Kubernetes a few minutes ago, else the replicas metric of the module (Prometheus, usually the ready replicas), else the newest measured sample the platform stored. A forecast, a recommendation or an old result never stands in for it.',
-      replicasFromK8s: 'Kubernetes (read by the operator) · {time} · ready {ready}',
-      replicasFromProm:
-        'measured by Prometheus · {time} (the ready replicas, which can be fewer than Kubernetes has set)',
-      replicasRange: 'in the recommendation period: fewest {min}, most {max}',
-      replicasStored: 'Prometheus gave no replicas; this is the newest measured sample the platform stored ({time})',
+        'The replicas now are taken from, in order: the desired replicas the operator read from Kubernetes, the replicas metric of the module, the newest reading the platform stored. The range of the period is of the median of each half hour, so the moment a rollout runs old and new Pods side by side is not counted.',
+      replicasFromK8s: 'Kubernetes · {time}',
+      replicasFromProm: 'Prometheus · {time}',
+      replicasRange: 'ran {min}–{max} in the period',
+      replicasRangeSame: 'ran {n} all period',
+      replicasStored: 'stored reading · {time}',
       replicasNone:
         'The replicas now were not found, and no forecast or recommendation stands in for them: give the module a replicas metric, or check its query.',
       reason_replicas_no_current:
@@ -1930,7 +1929,6 @@ const local = {
       figure: 'Figure',
       cpuRequests: 'CPU Requests',
       memoryRequests: 'Memory Requests',
-      memoryRecommended: 'Memory Requests / Limits',
       replicas: 'Replicas',
       running: 'Running now',
       effectTitle: 'Effect per module',
@@ -1959,12 +1957,9 @@ const local = {
       verdict: 'Verdict',
       fitted: 'Fitted',
       short: 'Short',
-      cpuActual: 'CPU of a Pod, P90 / P95 / P99 / MAX',
-      cpuUsed: 'CPU used',
-      memoryActual: 'Memory of a Pod, P90 / P95 / P99 / MAX',
-      memoryUsed: 'Memory used',
+      cpuCompared: 'CPU recommended · a Pod ran P90 / P95 / P99 / MAX · used',
+      memoryCompared: 'Memory Requests / Limits · a Pod ran P90 / P95 / P99 / MAX · used',
       replicasCompared: 'Replicas rec. / ran',
-      stretch: 'Stretch evaluated',
       leaderboardTitle: 'Ranking of the bases',
       leaderboardHelp:
         'P90, P95, P99 and MAX ranked by the actual evaluations of the selected time: the share fitted first, then the one that left less unused. With no module chosen all modules in recommendation mode are summed.',

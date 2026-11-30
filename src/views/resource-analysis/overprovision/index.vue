@@ -18,9 +18,9 @@ defineOptions({ name: 'ForecastResultsOverprovision' });
 /**
  * The resource dashboard, first level: the list of the modules. Choose a namespace or search, and open a module: its analysis is a page of its own (the second
  * level, `resource-analysis_overprovision-detail`), and coming back from it brings this list back as it was left. The rows are the modules of the module
- * management, every one of them, a row to a line and a page at a time (previous and next). The table has the CPU and memory requests and limits of one Pod of
- * each module, every one of them the answer of the Prometheus data source the module's dashboard metrics (Requests / Limits) point to; a module without such a
- * metric has a dash and the reason. The cluster has its own dashboard.
+ * management, every one of them, a row to a line and a page at a time (previous and next). The table has the resource class of each module beside its name and the CPU and memory
+ * requests and limits of one Pod, read as the analysis of a module reads them: the Pod template the operator reports, else the module's Prometheus metrics; a figure
+ * that is not there says why. The cluster has its own dashboard.
  */
 const { t } = useI18n();
 const p = (key: string, named?: Record<string, unknown>) => t(`page.overprovision.${key}`, named ?? {});
@@ -150,13 +150,34 @@ const figure = (row: Api.Forecast.Module, field: Field) => {
   const value = got?.[field] ?? null;
   const memory = field.startsWith('memory');
   const text = value === null || value === undefined ? '-' : memory ? formatBytes(value, 2) : formatCores(value, 2);
-  if (text !== '-') return text;
+  const from = got?.sources?.[field];
+  if (text !== '-') return from ? h('span', { title: p(`figureFrom_${from}`) }, text) : text;
   if (got?.pending) return h('span', { class: 'opacity-60' }, p('figurePending'));
-  // a figure that is not there says why in the cell, not only on hover: the metric the module has not bound, or the query that failed
+  // a figure that is not there says why in the cell, not only on hover: not set on the Pod, the metric the module has not bound, or the query that failed
   const why = got?.errors?.[field] || got?.errors?.all || '';
   if (!why) return text;
-  const missing = why.includes('has no k8s_');
-  return h('span', { class: 'opacity-60', title: why }, p(missing ? 'figureNoMetric' : 'figureFailed'));
+  const kind = why.includes('Pod template sets none')
+    ? 'figureUnset'
+    : why.includes('has no k8s_')
+      ? 'figureNoMetric'
+      : 'figureFailed';
+  return h('span', { class: 'opacity-60', title: why }, p(kind));
+};
+
+/** whether the module is CPU- or memory-intensive, with what says so on hover; nothing while nothing says */
+const classTag = (row: Api.Forecast.Module) => {
+  const got = resources.value.get(row.id);
+  if (!got?.resource_class) return null;
+  return h(
+    NTag,
+    {
+      size: 'small',
+      bordered: false,
+      type: got.resource_class === 'memory' ? 'warning' : 'info',
+      title: p(`classFrom_${got.resource_class_from || 'requests'}`)
+    },
+    () => p(`class_${got.resource_class}`)
+  );
 };
 const figureColumn = (key: Field, title: string) => ({
   title,
@@ -169,14 +190,17 @@ const columnMap: Record<string, any> = {
   name: {
     title: p('colName'),
     key: 'name',
-    minWidth: 200,
-    // one line: the namespace and the workload are in the tooltip and in the columns of their own
+    minWidth: 260,
+    // one line: the name and the resource class; the namespace and the workload are in the tooltip and in the columns of their own
     render: (row: Api.Forecast.Module) =>
-      h(
-        'span',
-        { class: 'whitespace-nowrap', title: `${row.namespace}/${row.workload_kind}/${row.workload}` },
-        row.enabled ? row.name : `${row.name} (${p('disabled')})`
-      )
+      h('span', { class: 'inline-flex items-center gap-8px whitespace-nowrap' }, [
+        h(
+          'span',
+          { title: `${row.namespace}/${row.workload_kind}/${row.workload}` },
+          row.enabled ? row.name : `${row.name} (${p('disabled')})`
+        ),
+        classTag(row)
+      ])
   },
   namespace: { title: p('namespace'), key: 'namespace', minWidth: 130, ellipsis: { tooltip: true } },
   workload: {

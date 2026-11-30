@@ -118,6 +118,16 @@ const RULES: Rule[] = [
   [/^only a CPU or memory forecast has a replica count$/, () => '只有 CPU 或内存的预测能换算成副本数'],
   [/^(?:\S+: )?no prediction yet$/, () => '还没有预测'],
   [/^no recommendation has been made yet$/, () => '还没有生成推荐'],
+  // why a calculation of the recommendation mode is not certain, or did not come (see certify and ruleRowOf in the backend)
+  [/^partial: some figures of the module could not be read$/, () => '部分数据没有读到'],
+  [/^(?:(cpu|memory): )?unknown: not enough data to say$/, m => `${m[1] ? `${METRIC[m[1]]}：` : ''}数据不足，无法判断`],
+  [/^(?:(cpu|memory): )?low confidence$/, m => `${m[1] ? `${METRIC[m[1]]}：` : ''}可信度低`],
+  [
+    /^(cpu|memory): there is no figure for (P\d+) \(its share of the Requests is not set\)$/,
+    m => `${METRIC[m[1]]}：没有 ${m[2]} 的结果（它的目标占比没有设置）`
+  ],
+  [/^no analysis$/, () => '没有分析结果'],
+  [/^context deadline exceeded$/, () => '读取超时'],
   [/^the latest recommendation has expired$/, () => '最新一次推荐已过期'],
   [/^no module manages this workload$/, () => '没有模块管理这个工作负载'],
   [

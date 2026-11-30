@@ -217,10 +217,14 @@ const wall = computed<WallCard[]>(() => {
   const view = repView.value;
   const at = view?.at ? formatDateTime(view.at * 1000) : '';
   const subLines: string[] = [];
+  // what the workload is set to and what runs are told apart: a Pod that is starting or failing is not ready, and no history of Prometheus is counted into either
+  const ready = view?.from === 'kubernetes' && view.ready >= 0 ? view.ready : null;
+  const abnormal = view?.from === 'kubernetes' ? (d.replicas_abnormal ?? 0) : 0;
   if (d.replicas && view?.from === 'stored') subLines.push(p('replicasStored', { time: at }));
   else if (d.replicas && view?.from === 'kubernetes') {
-    subLines.push(p('replicasFromK8s', { time: at, ready: view.ready }));
+    if (abnormal > 0) subLines.push(p('replicasNotReady', { n: abnormal }));
     if (d.replicas_updating) subLines.push(p('replicasRolling', { n: d.replicas_pods ?? 0 }));
+    subLines.push(p('replicasFromK8s', { time: at }));
   } else if (d.replicas && view?.from === 'estimated') {
     subLines.push(p('replicasEstimated', { latest: d.replicas_latest ?? 0 }));
     if (d.replicas_why) subLines.push(p(`replicasWhy_${d.replicas_why}`));
@@ -229,33 +233,23 @@ const wall = computed<WallCard[]>(() => {
     if (d.replicas_why) subLines.push(p(`replicasWhy_${d.replicas_why}`));
   } else subLines.push(p('replicasNone'));
   if (d.replicas && view && view.max > 0 && view.min > 0)
-    subLines.push(p('replicasRange', { min: view.min, max: view.max }));
+    subLines.push(
+      view.min === view.max
+        ? p('replicasRangeSame', { n: view.max })
+        : p('replicasRange', { min: view.min, max: view.max })
+    );
   cards.push({
     key: 'replicas',
-    label: view?.from === 'kubernetes' ? p('replicasDesired') : p('configReplicas'),
+    label: ready === null ? p('configReplicas') : p('replicasDesiredReady'),
     help: p('replicasHelp'),
-    value: d.replicas ? String(d.replicas) : '-',
+    value: !d.replicas ? '-' : ready === null ? String(d.replicas) : `${d.replicas} / ${ready}`,
     sub: subLines.join(' · '),
-    level: !d.replicas ? 'neutral' : view?.from === 'stored' || view?.from === 'estimated' ? 'warn' : 'neutral'
+    level: !d.replicas
+      ? 'neutral'
+      : view?.from === 'stored' || view?.from === 'estimated' || abnormal > 0
+        ? 'warn'
+        : 'neutral'
   });
-  // what the workload is set to and what runs are told apart: a Pod that is starting or failing is not ready, and no history of Prometheus is counted into either
-  if (view?.from === 'kubernetes' && view.ready >= 0)
-    cards.push({
-      key: 'replicasReady',
-      label: p('replicasReady'),
-      help: p('replicasReadyHelp'),
-      value: String(view.ready),
-      sub: view.ready < d.replicas ? p('replicasNotReady', { n: d.replicas - view.ready }) : undefined,
-      level: view.ready < d.replicas ? 'warn' : 'good'
-    });
-  if (view?.from === 'kubernetes')
-    cards.push({
-      key: 'replicasAbnormal',
-      label: p('replicasAbnormal'),
-      help: p('replicasAbnormalHelp'),
-      value: String(d.replicas_abnormal ?? 0),
-      level: (d.replicas_abnormal ?? 0) > 0 ? 'warn' : 'good'
-    });
   // the capacity reserve coefficient of the module, as module management has it (it is not written here): a recommendation is the need divided by it
   if (coefficients)
     cards.push({

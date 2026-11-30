@@ -245,6 +245,7 @@ const resourceName = computed(() => p(props.profile.resource === 'memory' ? 'sec
       <div class="text-12px opacity-80">
         {{ p('profileSummary', { normal: profile.normal, peak: profile.peak }) }}
         <template v-if="busy">{{ p('profilePeakHours', { hours: peakRanges }) }}</template>
+        <template v-if="profile.bounded">{{ p('profileBounded', { n: profile.bounded }) }}</template>
       </div>
       <div v-if="profile.above && profile.above.share > 0" class="text-12px opacity-80">
         {{

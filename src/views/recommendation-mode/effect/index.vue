@@ -12,12 +12,15 @@ import { fetchGetRecommendationEffect } from '@/service/api';
 import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
 import { formatBytes, formatMilli, formatPercent } from '@/utils/format';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'RecommendationModeEffect' });
 
 type Row = Api.RecommendationMode.Effect;
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+/** the platform writes its reasons in English: the Chinese page translates the ones it knows */
+const said = (text: string) => (locale.value === 'zh-CN' ? reasonText(text) : text);
 const { modules, loadModules } = useForecastModules();
 const moduleOptions = computed(() =>
   modules.value.filter(item => item.decision_source === 'rule').map(item => ({ label: item.name, value: item.id }))
@@ -67,16 +70,18 @@ const columnMap: Record<string, any> = {
   module: {
     title: t('page.forecast.modules.name'),
     key: 'module',
-    width: 160,
+    width: 200,
     resizable: true,
-    render: (row: Row) => copyCell(row.name)
-  },
-  caliber: {
-    title: t('page.recommendationMode.chosenCaliber'),
-    key: 'caliber',
-    width: 96,
-    align: 'center',
-    render: (row: Row) => h(NTag, { size: 'small', bordered: false, type: 'info' }, () => row.caliber)
+    // the basis the module has chosen stands beside its name
+    render: (row: Row) =>
+      h('span', { class: 'inline-flex items-center gap-6px whitespace-nowrap' }, [
+        copyCell(row.name),
+        h(
+          NTag,
+          { size: 'small', bordered: false, type: 'info', title: t('page.recommendationMode.chosenCaliber') },
+          () => row.caliber
+        )
+      ])
   },
   cpu: {
     title: t('page.recommendationMode.cpuRequests'),
@@ -124,7 +129,7 @@ const columnMap: Record<string, any> = {
       return h(NTooltip, null, {
         trigger: () =>
           h(NTag, { size: 'small', bordered: false, type: 'warning' }, () => t('page.recommendationMode.uncertain')),
-        default: () => `${at} · ${row.latest?.caution}`
+        default: () => `${at} · ${said(row.latest?.caution || '')}`
       });
     }
   },
@@ -173,19 +178,7 @@ const columnMap: Record<string, any> = {
 const cfg = useTableColumnConfig({
   pageCode: 'recommendation_effect',
   columnMap,
-  defaultKeys: [
-    'module',
-    'caliber',
-    'cpu',
-    'memory',
-    'replicas',
-    'state',
-    'cycles',
-    'actual',
-    'cpu_spare',
-    'memory_spare',
-    'best'
-  ]
+  defaultKeys: ['module', 'cpu', 'memory', 'replicas', 'actual', 'best', 'state', 'cycles', 'cpu_spare', 'memory_spare']
 });
 
 onMounted(async () => {

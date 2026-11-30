@@ -12,6 +12,7 @@ import { fetchGetRecommendationRuns } from '@/service/api';
 import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
 import { formatDecimal } from '@/utils/format';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'RecommendationModeRuns' });
 
@@ -20,7 +21,9 @@ type Row = Api.RecommendationMode.Run;
 const STATUSES: Api.RecommendationMode.RunStatus[] = ['computed', 'uncertain', 'failed'];
 const statusType = { computed: 'success', uncertain: 'warning', failed: 'error' } as const;
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+/** the platform writes its reasons in English: the Chinese page translates the ones it knows */
+const said = (text: string) => (locale.value === 'zh-CN' ? reasonText(text) : text);
 const { modules, loadModules } = useForecastModules();
 const moduleOptions = computed(() =>
   modules.value.filter(item => item.decision_source === 'rule').map(item => ({ label: item.name, value: item.id }))
@@ -88,13 +91,13 @@ const columnMap: Record<string, any> = {
     key: 'message',
     minWidth: 260,
     ellipsis: { tooltip: true },
-    render: (row: Row) => row.message || '-'
+    render: (row: Row) => (row.message ? said(row.message) : '-')
   }
 };
 const cfg = useTableColumnConfig({
   pageCode: 'recommendation_run',
   columnMap,
-  defaultKeys: ['started_at', 'module', 'status', 'caliber', 'period', 'duration', 'message']
+  defaultKeys: ['started_at', 'module', 'status', 'caliber', 'message', 'period', 'duration']
 });
 
 onMounted(async () => {
@@ -143,11 +146,11 @@ onMounted(async () => {
       @refresh="list.reload"
     >
       <template #suffix>
-        <template v-if="counts">
+        <span v-if="counts" class="inline-flex items-center gap-8px">
           <NTag v-for="status in STATUSES" :key="status" size="small" :bordered="false" :type="statusType[status]">
             {{ t(`page.recommendationMode.run_${status}`) }} {{ counts[status] }}
           </NTag>
-        </template>
+        </span>
       </template>
     </ListTablePanel>
   </div>

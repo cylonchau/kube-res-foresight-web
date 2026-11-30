@@ -101,12 +101,12 @@ const cfg = useTableColumnConfig({
   defaultKeys: [
     'rank',
     'caliber',
-    'evaluations',
     'cover_rate',
-    'cpu_covered',
     'cpu_spare',
-    'memory_covered',
-    'memory_spare'
+    'memory_spare',
+    'evaluations',
+    'cpu_covered',
+    'memory_covered'
   ]
 });
 

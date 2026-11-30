@@ -266,6 +266,8 @@ declare namespace Api {
 
     /** which hours of the day are the busy ones: the replicas each hour asks for at the P95 of its own use, over every day of the period */
     interface LoadProfile {
+      /** how many hours asked for a count outside the module's least and most replicas and were held to it */
+      bounded?: number;
       days: number;
       target: number;
       percentile: number;
@@ -516,6 +518,11 @@ declare namespace Api {
       memory_request: number | null;
       memory_limit: number | null;
       errors: Record<string, string>;
+      /** where each figure was read: "kubernetes" (the Pod template) or "prometheus" */
+      sources: Record<string, 'kubernetes' | 'prometheus'>;
+      /** CPU- or memory-intensive, '' when nothing says; and what says it */
+      resource_class: '' | 'cpu' | 'memory';
+      resource_class_from?: 'module' | 'recommendation' | 'requests';
       /** the module is still being read and nothing of it is known yet */
       pending?: boolean;
       /** when the figures were read */
