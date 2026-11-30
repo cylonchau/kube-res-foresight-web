@@ -128,6 +128,28 @@ const RULES: Rule[] = [
   ],
   [/^no analysis$/, () => '没有分析结果'],
   [/^context deadline exceeded$/, () => '读取超时'],
+  // how the operator held a change to the limits of the module (see MakePlan in the operator)
+  [
+    /^cooldown: (\S+) since the last scaling action, (\S+) required$/,
+    m => `冷却中：距上次扩缩容 ${m[1]}，需要 ${m[2]}`
+  ],
+  [/^limited to (\d+) replicas per action$/, m => `按单次步长限制为 ${m[1]} 个副本`],
+  [
+    /^time window: (\d+) replicas (added|removed) within (\S+) already, at most (\d+)$/,
+    m => `时间窗口已用完：${m[3]} 内已${m[2] === 'added' ? '增加' : '减少'} ${m[1]} 个副本，最多 ${m[4]} 个`
+  ],
+  [
+    /^limited to the (\d+) replicas left of the time window \((\d+) per (\S+)\)$/,
+    m => `按时间窗口余量限制为 ${m[1]} 个副本（每 ${m[3]} 最多 ${m[2]} 个）`
+  ],
+  [
+    /^a change of (\d+) replicas is below the least change of (\d+)$/,
+    m => `变化 ${m[1]} 个副本，小于单次最小调整量 ${m[2]}`
+  ],
+  [
+    /^urgent: the load is above the forecast \(the limits of the module still hold\)$/,
+    () => '紧急：实际负载高于预测（仍按模块限制执行）'
+  ],
   [/^the latest recommendation has expired$/, () => '最新一次推荐已过期'],
   [/^no module manages this workload$/, () => '没有模块管理这个工作负载'],
   [
