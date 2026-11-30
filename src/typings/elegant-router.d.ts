@@ -59,6 +59,12 @@ declare module "@elegant-router/types" {
     "monitoring_curves": "/monitoring/curves";
     "monitoring_datasets": "/monitoring/datasets";
     "node-pool": "/node-pool";
+    "recommendation-mode": "/recommendation-mode";
+    "recommendation-mode_effect": "/recommendation-mode/effect";
+    "recommendation-mode_evaluations": "/recommendation-mode/evaluations";
+    "recommendation-mode_history": "/recommendation-mode/history";
+    "recommendation-mode_leaderboard": "/recommendation-mode/leaderboard";
+    "recommendation-mode_runs": "/recommendation-mode/runs";
     "resource-analysis": "/resource-analysis";
     "resource-analysis_cluster-dashboard": "/resource-analysis/cluster-dashboard";
     "resource-analysis_overprovision": "/resource-analysis/overprovision";
@@ -119,6 +125,7 @@ declare module "@elegant-router/types" {
     | "login"
     | "monitoring"
     | "node-pool"
+    | "recommendation-mode"
     | "resource-analysis"
     | "system"
     | "task-center"
@@ -173,6 +180,11 @@ declare module "@elegant-router/types" {
     | "monitoring_curves"
     | "monitoring_datasets"
     | "node-pool"
+    | "recommendation-mode_effect"
+    | "recommendation-mode_evaluations"
+    | "recommendation-mode_history"
+    | "recommendation-mode_leaderboard"
+    | "recommendation-mode_runs"
     | "resource-analysis_cluster-dashboard"
     | "resource-analysis_overprovision-detail"
     | "resource-analysis_overprovision"

@@ -142,6 +142,8 @@ const GROUPS: Array<{ key: string; rows: Descriptor[] }> = [
     rows: [
       { field: 'decision_source', kind: 'text', enumField: true },
       { field: 'replica_mode', kind: 'text', enumField: true },
+      { field: 'resource_class', kind: 'text', enumField: true },
+      { field: 'node_pool_enabled', kind: 'bool' },
       { field: 'fixed_replicas_enabled', kind: 'bool' },
       { field: 'fixed_replicas', kind: 'count' },
       { field: 'min_replicas', kind: 'count' },
@@ -164,6 +166,8 @@ const GROUPS: Array<{ key: string; rows: Descriptor[] }> = [
   {
     key: 'recommend',
     rows: [
+      { field: 'rec_caliber', kind: 'text', enumField: true },
+      { field: 'rec_window_minutes', kind: 'minutes' },
       { field: 'rec_p90_target', kind: 'share', system: 'p90' },
       { field: 'rec_p95_target', kind: 'share', system: 'p95' },
       { field: 'rec_p99_target', kind: 'share', system: 'p99' },
@@ -206,13 +210,16 @@ const GROUPS: Array<{ key: string; rows: Descriptor[] }> = [
       { field: 'scale_down_max_step', kind: 'count' },
       { field: 'scale_up_cooldown_seconds', kind: 'seconds' },
       { field: 'scale_down_cooldown_seconds', kind: 'seconds' },
+      { field: 'scale_window_seconds', kind: 'seconds' },
+      { field: 'scale_window_max_up', kind: 'count' },
+      { field: 'scale_window_max_down', kind: 'count' },
+      { field: 'scale_min_step', kind: 'count' },
       { field: 'recover_cycles', kind: 'count' }
     ]
   },
   {
     key: 'safety',
     rows: [
-      { field: 'bypass', kind: 'bool' },
       { field: 'fallback_cpu_milli', kind: 'cpuMilli' },
       { field: 'fallback_memory_bytes', kind: 'bytes' },
       { field: 'fallback_replicas', kind: 'count' },

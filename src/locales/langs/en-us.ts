@@ -384,11 +384,17 @@ const local = {
     forecast_ranking: 'Current ranking',
     monitoring_datasets: 'Metrics dataset',
     'resource-analysis': 'Resource analysis',
-    'forecast-results': 'Algorithm forecasts',
+    'forecast-results': 'Forecast mode',
     'forecast-results_history': 'History data',
-    'forecast-results_evaluations': 'Measured accuracy',
-    'forecast-results_effect': 'Effect report',
-    'forecast-results_leaderboard': 'Measured leaderboard',
+    'forecast-results_evaluations': 'Actual evaluations',
+    'forecast-results_effect': 'Forecast effect report',
+    'forecast-results_leaderboard': 'Actual leaderboard',
+    'recommendation-mode': 'Recommendation mode',
+    'recommendation-mode_history': 'History data',
+    'recommendation-mode_effect': 'Recommendation effect report',
+    'recommendation-mode_evaluations': 'Actual evaluations',
+    'recommendation-mode_leaderboard': 'Actual leaderboard',
+    'recommendation-mode_runs': 'Recommendation task runs',
     'resource-analysis_overprovision': 'Resource dashboard',
     'node-pool': 'Node Pools',
     'resource-analysis_overprovision-detail': 'Module resource analysis',
@@ -1916,6 +1922,70 @@ const local = {
         tools: 'Tools used'
       }
     },
+    recommendationMode: {
+      historyTitle: 'Recommendation history',
+      historyEmpty:
+        'No result in this time. Each cycle of the background task stores a result at P90, P95, P99 and MAX for every module in recommendation mode.',
+      noModule: 'No module is in recommendation mode yet. Set the decision mode of a module to recommendation mode.',
+      figure: 'Figure',
+      cpuRequests: 'CPU Requests',
+      memoryRequests: 'Memory Requests',
+      memoryRecommended: 'Memory Requests / Limits',
+      replicas: 'Replicas',
+      running: 'Running now',
+      effectTitle: 'Effect per module',
+      effectHelp:
+        'One row per module in recommendation mode: the newest recommendation at the chosen basis (now → recommended), how the cycles of the selected time went, how the results held against the use that followed, and the basis that ranks first by it. Fitted means the use stayed within the recommendation; spare is the share of the recommendation the usual use (P95) left unused.',
+      chosenCaliber: 'Basis',
+      latest: 'Newest cycle',
+      noCycle: 'Not calculated',
+      uncertain: 'Uncertain',
+      unset: 'not set',
+      cycles: 'Cycles (ok / uncertain / failed)',
+      cycleCounts: '{computed} / {uncertain} / {failed}',
+      actualCoverage: 'Fitted in practice',
+      coveredOf: '{covered}/{total} ({rate})',
+      notEvaluated: 'Not evaluated',
+      cpuSpare: 'CPU spare',
+      memorySpare: 'Memory spare',
+      bestCaliber: 'Best in practice',
+      evaluationTitle: 'Actual evaluation records',
+      evaluationHelp:
+        'Once the stretch set in the system parameters (24 hours by default) has passed after a result, the use of that stretch is held against it. CPU: whether the recommended replicas × Requests carry the P99 of the use of all Pods (one Pod when no replicas are recommended). Memory: whether the most one Pod held stays within the Limits (the Requests when there is none). One cycle per module and stretch is evaluated, at all four bases.',
+      evaluationEmpty: 'No evaluation yet: a result is evaluated after the stretch has passed.',
+      computedAt: 'Calculated at',
+      caliber: 'Basis',
+      adopted: 'in use',
+      verdict: 'Verdict',
+      fitted: 'Fitted',
+      short: 'Short',
+      cpuActual: 'CPU of a Pod, P90 / P95 / P99 / MAX',
+      cpuUsed: 'CPU used',
+      memoryActual: 'Memory of a Pod, P90 / P95 / P99 / MAX',
+      memoryUsed: 'Memory used',
+      replicasCompared: 'Replicas rec. / ran',
+      stretch: 'Stretch evaluated',
+      leaderboardTitle: 'Ranking of the bases',
+      leaderboardHelp:
+        'P90, P95, P99 and MAX ranked by the actual evaluations of the selected time: the share fitted first, then the one that left less unused. With no module chosen all modules in recommendation mode are summed.',
+      allModules: 'All modules',
+      evaluations: 'Evaluations',
+      coverRate: 'Fitted share',
+      cpuFitted: 'CPU fitted',
+      memoryFitted: 'Memory fitted',
+      runsTitle: 'Recommendation task runs',
+      runsHelp:
+        'One calculation of the background task "forecast.rule" per cycle and module in recommendation mode: ok, uncertain (too little or incomplete data; shown, not acted on) or failed, with why. Calculations asked by hand are listed too.',
+      runsEmpty: 'No calculation in this time.',
+      startedAt: 'Started at',
+      runStatus: 'Result',
+      run_computed: 'ok',
+      run_uncertain: 'uncertain',
+      run_failed: 'failed',
+      window: 'Window',
+      duration: 'Took',
+      message: 'Why'
+    },
     nodePool: {
       title: 'Node pools',
       help: 'A node pool is a group of Kubernetes nodes of one shape: told apart by Node Selector labels, with the CPU and memory of one node (and the GPUs of a GPU node) and what it is for. The platform recommends the pool that fits the Pod of a module best, shown with the CPU, memory and replicas recommendation; whether the workload is moved there is decided by the run mode of the module.',
@@ -2235,7 +2305,7 @@ const local = {
         registeredTitle: 'This module was registered by itself and cannot be switched on yet',
         registeredHelp:
           'Registration only knows which workload it is and the Pod spec the operator read; nobody can guess the largest replica count or which metrics to read, so it is switched off and observing, and nothing is scaled. It can be switched on once these are done:',
-        blocker_max_replicas: 'The maximum of replicas is not set (in Safety bounds, or copy it from another module)',
+        blocker_max_replicas: 'The maximum of replicas is not set (in Replica bounds, or copy it from another module)',
         blocker_replica_bounds: 'The minimum of replicas is above the maximum',
         blocker_metric_sources:
           'No CPU or memory metric source is on (add one in the monitoring binding, or copy it from another module)',
@@ -2244,14 +2314,14 @@ const local = {
           'Pick a module that is set up and take its parameters in one step; the form below then shows the new values and you change what differs. Only a module that is switched off can take them.',
         copyPick: 'Choose the module to copy from',
         copyGroupsNone: 'Choose at least one group of parameters',
-        copyGroup_replicas: 'Replica bounds and pace',
+        copyGroup_replicas: 'Replica bounds and scaling protection',
         copyGroup_data: 'Data and forecast period',
         copyGroup_resources: 'Resource bounds, coefficients and OOM protection',
         copyGroup_predict: 'How it predicts',
         copyGroup_sources: 'Metric sources (on the same metric template)',
         copyGroup_periods: 'Periods',
         copyNotCopied:
-          "Not copied: the name, description, cluster, namespace, workload, service and container (who the module is); enabled, mode and bypass; the Pod spec the operator read; whether it predicts. A source is copied only when its template has {'{{namespace}}'} or {'{{workload}}'}; one that names a workload in its query is skipped and said so; a source or period of the same name stays as it is.",
+          "Not copied: the name, description, cluster, namespace, workload, service and container (who the module is); enabled and the run mode; the Pod spec the operator read; whether it predicts. A source is copied only when its template has {'{{namespace}}'} or {'{{workload}}'}; one that names a workload in its query is skipped and said so; a source or period of the same name stays as it is.",
         copyRun: 'Copy',
         batchCopy: 'Copy the configuration to the selected modules',
         batchCopyTitle: 'Copy the configuration of a module to the {n} selected modules',
@@ -2282,9 +2352,9 @@ const local = {
         groupCalc: 'Calculation',
         groupCalcDesc:
           'Capacity, the coefficients, the bounds of the recommendation, OOM protection and JVM pressure: everything a recommendation is worked out from.',
-        groupSafety: 'Safety bounds',
+        groupSafety: 'Scaling protection and fallback',
         groupSafetyDesc:
-          'The least and most replicas, the pace of changes and the fallback defaults. What the forecast, the periods and the triggers give has to pass here last.',
+          'Replica bounds, cooldown, step, time window and fallback defaults. Whatever a source gives passes here.',
         paramsView: {
           button: 'Parameters',
           title: 'Module parameters: {name}',
@@ -2315,8 +2385,8 @@ const local = {
             'Every coefficient the resource dashboard recommends Requests, Limits and replicas with; what the module leaves unset follows the system setting.',
           group_oom: 'OOM, JVM and throttling',
           groupDesc_oom: 'How OOM kills, heap pressure and CPU throttling are handled.',
-          group_pace: 'Pace and cooldown',
-          groupDesc_pace: 'How many replicas one action moves, and how long between actions.',
+          group_pace: 'Scaling protection',
+          groupDesc_pace: 'Cooldown, step and time window limits.',
           group_safety: 'Degradation and safety',
           groupDesc_safety: 'The defaults and protections when the forecast is not available.',
           group_predict: 'Prediction and time',
@@ -2349,8 +2419,7 @@ const local = {
           d_replica_mode:
             'Fixed capacity formula: the replicas are worked out from the request rate only; dynamic constraints: throughput, CPU, memory and the JVM heap each give a count and the largest wins.',
           f_fixed_replicas_enabled: 'Fixed replicas switch',
-          d_fixed_replicas_enabled:
-            'On, the replicas stay at the fixed count and no algorithm, forecast or trigger decides them (a period that fixes them still wins); off, the count is only stored and takes no part.',
+          d_fixed_replicas_enabled: 'While the fixed replicas strategy is on the replicas stay at the fixed count.',
           f_fixed_replicas: 'Fixed replicas',
           d_fixed_replicas:
             'The count the replicas stay at while the switch is on; with the switch off, or no count, it does nothing.',
@@ -2444,16 +2513,36 @@ const local = {
           f_throttle: 'CPU throttle limit',
           d_throttle:
             'When the CPU was throttled for more than this share of the window, its use understates the need: no over-provision verdict, no lowering. System setting only.',
+          f_scale_window_seconds: 'Scaling time window',
+          d_scale_window_seconds: 'The stretch the window limits are counted over.',
+          f_scale_window_max_up: 'Added per window at most',
+          d_scale_window_max_up: 'The most replicas added within one window.',
+          f_scale_window_max_down: 'Removed per window at most',
+          d_scale_window_max_down: 'The most replicas removed within one window.',
+          f_scale_min_step: 'Least change',
+          d_scale_min_step: 'A change of fewer replicas is not made (except back into the bounds).',
+          f_rec_window_minutes: 'Statistics window',
+          d_rec_window_minutes:
+            'The stretch the percentiles of the recommendation are read over; not set follows the system.',
+          f_rec_caliber: 'Basis',
+          d_rec_caliber: 'The percentile the recommendation mode rests on: P90, P95, P99; not set is MAX.',
+          f_resource_class: 'Resource class',
+          d_resource_class: 'CPU- or memory-intensive; not set is judged from the recommended Pod.',
+          f_node_pool_enabled: 'Node pool recommendation',
+          d_node_pool_enabled: 'Whether a node pool of the class is recommended.',
+          e_resource_class_cpu: 'CPU-intensive',
+          e_resource_class_memory: 'Memory-intensive',
+          e_rec_caliber_P90: 'P90',
+          e_rec_caliber_P95: 'P95',
+          e_rec_caliber_P99: 'P99',
           f_scale_up_max_step: 'Most added per action',
-          d_scale_up_max_step: 'The most replicas one action adds; not set is no limit.',
+          d_scale_up_max_step: 'The most replicas one action adds; not set leaves the time window to limit it.',
           f_scale_down_max_step: 'Most removed per action',
-          d_scale_down_max_step: 'The most replicas one action removes; not set is no limit.',
+          d_scale_down_max_step: 'The most replicas one action removes; not set leaves the time window to limit it.',
           f_scale_up_cooldown_seconds: 'Scale-out cooldown',
-          d_scale_up_cooldown_seconds:
-            'The time that must pass after a scale-out before the next; not set is no limit.',
+          d_scale_up_cooldown_seconds: 'The wait after the last scaling action before a scale-up.',
           f_scale_down_cooldown_seconds: 'Scale-in cooldown',
-          d_scale_down_cooldown_seconds:
-            'The time that must pass after a scale-in before the next; not set is no limit.',
+          d_scale_down_cooldown_seconds: 'The wait after the last scaling action before a scale-down.',
           f_recover_cycles: 'Recovery cycles',
           d_recover_cycles: 'After a degraded run it takes this many healthy cycles in a row to recover.',
           f_bypass: 'Bypass',
@@ -2540,9 +2629,8 @@ const local = {
         decisionHint_periods:
           'Once on, the replicas follow the periods that are switched on; with no period in force the replicas stay. CPU and memory are those of the period, or the default configuration.',
         decisionHint_triggers:
-          'Once on, only the triggers decide the replicas: with none fired the replicas stay; a fired trigger moves them by the amount set at most, within the minimum and maximum and the pace.',
-        decisionHint_fixed:
-          'Once on, the replicas stay at the number given; the forecast, the triggers and the periods do not change it; the minimum and maximum still hold.',
+          'Once on, only the triggers decide the replicas: with none fired they stay; a fired one moves them by the amount set, within the bounds and the scaling protection.',
+        decisionHint_fixed: 'Once on, the replicas stay at the number given, within the minimum and maximum.',
         decisionNow_algorithm: 'The forecast decides now: the replicas, CPU and memory come from the forecast.',
         decisionNow_recommend:
           'The recommendation mode decides now: the CPU and memory Requests / Limits and the replicas are worked out of the real use (P90, P95, P99) with the fixed formula, in the background, and stored.',
@@ -2571,20 +2659,19 @@ const local = {
         triggerRule2:
           'How much one step moves is one of three: a fixed number of replicas, a share of the replicas that run, or "proportional to the metric": the replicas that run x the value / the threshold, at most the number set away (a threshold of 80% and a use of 90% needs 12 of 10 replicas).',
         triggerRule3:
-          'A trigger that stays over its threshold next time is worked out again from the replicas that run then and moves them again, until the metric falls back or the maximum or minimum is reached; the cooldown of the pace sets the time between two actions, with none every check moves them.',
+          'A trigger that stays over its threshold next time is worked out again from the replicas that run then and moves them again, until the metric falls back or a bound is reached; the scaling protection sets how soon.',
         triggerRule4:
           'When triggers that scale out and in fire together each counts its weight x how far past its threshold; the larger total decides, and an OOM or heap pressure takes the scale-ins out.',
         triggerRule5:
-          'The result stays between the minimum and maximum of the replicas, and the step limit and cooldown of the pace hold after that; every decision says why in the detail of the recommendation.',
+          'The result stays between the minimum and maximum and keeps to the scaling protection; every decision says why in the detail of the recommendation.',
         sectionFixed: 'Fixed replicas strategy',
-        descFixed:
-          'Once on, the replicas stay at this number: the forecast, the triggers and the periods do not change it and nothing scales it; the minimum and maximum still hold.',
-        sectionNodePool: 'Node pool',
+        descFixed: 'The replicas stay at this number whatever the load does.',
+        sectionNodePool: 'Resource class and node pool',
         descNodePool:
-          'Recommends the node pool that fits the Pod of this module (configured under Node Pools), shown with the CPU, memory and replicas recommendation.',
-        nodePoolEnabled: 'Recommend a node pool',
+          'The node pool is matched to the resource class among the pools switched on under Node Pools: a CPU-intensive module gets a CPU-intensive pool, a memory-intensive one a memory-intensive pool.',
+        nodePoolEnabled: 'Node pool recommendation',
         nodePoolEnabledHint:
-          'Once on, the recommendation names the node pool that fits the Pod best: the one whose nodes are left with the least CPU and memory unused. A Pod of 200m CPU and 4Gi of memory fits a memory-intensive pool better.',
+          'Once on, the recommendation names a node pool: among the pools of the same class the one left with the least unused by the Pod; a general pool when none of the class takes it. Pools switched off are left out.',
         nodePoolNote_observe: 'The run mode is Observe only: nothing is recommended, so no node pool either.',
         nodePoolNote_recommend: 'The run mode is Recommend only: the node pool is shown, the workload is not changed.',
         nodePoolNote_admission:
@@ -2619,7 +2706,7 @@ const local = {
         recommendStep3:
           'The summed use of all Pods at the same basis over the Requests of one Pod (and the Limits guard) gives the recommended replicas and how many to add or remove, within the replica bounds of the module.',
         recommendStep4:
-          'Made in the background on a schedule and stored. With too little data the result is marked uncertain: the figures are shown and neither the operator nor admission acts on them; with none at all the workload keeps what it has, no fallback default stands in. Read it under Recommendations and Execution > Resource Recommendations.',
+          'The background task calculates and stores the results at P90, P95, P99 and MAX every cycle. With too little data a result is uncertain: shown, not acted on; when nothing can be calculated the workload stays as it is. See the Recommendation mode menu.',
         groupStrategy: 'Decision mode and strategies',
         groupStrategyDesc:
           'Pick what decides the replicas and the resources: the forecast, the recommendation mode, or one of the three strategies (time periods, metric triggers, a fixed count).',
@@ -2632,38 +2719,27 @@ const local = {
         orderFixedReplicas: 'Fixed replicas',
         replicaOrderTitle: 'How the replicas are worked out, in order',
         replicaOrder1:
-          'The sources give a target first: bypass, a fixed count in a period and the fixed replicas (switched on) come first; the rest comes from the forecast (the fallback when it is unavailable), then the metric triggers and the "at least" / "at most" windows adjust it.',
-        replicaOrder2:
-          'The least replicas is the floor and the most replicas the ceiling of scaling out: a module has this one maximum.',
-        replicaOrder3:
-          'The most replicas is the ceiling nothing passes; scaling out stops there. There is no second hard maximum and no ceiling that raises itself.',
+          'The decision mode that is on gives the target; the fallback stands in when the forecast or the recommendation is unavailable.',
+        replicaOrder2: 'The minimum and maximum are the only bounds; a target outside them takes the bound.',
+        replicaOrder3: 'A scale-down needs every replica Ready.',
         replicaOrder4:
-          'The operator checks the minimum and maximum the platform gives now; a count outside them is corrected at once, without waiting for the cooldown.',
+          'Cooldown, step and time window then limit how much moves this time, the rest follows later; a change below the least change is not made.',
         replicaOrder5:
-          'A scale-down needs every replica Ready; then the cooldown: if not enough time passed since the last action of that direction, nothing moves this time.',
-        replicaOrder6:
-          'The step last: one action adds or removes at most the maximum step, the rest follows in the next cycles; an urgent scale-up (the measured load is above the forecast) has no cooldown and no step limit.',
+          'These limits hold in every case: urgent scale-ups, the fallback, a platform that is back and corrections back into the bounds.',
         sectionBounds: 'Replica bounds',
-        descBounds:
-          'The least and most replicas bound normal scaling and the fallback alike: what the forecast, the periods, the triggers and the fallback default give never goes past them.',
+        descBounds: 'No source gives a count outside the minimum and maximum.',
         boundsFixed: 'Now: the replicas stay between {min} and {max}; scaling out stops at {max}.',
         boundsMissing: 'Now: the {what} is not set, so the replicas have no {side} bound.',
         boundsMissingMin: 'least replicas',
         boundsMissingMax: 'most replicas',
         boundsSideMin: 'lower',
         boundsSideMax: 'upper',
-        minReplicasHint:
-          'The least replicas: what the forecast, the periods, the triggers and the fallback default give is never below it, the floor of scaling in. 0 = no bound.',
-        maxReplicasHint:
-          'The most replicas: the ceiling of scaling out. The result of any source (the forecast, the fixed formula, the periods, the triggers, the fallback default) is never above it, and the fixed count may not pass it. 0 = no bound.',
+        minReplicasHint: 'The floor of the replicas. 0 = no bound.',
+        maxReplicasHint: 'The ceiling of the replicas. 0 = no bound.',
         paceUp: 'Scale-up',
         paceDown: 'Scale-down',
-        paceBoth: '{dir}: at most {step} per action and at least {sec} s between two, so at most {hour} per hour.',
-        paceStepOnly: '{dir}: at most {step} per action, no interval.',
-        paceCooldownOnly: '{dir}: at least {sec} s between two, any number at a time.',
-        paceNone: '{dir}: no limit.',
         paceOrder:
-          'The most replicas decides how high the replicas may go; the maximum step and the cooldown decide how many one action adds or removes and how often. The first is how high, the second how fast; they apply one after the other and do not overwrite each other.',
+          'Forecasts, recommendations, strategies, urgent scale-ups, the fallback and the actions after an outage all keep to these limits.',
         fallbackFlowTitle: 'An outage of the platform and the way back',
         flowOk: 'The platform answers: the replicas follow its decision.',
         flowCache:
@@ -2671,16 +2747,16 @@ const local = {
         flowHold:
           'The memory has expired too: the replicas are frozen at the current count for {hold}. A short outage ends here without changing any replica.',
         flowDegraded:
-          'Still away: only now the fallback replicas are used, and they only raise: a fallback below the current count changes nothing (12 running, fallback 4: still 12). Each step adds at most the maximum scale-up step, with at least {cooldown} between two.',
+          'Still away: only now the fallback replicas are used, and they only raise (12 running, fallback 4: still 12). The step and the time window hold, with at least {cooldown} between two actions.',
         flowRecover:
-          'The platform is back: scale-ups follow its decision at once; a scale-down waits until it has answered {answers} times in a row and been stable for {stable}, and then still keeps to the scale-down step, cooldown and every replica being Ready.',
+          'The platform is back: scale-ups follow its decision; a scale-down waits until it has answered {answers} times in a row and been stable for {stable}. Both keep to the cooldown, the step and the time window.',
         flowRecord:
           'Every action is recorded (state, basis, time); the records of the outage are reported to the platform when it is back, none is lost.',
         spanMinutes: '{n} min',
         spanSeconds: '{n} s',
         sectionFallback: 'Fallback',
         descFallbackNew:
-          'The defaults used only when the forecast or the platform is unavailable (model failure, too little data, a stale recommendation, the platform away). The replicas the fallback gives are held to the replica bounds and only ever raise them; after the forecast is back it takes several healthy cycles in a row to switch back.',
+          'The defaults used when the forecast, the recommendation or the platform is unavailable. Fallback replicas only raise, within the bounds and the scaling protection.',
         sectionApply: 'Recommendation validity and score',
         capNew:
           'Once the module is saved and history is collected, the capacity of one Pod and the total capacity are worked out here; no number without a basis is shown now.',
@@ -2765,7 +2841,7 @@ const local = {
         descSafety:
           'The lower bound, the upper bound and the limit ratios of the recommendation. The floor value and the cap are per Pod, 0 = not set; they are guard rails, not forecasts.',
         name: 'Module name',
-        title: 'Forecast modules',
+        title: 'Modules',
         help: 'A module is one workload that is forecast and scaled, with its own dataset (Prometheus metrics), history window, forecast period and replica range. Every enabled algorithm applies to every module. Enable, disable and batch delete are in the batch menu once rows are checked.',
         keywordPlaceholder: 'Search by module or workload',
         cluster: 'Cluster',
@@ -2783,8 +2859,39 @@ const local = {
         resume: 'Resume',
         run: 'Run',
         periods: 'Fixed periods',
-        addTitle: 'Add forecast module',
-        editTitle: 'Edit forecast module',
+        addTitle: 'Add module configuration',
+        editTitle: 'Edit module configuration',
+        scaleWindowSeconds: 'Time window (s)',
+        scaleWindowSecondsHint:
+          'The stretch the limits are counted over, 60 to 86400 seconds. Default 600 (10 minutes).',
+        scaleWindowMaxUp: 'Added per window at most',
+        scaleWindowMaxUpHint: 'The most replicas added within one window, all scale-ups together. Default 10.',
+        scaleWindowMaxDown: 'Removed per window at most',
+        scaleWindowMaxDownHint: 'The most replicas removed within one window, all scale-downs together. Default 2.',
+        scaleMinStep: 'Least change',
+        scaleMinStepHint:
+          'A change of fewer replicas is not made (except back into the bounds). Default 1: every change is made; it may not exceed the steps or the window limits.',
+        paceStep: 'at most {step} per action',
+        paceCooldown: 'at least {sec} s after the last action',
+        paceWindowUp: 'at most {max} added within any {window}',
+        paceWindowDown: 'at most {max} removed within any {window}',
+        paceLine: '{dir}: {parts}.',
+        paceJoin: ', ',
+        paceMin: 'A change of fewer than {n} replicas is not made.',
+        resourceClass: 'Resource class',
+        resourceClassHint:
+          'Automatic judges the recommended Pod: memory per core (GiB) at or above the system parameter is memory-intensive, else CPU-intensive. It can also be set.',
+        resourceClass_auto: 'Automatic',
+        resourceClass_cpu: 'CPU-intensive',
+        resourceClass_memory: 'Memory-intensive',
+        recWindow: 'Statistics window',
+        recWindowHint:
+          'P90, P95 and P99 are taken from the use of this stretch. Following the system uses the parameter "Recommendation Analysis Period".',
+        recWindow_0: 'Follow the system setting',
+        recWindow_1440: 'Last day',
+        recWindow_10080: 'Last 7 days',
+        recWindow_21600: 'Last 15 days',
+        recWindow_43200: 'Last 30 days',
         required: 'Name, namespace and workload are required',
         guideTitle: 'Fill these first',
         guide_workload: 'The namespace and the workload: which workload the module manages',
@@ -2866,7 +2973,7 @@ const local = {
         descApply:
           'How long a recommendation is valid and the algorithm score below which it is no longer taken; what happens after it expires or is not taken is in the "?" of each.',
         descPace:
-          'How many replicas one action adds or removes and how long to wait since the last action in that direction. It holds over the whole run cycle (normal scaling and the fallback), with no time-of-day distinction; 0 = no limit. The pace limits how fast, the replica bounds limit how many: they do not overlap.',
+          'How fast the operator may change the replicas: cooldown, step per action, and how much within a time window.',
         coeffReserve: 'Capacity reserve coefficient',
         coeffReserveHint:
           'The most of the capacity of a Pod (its request) that is used, 0.1 to 1; empty or 0 counts as 1 (nothing held back). The recommendation is the result divided by the capacity reserve coefficient: 0.8 leaves 20% free, and the CPU and memory recommended are (predicted peak x recommendation coefficient) / 0.8; in the dynamic replicas the capacity of a Pod is its request x this coefficient. 0.8 is only an example: the value here is what is read.',
@@ -2893,30 +3000,27 @@ const local = {
         capPodRpsSub: 'RPS = Requests Per Second',
         capMinTotal: 'Least safe total capacity',
         capMaxTotal: 'Most safe total capacity',
-        sectionPace: 'Replica change pace',
+        sectionPace: 'Scaling protection',
         paceHint:
-          'The operator reads this module directly to change the replicas of the workload. Set how many replicas one action may add or remove per direction and how long to wait after the last action of that direction; 0 means no limit. Scale-up is usually left open; limit scale-down steps and add a cooldown to avoid flapping.',
-        scaleUpMaxStep: 'Scale-up step limit (replicas)',
+          'The window slides: it reaches back one window length from now. Once the replicas added (or removed) within it reach the limit, nothing more moves that way until the oldest action leaves the window. A restarted operator goes on counting from the actions it reported.',
+        scaleUpMaxStep: 'Scale-up step',
         scaleUpMaxStepHint:
-          'The most replicas one scale-up action adds. When the forecast asks for many at once, they arrive over several cycles. 0 = no limit.',
-        scaleDownMaxStep: 'Scale-down step limit (replicas)',
+          'The most replicas one scale-up adds. 0 = no separate limit per action; the time window still holds.',
+        scaleDownMaxStep: 'Scale-down step',
         scaleDownMaxStepHint:
-          'The most replicas one scale-down action removes. Scaling down deserves more care than scaling up, so limiting the step is advised. 0 = no limit.',
+          'The most replicas one scale-down removes. 0 = no separate limit per action; the time window still holds.',
         scaleUpCooldown: 'Scale-up cooldown (s)',
-        scaleUpCooldownHint: 'Seconds that must pass since the last scale-up action before the next one. 0 = no limit.',
+        scaleUpCooldownHint: 'Seconds that must pass since the last scaling action before a scale-up. 0 = none.',
         scaleDownCooldown: 'Scale-down cooldown (s)',
-        scaleDownCooldownHint:
-          'Seconds that must pass since the last scale-down action before the next one; stops replicas going up and down while the load flaps. 0 = no limit.',
+        scaleDownCooldownHint: 'Seconds that must pass since the last scaling action before a scale-down. 0 = none.',
         fixedReplicasRequired: 'With the fixed replicas on, enter a count above 0',
-        fixedNoteOn:
-          'On: the replicas stay at {n}; the forecast and the triggers do not change it; a fixed count in a period comes first, "at least" and "at most" windows still raise or lower it; the least and most replicas limit it last.',
-        fixedNoteOffKept:
-          'Off: the fixed count {n} is only stored and takes no part; the replicas follow the forecast, the periods and the triggers.',
-        fixedNoteOff: 'Not on: the replicas follow the forecast, the periods and the triggers.',
+        fixedNoteOn: 'On: the replicas stay at {n}, within the bounds and the scaling protection.',
+        fixedNoteOffKept: 'Off: the fixed count {n} is kept and plays no part.',
+        fixedNoteOff: 'Off.',
         fixedReplicasHint:
-          'While the switch is on the replicas stay at this count and no algorithm decides them (CPU and memory still follow the forecast). A time window that fixes the count still wins; "at least" and "at most" windows raise or lower it; the least and most replicas limit it last.',
+          'While the fixed replicas strategy is on the replicas stay at this count, within the bounds and the scaling protection.',
         fallbackReplicasHint:
-          'The replica count the operator uses when there is no fresh forecast (model failure, too little data, expired recommendation); it only raises: a count below the current one changes nothing. 0 = unset: the current replicas are frozen. The steps are in the flow below.',
+          'The replicas the operator uses while there is no fresh decision; they only raise. 0 = none, the replicas stay. See the steps below.',
         limitCpuRatio: 'CPU limit factor',
         limitMemoryRatio: 'Memory limit factor',
         limitRatioHint:

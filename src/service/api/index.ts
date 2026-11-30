@@ -12,3 +12,4 @@ export * from './inventory';
 export * from './overprovision';
 export * from './rule';
 export * from './cluster';
+export * from './recommendation-mode';

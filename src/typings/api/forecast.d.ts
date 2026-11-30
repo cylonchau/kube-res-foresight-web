@@ -282,6 +282,15 @@ declare namespace Api {
       scale_down_max_step: number;
       scale_up_cooldown_seconds: number;
       scale_down_cooldown_seconds: number;
+      /** the time window the changes are counted in, the most replicas added and removed within it and the least change acted on */
+      scale_window_seconds: number;
+      scale_window_max_up: number;
+      scale_window_max_down: number;
+      scale_min_step: number;
+      /** the statistics window of the recommendation mode in minutes; 0 follows the system */
+      rec_window_minutes: number;
+      /** CPU- or memory-intensive; '' is judged from the recommended Pod */
+      resource_class: '' | 'cpu' | 'memory';
       /** how many of the newest steps an algorithm trains on; 0 = the whole history range */
       window_steps: number;
       /** how often the scheduler collects and forecasts the module; 0 = at every cycle of the task */

@@ -265,6 +265,12 @@ function emptyForm() {
     scale_down_max_step: 0,
     scale_up_cooldown_seconds: 0,
     scale_down_cooldown_seconds: 0,
+    scale_window_seconds: 600,
+    scale_window_max_up: 10,
+    scale_window_max_down: 2,
+    scale_min_step: 1,
+    rec_window_minutes: 0,
+    resource_class: '' as Api.Forecast.Module['resource_class'],
     pod_capacity_rps: 0,
     timezone: 'Asia/Shanghai',
     min_score: 0,
@@ -652,19 +658,22 @@ const fixedNote = computed(() => {
   return m('fixedNoteOff');
 });
 
-/** what the step and the cooldown of a direction add up to: the most replicas one action moves and how often */
-function paceLine(direction: 'up' | 'down', step: number, cooldown: number) {
+/** what the step, the cooldown and the time window of a direction add up to */
+function paceLine(direction: 'up' | 'down', step: number, cooldown: number, most: number) {
   const m = (key: string, named?: Record<string, unknown>) => t(`page.forecast.modules.${key}`, named ?? {});
-  const dir = m(direction === 'up' ? 'paceUp' : 'paceDown');
-  if (step > 0 && cooldown > 0)
-    return m('paceBoth', { dir, step, sec: cooldown, hour: Math.floor(3600 / cooldown) * step });
-  if (step > 0) return m('paceStepOnly', { dir, step });
-  if (cooldown > 0) return m('paceCooldownOnly', { dir, sec: cooldown });
-  return m('paceNone', { dir });
+  const parts = [
+    step > 0 ? m('paceStep', { step }) : '',
+    cooldown > 0 ? m('paceCooldown', { sec: cooldown }) : '',
+    m(direction === 'up' ? 'paceWindowUp' : 'paceWindowDown', {
+      window: spanText(form.scale_window_seconds || 600),
+      max: most || (direction === 'up' ? 10 : 2)
+    })
+  ].filter(Boolean);
+  return m('paceLine', { dir: m(direction === 'up' ? 'paceUp' : 'paceDown'), parts: parts.join(m('paceJoin')) });
 }
 const paceNote = computed(() => ({
-  up: paceLine('up', form.scale_up_max_step, form.scale_up_cooldown_seconds),
-  down: paceLine('down', form.scale_down_max_step, form.scale_down_cooldown_seconds)
+  up: paceLine('up', form.scale_up_max_step, form.scale_up_cooldown_seconds, form.scale_window_max_up),
+  down: paceLine('down', form.scale_down_max_step, form.scale_down_cooldown_seconds, form.scale_window_max_down)
 }));
 
 /** a time in seconds as the flow writes it: whole minutes as minutes, else seconds; "-" when the parameter was not read */
@@ -690,13 +699,45 @@ const fallbackFlow = computed(() => {
 /** the bounds that have a "?" of the full kind (definition, formula, example, scope) */
 const boundDocs: Record<string, ParamId | undefined> = { min_cpu_milli: 'minCpu', min_memory_mib: 'minMemory' };
 
-const paceFields = ['scaleUpMaxStep', 'scaleDownMaxStep', 'scaleUpCooldown', 'scaleDownCooldown'] as const;
+const paceFields = [
+  'scaleUpMaxStep',
+  'scaleDownMaxStep',
+  'scaleUpCooldown',
+  'scaleDownCooldown',
+  'scaleWindowSeconds',
+  'scaleWindowMaxUp',
+  'scaleWindowMaxDown',
+  'scaleMinStep'
+] as const;
 const paceModel = {
   scaleUpMaxStep: 'scale_up_max_step',
   scaleDownMaxStep: 'scale_down_max_step',
   scaleUpCooldown: 'scale_up_cooldown_seconds',
-  scaleDownCooldown: 'scale_down_cooldown_seconds'
+  scaleDownCooldown: 'scale_down_cooldown_seconds',
+  scaleWindowSeconds: 'scale_window_seconds',
+  scaleWindowMaxUp: 'scale_window_max_up',
+  scaleWindowMaxDown: 'scale_window_max_down',
+  scaleMinStep: 'scale_min_step'
 } as const;
+/** the least each figure may be: the steps and cooldowns may be 0 (none), the time window always limits */
+const paceLeast: Partial<Record<(typeof paceFields)[number], number>> = {
+  scaleWindowSeconds: 60,
+  scaleWindowMaxUp: 1,
+  scaleWindowMaxDown: 1,
+  scaleMinStep: 1
+};
+const resourceClassOptions = computed(() =>
+  (['', 'cpu', 'memory'] as const).map(value => ({
+    label: t(`page.forecast.modules.resourceClass_${value || 'auto'}`),
+    value
+  }))
+);
+const recWindowOptions = computed(() =>
+  ([0, 1440, 10080, 21600, 43200] as const).map(value => ({
+    label: t(`page.forecast.modules.recWindow_${value}`),
+    value
+  }))
+);
 // the floor and the cap that hold a recommendation: a guardrail on the result, not a forecast (0 = not set)
 const resourceBounds = [
   { model: 'min_cpu_milli', label: 'minCpu', hint: 'floorHint' },
@@ -932,6 +973,12 @@ function payloadFromForm(): Api.Forecast.ModulePayload {
     scale_down_max_step: form.scale_down_max_step,
     scale_up_cooldown_seconds: form.scale_up_cooldown_seconds,
     scale_down_cooldown_seconds: form.scale_down_cooldown_seconds,
+    scale_window_seconds: form.scale_window_seconds,
+    scale_window_max_up: form.scale_window_max_up,
+    scale_window_max_down: form.scale_window_max_down,
+    scale_min_step: form.scale_min_step,
+    rec_window_minutes: form.rec_window_minutes,
+    resource_class: form.resource_class,
     pod_capacity_rps: form.pod_capacity_rps,
     timezone: form.timezone.trim() || 'Asia/Shanghai',
     min_score: form.min_score,
@@ -1891,6 +1938,17 @@ onMounted(() => {
             <div class="live-note form-note">
               {{ t(`page.forecast.modules.caliberNote_${form.rec_caliber || 'MAX'}`) }}
             </div>
+            <NFormItem>
+              <template #label>
+                <span class="inline-flex items-center gap-4px">
+                  {{ t('page.forecast.modules.recWindow') }}
+                  <IconTooltip icon="mdi-help-circle" placement="top">
+                    <div class="max-w-360px leading-22px">{{ t('page.forecast.modules.recWindowHint') }}</div>
+                  </IconTooltip>
+                </span>
+              </template>
+              <NSelect v-model:value="form.rec_window_minutes" :options="recWindowOptions" />
+            </NFormItem>
             <div class="sub-title">{{ t('page.forecast.modules.coeffGroupRequests') }}</div>
             <div class="group-note">{{ t('page.forecast.modules.coeffGroupRequestsNote') }}</div>
             <NFormItem>
@@ -2242,12 +2300,12 @@ onMounted(() => {
           <div class="order-box">
             <div class="order-title">{{ t('page.forecast.modules.replicaOrderTitle') }}</div>
             <ol>
-              <li v-for="n in 6" :key="n">{{ t(`page.forecast.modules.replicaOrder${n}`) }}</li>
+              <li v-for="n in 5" :key="n">{{ t(`page.forecast.modules.replicaOrder${n}`) }}</li>
             </ol>
           </div>
         </section>
 
-        <section v-if="modeKey !== 'fixed' && modeKey !== 'none'" class="mod-sec">
+        <section class="mod-sec">
           <div class="mod-sec-title">
             <span>{{ t('page.forecast.modules.sectionPace') }}</span>
             <IconTooltip icon="mdi-help-circle" placement="top">
@@ -2265,11 +2323,19 @@ onMounted(() => {
                   </IconTooltip>
                 </span>
               </template>
-              <NInputNumber v-model:value="form[paceModel[key]]" :min="0" :precision="0" class="w-full" />
+              <NInputNumber
+                v-model:value="form[paceModel[key]]"
+                :min="paceLeast[key] ?? 0"
+                :precision="0"
+                class="w-full"
+              />
             </NFormItem>
           </NForm>
           <div class="live-note">{{ paceNote.up }}</div>
           <div class="live-note">{{ paceNote.down }}</div>
+          <div v-if="form.scale_min_step > 1" class="live-note">
+            {{ t('page.forecast.modules.paceMin', { n: form.scale_min_step }) }}
+          </div>
           <div class="live-note">{{ t('page.forecast.modules.paceOrder') }}</div>
         </section>
 
@@ -2494,6 +2560,17 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descNodePool') }}</div>
           <NForm :model="form" label-placement="top">
+            <NFormItem>
+              <template #label>
+                <span class="inline-flex items-center gap-4px">
+                  {{ t('page.forecast.modules.resourceClass') }}
+                  <IconTooltip icon="mdi-help-circle" placement="top">
+                    <div class="max-w-360px leading-22px">{{ t('page.forecast.modules.resourceClassHint') }}</div>
+                  </IconTooltip>
+                </span>
+              </template>
+              <NSelect v-model:value="form.resource_class" :options="resourceClassOptions" />
+            </NFormItem>
             <NFormItem>
               <template #label>
                 <span class="inline-flex items-center gap-4px">
