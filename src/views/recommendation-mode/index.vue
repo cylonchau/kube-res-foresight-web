@@ -1,0 +1,204 @@
+<script setup lang="ts">
+import { computed, h, onMounted, reactive, ref } from 'vue';
+import { NButton, NFormItemGi, NInput, NSelect, NTag } from 'naive-ui';
+import { useI18n } from 'vue-i18n';
+import ListSearchCard from '@/components/business/list-search-card.vue';
+import ListTablePanel from '@/components/business/list-table-panel.vue';
+import RecommendationRunsModal from '@/components/business/recommendation-runs-modal.vue';
+import { usePagedList } from '@/hooks/business/use-paged-list';
+import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
+import { fetchGetRecommendationModules } from '@/service/api';
+import { copyCell } from '@/utils/copy-cell';
+import { formatDateTime } from '@/utils/date';
+import { formatBytes, formatMilli } from '@/utils/format';
+import { operateWidth } from '@/utils/operate-width';
+import { reasonText } from '@/utils/reason';
+
+defineOptions({ name: 'RecommendationMode' });
+
+/** The modules of the recommendation mode, one row each: how the newest calculation went and what it gave; the cycles before it are opened per module. */
+type Row = Api.RecommendationMode.Module;
+
+const STATES: Api.RecommendationMode.ModuleState[] = ['computed', 'uncertain', 'failed', 'waiting', 'disabled'];
+const stateType = {
+  computed: 'success',
+  uncertain: 'warning',
+  failed: 'error',
+  waiting: 'info',
+  disabled: 'default'
+} as const;
+
+const { t } = useI18n();
+const search = reactive({ keyword: '', state: null as Api.RecommendationMode.ModuleState | null });
+const counts = ref<Api.RecommendationMode.ModulePage['counts'] | null>(null);
+/** how many modules follow the mode at all, to tell "none matches" from "none uses the mode" */
+const using = ref<number | null>(null);
+const opened = ref<Row | null>(null);
+const stateOptions = computed(() =>
+  STATES.map(value => ({ label: t(`page.recommendationMode.state_${value}`), value }))
+);
+
+const list = usePagedList<Row>(async (page, pageSize) => {
+  const { data } = await fetchGetRecommendationModules({
+    keyword: search.keyword.trim() || undefined,
+    state: search.state ?? undefined,
+    page,
+    page_size: pageSize
+  });
+  counts.value = data?.counts || null;
+  using.value = data?.modules ?? null;
+  return data;
+});
+
+function resetSearch() {
+  Object.assign(search, { keyword: '', state: null });
+  list.search();
+}
+
+/** the replicas, the CPU and the memory the newest result asks for, each beside what runs now when it is known */
+function resultText(row: Row) {
+  const got = row.result;
+  if (!got) return '-';
+  const parts: string[] = [];
+  if (got.replicas_set) {
+    parts.push(
+      got.current_replicas > 0
+        ? t('page.recommendationMode.resultReplicasNow', { n: got.replicas, now: got.current_replicas })
+        : t('page.recommendationMode.resultReplicas', { n: got.replicas })
+    );
+  }
+  if (got.cpu_set && got.cpu_milli > 0) parts.push(`CPU ${formatMilli(got.cpu_milli)}`);
+  if (got.memory_set && got.memory_bytes > 0)
+    parts.push(`${t('page.recommendationMode.memory')} ${formatBytes(got.memory_bytes, 2)}`);
+  return parts.join(' · ') || '-';
+}
+
+/** why the newest cycle is in its state: its own reason, else what the state means */
+const stateReason = (row: Row) =>
+  row.state === row.run?.status && row.run?.message
+    ? reasonText(row.run.message)
+    : t(`page.recommendationMode.stateHelp_${row.state}`);
+
+const columnMap: Record<string, any> = {
+  name: {
+    title: t('page.forecast.modules.name'),
+    key: 'name',
+    width: 180,
+    resizable: true,
+    render: (row: Row) => copyCell(row.name)
+  },
+  state: {
+    title: t('page.recommendationMode.state'),
+    key: 'state',
+    width: 320,
+    resizable: true,
+    render: (row: Row) =>
+      h('span', { class: 'inline-flex items-center gap-8px max-w-full', title: stateReason(row) }, [
+        h(NTag, { size: 'small', bordered: false, type: stateType[row.state] }, () =>
+          t(`page.recommendationMode.state_${row.state}`)
+        ),
+        row.state === 'computed' ? null : h('span', { class: 'truncate opacity-70' }, stateReason(row))
+      ])
+  },
+  caliber: {
+    title: t('page.recommendationMode.caliberWindow'),
+    key: 'caliber',
+    width: 120,
+    align: 'center',
+    render: (row: Row) => `${row.caliber} · ${row.period}`
+  },
+  result: {
+    title: t('page.recommendationMode.result'),
+    key: 'result',
+    width: 340,
+    resizable: true,
+    ellipsis: { tooltip: true },
+    render: resultText
+  },
+  computed_at: {
+    title: t('page.recommendationMode.lastRun'),
+    key: 'computed_at',
+    width: 170,
+    align: 'center',
+    render: (row: Row) => (row.run ? formatDateTime(row.run.started_at) : '-')
+  },
+  namespace: { title: t('page.forecast.modules.namespace'), key: 'namespace', width: 140, resizable: true },
+  workload: {
+    title: t('page.forecast.modules.workload'),
+    key: 'workload',
+    width: 180,
+    resizable: true,
+    render: (row: Row) => copyCell(row.workload)
+  },
+  actions: {
+    title: t('common.operate'),
+    key: 'actions',
+    width: operateWidth([t('page.recommendationMode.runs')]),
+    fixed: 'right',
+    align: 'center',
+    render: (row: Row) =>
+      h(NButton, { size: 'tiny', type: 'primary', onClick: () => (opened.value = row) }, () =>
+        t('page.recommendationMode.runs')
+      )
+  }
+};
+const cfg = useTableColumnConfig({
+  pageCode: 'recommendation_modules',
+  columnMap,
+  defaultKeys: ['name', 'state', 'caliber', 'result', 'computed_at', 'actions', 'namespace', 'workload']
+});
+
+onMounted(() => {
+  cfg.initColumnConfig();
+  list.search();
+});
+</script>
+
+<template>
+  <div class="h-full flex-col overflow-hidden gap-12px">
+    <ListSearchCard :model="search" :action-span="6" @search="list.search" @reset="resetSearch">
+      <NFormItemGi :span="8" :label="t('page.forecast.modules.name')">
+        <NInput
+          v-model:value="search.keyword"
+          clearable
+          :placeholder="t('page.recommendationMode.keywordPlaceholder')"
+          @keyup.enter="list.search"
+        />
+      </NFormItemGi>
+      <NFormItemGi
+        class="list-search-select-field list-search-short-field"
+        :span="5"
+        :label="t('page.recommendationMode.state')"
+      >
+        <NSelect
+          v-model:value="search.state"
+          clearable
+          :options="stateOptions"
+          :placeholder="t('common.selectField', { field: t('page.recommendationMode.state') })"
+        />
+      </NFormItemGi>
+    </ListSearchCard>
+    <ListTablePanel
+      :title="t('page.recommendationMode.title')"
+      :help="t('page.recommendationMode.help')"
+      :cfg="cfg"
+      :loading="list.loading.value"
+      :data="list.rows.value"
+      :pagination="list.pagination"
+      :row-key="(row: any) => row.module_id"
+      :empty-hint="using === 0 ? t('page.recommendationMode.emptyNone') : t('page.recommendationMode.emptyFiltered')"
+      @refresh="list.reload"
+    >
+      <template #suffix>
+        <span v-if="counts" class="inline-flex items-center gap-8px">
+          <template v-for="state in STATES" :key="state">
+            <NTag v-if="counts[state]" size="small" :bordered="false" :type="stateType[state]">
+              {{ t(`page.recommendationMode.state_${state}`) }} {{ counts[state] }}
+            </NTag>
+          </template>
+        </span>
+      </template>
+    </ListTablePanel>
+    <RecommendationRunsModal :module="opened" @close="opened = null" />
+  </div>
+</template>

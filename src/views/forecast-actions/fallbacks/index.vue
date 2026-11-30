@@ -17,6 +17,8 @@ import { helpTitle } from '@/utils/help-title';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
 
+import { reasonText } from '@/utils/reason';
+
 defineOptions({ name: 'ForecastActionsFallbacks' });
 
 /**
@@ -32,6 +34,7 @@ const REASONS: Api.Forecast.DegradeReason[] = [
   'no_prediction',
   'stale_prediction',
   'no_eligible_model',
+  'no_forecast_metric',
   'recovering',
   'held_last',
   'low_score',
@@ -139,7 +142,7 @@ function resultText(row: Api.Forecast.FallbackRecord) {
     return t(`page.forecast.fallbacks.${key}`, {
       current: change.target.value,
       desired: change.original.value,
-      reason: change.note || ''
+      reason: reasonText(change.note)
     });
   }
   return t(`page.forecast.snapshots.state_${row.result_state}`, row.result_state);
@@ -330,7 +333,7 @@ onMounted(async () => {
           <b>{{ t(`page.forecast.fallbacks.field_${change.field}`) }}</b>
           · {{ t(`page.forecast.fallbacks.reason_${change.trigger}`, change.trigger) }} ·
           {{ pointText(change.field, change.original) }} → {{ pointText(change.field, change.target) }}
-          <span v-if="change.note" class="opacity-70">· {{ change.note }}</span>
+          <span v-if="change.note" class="opacity-70">· {{ reasonText(change.note) }}</span>
         </div>
         <RecommendationExplain v-if="snapshot" :detail="snapshot.detail" />
       </div>

@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n';
 import { formatDecimal, formatScore } from '@/utils/format';
 import { percentName } from '@/utils/percentile';
 
+import { reasonText } from '@/utils/reason';
+
 defineOptions({ name: 'AheadExplain' });
 
 /**
@@ -115,7 +117,7 @@ const downLine = computed(() =>
 
 const liveLine = computed(() => {
   const l = props.ahead.live;
-  if (!l.ok) return l.note || t('page.forecast.explain.aheadLiveNone');
+  if (!l.ok) return reasonText(l.note) || t('page.forecast.explain.aheadLiveNone');
   return t('page.forecast.explain.aheadLiveLine', {
     resource: t(`page.forecast.modules.resource_${l.resource === 'rps' ? 'replicas' : l.resource}`, l.resource || ''),
     value: formatDecimal(l.value ?? 0, 3),
@@ -133,7 +135,7 @@ const outcomesLine = computed(() => t('page.forecast.explain.aheadOutcomesLine',
     <div class="flex flex-wrap items-center gap-8px">
       <NTag size="small" :bordered="false" :type="action.type">{{ action.text }}</NTag>
       <span>{{ ahead.current }} → {{ ahead.settlement.replicas }}</span>
-      <span class="opacity-70">{{ ahead.settlement.reason }}</span>
+      <span class="opacity-70">{{ reasonText(ahead.settlement.reason) }}</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-8px">
@@ -192,6 +194,6 @@ const outcomesLine = computed(() => t('page.forecast.explain.aheadOutcomesLine',
       <span class="font-medium">{{ t('page.forecast.explain.aheadOutcomes') }}</span>
       <span class="opacity-80">{{ outcomesLine }}</span>
     </div>
-    <div v-for="note in ahead.notes || []" :key="note" class="opacity-70">{{ note }}</div>
+    <div v-for="note in ahead.notes || []" :key="note" class="opacity-70">{{ reasonText(note) }}</div>
   </div>
 </template>

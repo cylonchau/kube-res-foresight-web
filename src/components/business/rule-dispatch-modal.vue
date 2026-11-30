@@ -8,6 +8,10 @@ import { formatDateTime } from '@/utils/date';
 import { formatBytes, formatCores } from '@/utils/format';
 import { stateStep, stateType } from '@/utils/rule-state';
 
+import { reasonText } from '@/utils/reason';
+
+import { useAuth } from '@/hooks/business/auth';
+
 defineOptions({ name: 'RuleDispatchModal' });
 
 /**
@@ -26,6 +30,7 @@ const r = (key: string, named?: Record<string, unknown>) => t(`page.rule.${key}`
 const visible = computed({ get: () => props.show, set: value => emit('update:show', value) });
 const loading = ref(false);
 const running = ref(false);
+const canCalculate = useAuth().hasAuth('forecast-actions:recommendations:calculate');
 const failure = ref('');
 const detail = ref<Api.Rule.Dispatch | null>(null);
 
@@ -113,7 +118,7 @@ const steps = computed(() => {
             </div>
             <div class="note">{{ r(`modeEffect_${detail.mode}`) }}</div>
             <div class="note">{{ r(`stateNote_${detail.state}`) }}</div>
-            <div v-if="detail.why" class="note warn">{{ detail.why }}</div>
+            <div v-if="detail.why" class="note warn">{{ reasonText(detail.why) }}</div>
           </section>
 
           <section class="sec">
@@ -178,7 +183,7 @@ const steps = computed(() => {
                   <td>{{ row.action }}</td>
                   <td>{{ row.current }} → {{ row.desired }}</td>
                   <td>{{ row.result }}</td>
-                  <td>{{ row.reason || '-' }}</td>
+                  <td>{{ reasonText(row.reason) || '-' }}</td>
                 </tr>
               </tbody>
             </table>
@@ -186,7 +191,7 @@ const steps = computed(() => {
           </section>
         </template>
         <NSpace justify="end">
-          <NButton size="small" :loading="running" @click="calculate">{{ r('calculate') }}</NButton>
+          <NButton v-if="canCalculate" size="small" :loading="running" @click="calculate">{{ r('calculate') }}</NButton>
           <NButton size="small" @click="visible = false">{{ t('common.close') }}</NButton>
         </NSpace>
       </div>

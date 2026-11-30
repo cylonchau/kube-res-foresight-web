@@ -12,6 +12,8 @@ import { snapshotReasonText } from '@/utils/snapshot-text';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
 
+import { reasonText } from '@/utils/reason';
+
 defineOptions({ name: 'SnapshotHistoryModal' });
 
 /**
@@ -214,7 +216,7 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
           <div v-for="item in detail.executions" :key="item.id" class="text-13px leading-22px">
             {{ formatDateTime(item.created_at) }} ·
             {{ t(`page.forecast.recommendations.result_${item.result}`, item.result) }} · {{ item.current }} →
-            {{ item.desired }} · {{ item.reason }}
+            {{ item.desired }} · {{ reasonText(item.reason) }}
           </div>
         </div>
       </section>

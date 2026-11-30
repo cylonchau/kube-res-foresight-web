@@ -8,6 +8,8 @@ import { useRouterPush } from '@/hooks/common/router';
 import { useOverprovisionListState } from '@/hooks/business/use-overprovision-list-state';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetForecastModules, fetchGetOverprovisionResources } from '@/service/api';
+import ResourceClassTag from '@/components/business/resource-class-tag.vue';
+import { helpTitle } from '@/utils/help-title';
 import { formatBytes, formatCores } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
@@ -164,21 +166,6 @@ const figure = (row: Api.Forecast.Module, field: Field) => {
   return h('span', { class: 'opacity-60', title: why }, p(kind));
 };
 
-/** whether the module is CPU- or memory-intensive, with what says so on hover; nothing while nothing says */
-const classTag = (row: Api.Forecast.Module) => {
-  const got = resources.value.get(row.id);
-  if (!got?.resource_class) return null;
-  return h(
-    NTag,
-    {
-      size: 'small',
-      bordered: false,
-      type: got.resource_class === 'memory' ? 'warning' : 'info',
-      title: p(`classFrom_${got.resource_class_from || 'requests'}`)
-    },
-    () => p(`class_${got.resource_class}`)
-  );
-};
 const figureColumn = (key: Field, title: string) => ({
   title,
   key,
@@ -191,16 +178,24 @@ const columnMap: Record<string, any> = {
     title: p('colName'),
     key: 'name',
     minWidth: 260,
-    // one line: the name and the resource class; the namespace and the workload are in the tooltip and in the columns of their own
+    // the namespace and the workload are in the tooltip and in the columns of their own
     render: (row: Api.Forecast.Module) =>
-      h('span', { class: 'inline-flex items-center gap-8px whitespace-nowrap' }, [
-        h(
-          'span',
-          { title: `${row.namespace}/${row.workload_kind}/${row.workload}` },
-          row.enabled ? row.name : `${row.name} (${p('disabled')})`
-        ),
-        classTag(row)
-      ])
+      h(
+        'span',
+        { class: 'whitespace-nowrap', title: `${row.namespace}/${row.workload_kind}/${row.workload}` },
+        row.enabled ? row.name : `${row.name} (${p('disabled')})`
+      )
+  },
+  module_class: {
+    title: () => helpTitle(p('colClass'), p('colClassHelp')),
+    key: 'module_class',
+    width: 120,
+    align: 'center',
+    render: (row: Api.Forecast.Module) => {
+      const got = resources.value.get(row.id);
+      if (!got) return '-';
+      return h(ResourceClassTag, { value: got.class });
+    }
   },
   namespace: { title: p('namespace'), key: 'namespace', minWidth: 130, ellipsis: { tooltip: true } },
   workload: {
@@ -229,6 +224,7 @@ const cfg = useTableColumnConfig({
   columnMap,
   defaultKeys: [
     'name',
+    'module_class',
     'cpu_request',
     'cpu_limit',
     'memory_request',

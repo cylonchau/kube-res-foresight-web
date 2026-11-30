@@ -31,7 +31,8 @@ import TriggerEditor from '@/components/business/trigger-editor.vue';
 import ModuleMetrics from '@/components/business/module-metrics.vue';
 import ModuleBatchCopyModal from '@/components/business/module-batch-copy-modal.vue';
 import ModuleNeedModal from '@/components/business/module-need-modal.vue';
-import RegistrationTombstonesModal from '@/components/business/registration-tombstones-modal.vue';
+import ModuleStateModal from '@/components/business/module-state-modal.vue';
+import ResourceClassTag from '@/components/business/resource-class-tag.vue';
 import ModuleParamsModal from '@/components/business/module-params-modal.vue';
 import type { QueryConfig } from '@/components/business/query-test-result.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
@@ -81,6 +82,8 @@ import {
   modeBlocking
 } from '@/utils/decision-mode';
 import { helpTitle } from '@/utils/help-title';
+import { MODULE_STATES, MODULE_STATE_ICON, MODULE_STATE_TYPE } from '@/utils/module-state';
+import { reasonText } from '@/utils/reason';
 import { operateWidth } from '@/utils/operate-width';
 import { EMPTY_SYSTEM, type SystemParams } from '@/utils/module-params';
 import { operateProps } from '@/utils/operate-button';
@@ -1128,9 +1131,10 @@ const batchActions = computed(() => [
   { key: 'delete', label: t('common.delete'), danger: true }
 ]);
 
-/** the parameters of one module onto the ones that are selected, and the deleted self-registered modules that are not made again */
+/** the parameters of one module onto the ones that are selected */
 const batchCopyShow = ref(false);
-const tombstonesShow = ref(false);
+/** the module whose running state and decision basis are shown */
+const stateOf = ref<number | null>(null);
 
 async function runBatch(action: string) {
   if (action === 'copy') {
@@ -1162,6 +1166,24 @@ async function remove(id: number) {
 }
 
 // ---- table
+
+/** the width of the row buttons */
+function actionsWidth() {
+  return operateWidth([
+    t('common.edit'),
+    t('common.delete'),
+    t('page.moduleState.button'),
+    t('page.forecast.modules.clone'),
+    t('page.forecast.modules.need'),
+    t('page.forecast.modules.paramsView.button')
+  ]);
+}
+
+/** how the running state is judged: the states in their order, each with what it means */
+const stateHelp = () =>
+  `${t('page.moduleState.order')} ${MODULE_STATES.map(
+    state => `${t(`page.moduleState.state_${state}`)}：${t(`page.moduleState.stateShort_${state}`)}`
+  ).join(' ')}`;
 
 /**
  * The chips of the table (the run mode, the switch and the state) are made one way: the same size, an icon in front, and one colour for one meaning (grey nothing
@@ -1230,110 +1252,105 @@ const columnMap: Record<string, any> = {
     render: (row: Api.Forecast.Module) =>
       row.enabled
         ? chip({ type: 'success', icon: 'carbon:checkmark-filled' }, t('common.enable'))
-        : row.auto_registered
-          ? chip(
-              { type: 'warning', icon: 'carbon:warning-alt' },
-              row.enable_blockers?.length
-                ? t('page.forecast.modules.registeredPending')
-                : t('page.forecast.modules.registeredReady'),
-              blockersText(row.enable_blockers)
-            )
-          : chip({ type: 'default', icon: 'carbon:subtract-alt' }, t('common.disable'))
+        : chip({ type: 'default', icon: 'carbon:subtract-alt' }, t('common.disable'))
   },
   status: {
-    title: t('page.forecast.modules.runState'),
+    title: () => helpTitle(t('page.forecast.modules.runState'), stateHelp()),
     key: 'status',
     width: 200,
     render: (row: Api.Forecast.Module) => {
+      const state = row.summary?.state ?? (row.enabled ? 'waiting' : 'disabled');
       const tags: ReturnType<typeof h>[] = [];
-      if (row.summary?.degraded)
-        tags.push(
-          chip(
-            { type: 'error', icon: 'carbon:warning-filled' },
-            t('page.forecast.modules.degraded'),
-            row.summary.degrade_reasons
-          )
-        );
-      if (row.summary?.oom_floor)
-        tags.push(chip({ type: 'error', icon: 'carbon:warning-filled' }, t('page.forecast.recommendations.oomFloor')));
-      if (row.summary && row.summary.consecutive_failures > 0)
+      if (state === 'disabled' && row.auto_registered) {
         tags.push(
           chip(
             { type: 'warning', icon: 'carbon:warning-alt' },
-            t('page.forecast.modules.failing', { count: row.summary!.consecutive_failures }),
-            row.summary.last_error
+            row.enable_blockers?.length
+              ? t('page.forecast.modules.registeredPending')
+              : t('page.forecast.modules.registeredReady'),
+            blockersText(row.enable_blockers)
           )
         );
-      // a module with nothing wrong says so: an empty cell reads as "no state"
-      if (!tags.length) {
-        if (!row.enabled) {
-          tags.push(chip({ type: 'default', icon: 'carbon:subtract-alt' }, t('page.forecast.modules.stateDisabled')));
-        } else if (!row.summary?.latest_version) {
-          tags.push(
-            chip(
-              { type: 'info', icon: 'carbon:time' },
-              t('page.forecast.modules.stateNoSnapshot'),
-              t('page.forecast.modules.stateNoSnapshotHelp')
-            )
-          );
-        } else {
-          tags.push(
-            chip(
-              { type: 'success', icon: 'carbon:checkmark-filled' },
-              t('page.forecast.modules.stateHealthy'),
-              t('page.forecast.modules.stateHealthyHelp', { version: row.summary.latest_version })
-            )
-          );
-        }
+      } else {
+        // a degraded module names the figures that fell back; the reasons are in the window the state opens
+        const fields = Object.keys(row.summary?.degraded_fields ?? {}).map(field =>
+          t(`page.moduleState.short_${field}`)
+        );
+        const words = t(`page.moduleState.state_${state}`);
+        tags.push(
+          chip(
+            { type: MODULE_STATE_TYPE[state], icon: MODULE_STATE_ICON[state] },
+            state === 'degraded' && fields.length
+              ? `${words}${t('page.moduleState.colon')}${fields.join(t('page.moduleState.join'))}`
+              : words,
+            t(`page.moduleState.stateShort_${state}`)
+          )
+        );
       }
-      return h(NSpace, { size: 4, wrap: true }, () => tags);
+      if (row.summary?.oom_floor)
+        tags.push(chip({ type: 'error', icon: 'carbon:warning-filled' }, t('page.forecast.recommendations.oomFloor')));
+      return h(
+        'span',
+        { class: 'inline-flex flex-wrap items-center gap-4px cursor-pointer', onClick: () => (stateOf.value = row.id) },
+        tags
+      );
     }
   },
-  // the configuration the workload is meant to run with now: an empty cell is a resource nothing sets
+  // the replicas that run now next to the ones the newest recommendation asks for
   replicas: {
-    title: () => helpTitle(t('page.forecast.modules.colReplicas'), t('page.forecast.modules.actualReplicasHelp')),
+    title: () => helpTitle(t('page.forecast.modules.colReplicas'), t('page.forecast.modules.replicasHelp')),
     key: 'replicas',
-    width: 100,
+    width: 140,
     align: 'center',
-    // only the replicas that run now; what is recommended is on the recommendations page
-    render: (row: Api.Forecast.Module) => formatResource('replicas', row.summary?.actual_replicas)
+    render: (row: Api.Forecast.Module) => {
+      if (row.workload_kind === 'DaemonSet') return '-';
+      const now = row.summary?.actual_replicas;
+      const target = row.summary?.replicas;
+      return `${now ?? '-'} → ${target ?? '-'}`;
+    }
   },
   predict: {
     title: () => helpTitle(t('page.forecast.modules.colDecision'), t('page.forecast.modules.decisionHint')),
     key: 'predict',
-    width: 150,
+    width: 160,
     align: 'center',
     render: (row: Api.Forecast.Module) => {
       const mode = decisionModeOf(row);
       const label = t(`page.forecast.modules.decision_${mode}`);
-      if (mode === 'none') return h(NTag, { bordered: false, size: 'small' }, () => label);
-      if (mode === 'algorithm' && row.predict_mode === 'fixed')
-        return h(NTag, { type: 'info', bordered: false, size: 'small' }, () => `${label} · ${row.predict_algorithm}`);
+      const text = mode === 'algorithm' && row.predict_mode === 'fixed' ? `${label} · ${row.predict_algorithm}` : label;
+      const type = mode === 'none' ? 'default' : STRATEGY_MODES.includes(mode) ? 'warning' : 'success';
       return h(
         NTag,
-        { type: STRATEGY_MODES.includes(mode) ? 'warning' : 'success', bordered: false, size: 'small' },
-        () => label
+        { type, bordered: false, size: 'small', class: 'cursor-pointer', onClick: () => (stateOf.value = row.id) },
+        () => text
       );
     }
+  },
+  module_class: {
+    title: () => helpTitle(t('page.forecast.modules.colClass'), t('page.forecast.modules.colClassHelp')),
+    key: 'module_class',
+    width: 120,
+    align: 'center',
+    render: (row: Api.Forecast.Module) => h(ResourceClassTag, { value: row.class })
   },
   cpu: {
     title: () => helpTitle(t('page.forecast.modules.colCpu'), t('page.forecast.modules.currentConfigHelp')),
     key: 'cpu',
-    width: 100,
+    width: 130,
     align: 'center',
     render: (row: Api.Forecast.Module) => formatResource('cpu', row.summary?.cpu_milli)
   },
   memory: {
     title: () => helpTitle(t('page.forecast.modules.colMemory'), t('page.forecast.modules.currentConfigHelp')),
     key: 'memory',
-    width: 100,
+    width: 130,
     align: 'center',
     render: (row: Api.Forecast.Module) => formatResource('memory', row.summary?.memory_bytes)
   },
   gpu: {
     title: () => helpTitle(t('page.forecast.modules.colGpu'), t('page.forecast.modules.currentConfigHelp')),
     key: 'gpu',
-    width: 80,
+    width: 100,
     align: 'center',
     render: (row: Api.Forecast.Module) => formatResource('gpu', row.summary?.gpu)
   },
@@ -1361,13 +1378,9 @@ const columnMap: Record<string, any> = {
   actions: {
     title: t('common.operate'),
     key: 'actions',
-    width: operateWidth([
-      t('common.edit'),
-      t('common.delete'),
-      t('page.forecast.modules.clone'),
-      t('page.forecast.modules.need'),
-      t('page.forecast.modules.paramsView.button')
-    ]),
+    // six buttons are wider than the table gives an operate column by itself: the width is also its minimum, so no button is cut
+    width: actionsWidth(),
+    minWidth: actionsWidth(),
     fixed: 'right',
     align: 'center',
     render: (row: Api.Forecast.Module) =>
@@ -1381,6 +1394,9 @@ const columnMap: Record<string, any> = {
             default: () => t('common.confirmDelete')
           }
         ),
+        h(NButton, { size: 'tiny', ...operateProps('view'), onClick: () => (stateOf.value = row.id) }, () =>
+          t('page.moduleState.button')
+        ),
         h(NButton, { size: 'tiny', ...operateProps('copy'), onClick: () => clone(row) }, () =>
           t('page.forecast.modules.clone')
         ),
@@ -1393,16 +1409,18 @@ const columnMap: Record<string, any> = {
       ])
   }
 };
+// the resource class is always shown; of the others the first ones within the platform's allowance are on by default
 const defaultColumnKeys = [
   '__selection__',
   'name',
-  'workload',
-  'mode',
+  'module_class',
   'predict',
-  'enabled',
-  'workload_kind',
   'status',
   'replicas',
+  'mode',
+  'enabled',
+  'workload',
+  'workload_kind',
   'cpu',
   'memory',
   'gpu',
@@ -1477,7 +1495,6 @@ onMounted(() => {
     >
       <template #suffix>
         <NButton size="small" @click="openPreview">{{ t('page.forecast.modules.previewMetric') }}</NButton>
-        <NButton size="small" @click="tombstonesShow = true">{{ t('page.forecast.modules.tombstones') }}</NButton>
         <BatchActions :count="checkedRowKeys.length" :actions="batchActions" @run="runBatch" />
       </template>
     </ListTablePanel>
@@ -1490,7 +1507,7 @@ onMounted(() => {
         checkedRowKeys = [];
       "
     />
-    <RegistrationTombstonesModal v-model:show="tombstonesShow" />
+    <ModuleStateModal :module-id="stateOf" @close="stateOf = null" />
 
     <!-- create / edit -->
     <NModal v-model:show="visible" preset="card" :title="modalTitle" class="edit-modal-wide">
@@ -1546,7 +1563,9 @@ onMounted(() => {
                 {{ t('page.forecast.modules.copySkippedTitle') }}
               </div>
               <ul v-if="copyResult.skipped.length" class="m-0 pl-18px">
-                <li v-for="item in copyResult.skipped" :key="item.what">{{ item.what }}：{{ item.reason }}</li>
+                <li v-for="item in copyResult.skipped" :key="item.what">
+                  {{ item.what }}：{{ reasonText(item.reason) }}
+                </li>
               </ul>
             </div>
           </div>
@@ -2297,22 +2316,27 @@ onMounted(() => {
             </NFormItem>
           </NForm>
           <div class="live-note">{{ boundsNote }}</div>
-          <div class="order-box">
-            <div class="order-title">{{ t('page.forecast.modules.replicaOrderTitle') }}</div>
-            <ol>
-              <li v-for="n in 5" :key="n">{{ t(`page.forecast.modules.replicaOrder${n}`) }}</li>
-            </ol>
-          </div>
         </section>
 
         <section class="mod-sec">
           <div class="mod-sec-title">
             <span>{{ t('page.forecast.modules.sectionPace') }}</span>
             <IconTooltip icon="mdi-help-circle" placement="top">
-              <div class="max-w-420px leading-22px">{{ t('page.forecast.modules.paceHint') }}</div>
+              <div class="max-w-480px leading-22px">
+                <div>{{ t('page.forecast.modules.paceHint') }}</div>
+                <div class="mt-6px font-medium">{{ t('page.forecast.modules.paceNowTitle') }}</div>
+                <div>{{ paceNote.up }}</div>
+                <div>{{ paceNote.down }}</div>
+                <div v-if="form.scale_min_step > 1">
+                  {{ t('page.forecast.modules.paceMin', { n: form.scale_min_step }) }}
+                </div>
+                <div class="mt-6px font-medium">{{ t('page.forecast.modules.replicaOrderTitle') }}</div>
+                <ol class="m-0 pl-18px">
+                  <li v-for="n in 5" :key="n">{{ t(`page.forecast.modules.replicaOrder${n}`) }}</li>
+                </ol>
+              </div>
             </IconTooltip>
           </div>
-          <div class="mod-sec-desc">{{ t('page.forecast.modules.descPace') }}</div>
           <NForm :model="form" label-placement="top">
             <NFormItem v-for="key in paceFields" :key="key">
               <template #label>
@@ -2331,12 +2355,6 @@ onMounted(() => {
               />
             </NFormItem>
           </NForm>
-          <div class="live-note">{{ paceNote.up }}</div>
-          <div class="live-note">{{ paceNote.down }}</div>
-          <div v-if="form.scale_min_step > 1" class="live-note">
-            {{ t('page.forecast.modules.paceMin', { n: form.scale_min_step }) }}
-          </div>
-          <div class="live-note">{{ t('page.forecast.modules.paceOrder') }}</div>
         </section>
 
         <section class="mod-sec">
@@ -2583,6 +2601,10 @@ onMounted(() => {
               <StatusSelect v-model:value="form.node_pool_enabled" />
             </NFormItem>
           </NForm>
+          <div v-if="editing?.class" class="live-note">
+            <span>{{ t('page.forecast.modules.classNow') }}</span>
+            <ResourceClassTag :value="editing.class" explain />
+          </div>
           <div class="live-note">{{ t(`page.forecast.modules.nodePoolNote_${form.mode}`) }}</div>
         </section>
       </div>

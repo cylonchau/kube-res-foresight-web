@@ -4,6 +4,7 @@ import { NAlert, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { formatDateTime } from '@/utils/date';
 import { formatBytes, formatCores, formatDecimal } from '@/utils/format';
+import { reasonText } from '@/utils/reason';
 
 /**
  * One calculation of the recommendation mode, field by field: what each recommended figure is, what it stands against, and the basis it rests on (MAX: the largest need of P90, P95 and
@@ -64,6 +65,13 @@ const rows = computed<FieldRow[]>(() => {
     }
   ];
 });
+/** the formulas with their numbers, one to a line */
+const formulaLines = computed(() =>
+  `${props.calculation.formula || ''}\n${props.calculation.replicas_formula || ''}`
+    .split('\n')
+    .filter(Boolean)
+    .map(line => reasonText(line))
+);
 </script>
 
 <template>
@@ -79,7 +87,7 @@ const rows = computed<FieldRow[]>(() => {
       </span>
     </div>
     <NAlert v-if="unavailable || !calculation.certain" type="warning" :show-icon="false">
-      {{ r('notActedOn', { why: calculation.caution || unavailable || dash }) }}
+      {{ r('notActedOn', { why: reasonText(calculation.caution || unavailable) || dash }) }}
     </NAlert>
     <table class="calc">
       <thead>
@@ -99,8 +107,7 @@ const rows = computed<FieldRow[]>(() => {
         </tr>
       </tbody>
     </table>
-    <div v-if="calculation.formula" class="note mono">{{ calculation.formula }}</div>
-    <div v-if="calculation.replicas_formula" class="note mono">{{ calculation.replicas_formula }}</div>
+    <div v-for="(line, i) in formulaLines" :key="i" class="note mono">{{ line }}</div>
   </div>
 </template>
 

@@ -18,6 +18,8 @@ import { copyCell } from '@/utils/copy-cell';
 import { reasonText, scalingActionText } from '@/utils/reason';
 import { operateWidth } from '@/utils/operate-width';
 
+import { useAuth } from '@/hooks/business/auth';
+
 defineOptions({ name: 'ForecastActionsExecutions' });
 
 const { t } = useI18n();
@@ -60,6 +62,8 @@ searchList = () => {
   list.search();
 };
 
+/** deleting records is a button of its own: a role that only reads the page has neither it nor the row selection */
+const canDelete = useAuth().hasAuth('forecast-actions:executions:delete');
 const checkedRowKeys = ref<number[]>([]);
 const batchActions = computed(() => [{ key: 'delete', label: t('common.delete'), danger: true }]);
 
@@ -203,6 +207,7 @@ const columnMap: Record<string, any> = {
         : '-'
   }
 };
+if (!canDelete) delete columnMap.__selection__;
 const cfg = useTableColumnConfig({
   pageCode: 'forecast_execution',
   columnMap,
@@ -217,7 +222,7 @@ const cfg = useTableColumnConfig({
     'result',
     'reason',
     'operate'
-  ]
+  ].filter(key => canDelete || key !== '__selection__')
 });
 
 /** The snapshot an execution acted on, opened over this page: no other page is opened. */
@@ -297,7 +302,7 @@ onMounted(async () => {
         <NButton size="small" secondary type="primary" @click="showOutcomes = true">
           {{ t('page.forecast.explain.aheadHistory') }}
         </NButton>
-        <BatchActions :count="checkedRowKeys.length" :actions="batchActions" @run="runBatch" />
+        <BatchActions v-if="canDelete" :count="checkedRowKeys.length" :actions="batchActions" @run="runBatch" />
       </template>
     </ListTablePanel>
     <ScaleOutcomeModal v-model:show="showOutcomes" :module-id="search.moduleId" :module-name="moduleName" />

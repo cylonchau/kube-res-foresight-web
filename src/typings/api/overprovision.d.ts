@@ -301,21 +301,10 @@ declare namespace Api {
       values: number[];
     }
 
-    /** the kind of node the recommended Pod suits, and the node pool of the configured ones it fills best */
-    interface NodeAdvice {
-      kind: 'cpu' | 'memory';
-      /** the memory of the recommended Pod over its CPU, and the ratio from which a Pod is memory-intensive (a system parameter) */
-      gib_per_core: number;
-      threshold: number;
-      cpu_milli: number;
-      memory_bytes: number;
-      /** the basis the figures were taken at ('' = MAX) */
-      caliber: string;
-      /** the pool recommended among the configured ones; absent when none is configured for the cluster */
-      pools?: {
-        pool?: { name: string; kind: string; pods_per_node: number; efficiency: number };
-        reason: string;
-      };
+    /** the resource class of the module and the node pool recommended for it */
+    interface NodeAdvice extends Api.Forecast.ModuleClass {
+      /** the pool recommended among the configured ones; absent when no pool is switched on */
+      pools?: Api.Forecast.NodePoolChoice;
     }
 
     interface Detail {
@@ -520,9 +509,8 @@ declare namespace Api {
       errors: Record<string, string>;
       /** where each figure was read: "kubernetes" (the Pod template) or "prometheus" */
       sources: Record<string, 'kubernetes' | 'prometheus'>;
-      /** CPU- or memory-intensive, '' when nothing says; and what says it */
-      resource_class: '' | 'cpu' | 'memory';
-      resource_class_from?: 'module' | 'recommendation' | 'requests';
+      /** the resource class of the module, the one every page shows */
+      class: Api.Forecast.ModuleClass;
       /** the module is still being read and nothing of it is known yet */
       pending?: boolean;
       /** when the figures were read */

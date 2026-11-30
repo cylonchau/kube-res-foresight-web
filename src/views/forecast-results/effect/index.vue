@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { NButton, NCard, NEmpty, NFormItemGi, NSelect, NSpin, NTag } from 'naive-ui';
+import { NAlert, NButton, NCard, NEmpty, NFormItemGi, NSelect, NSpin, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { percentName } from '@/utils/percentile';
 import { useRoute } from 'vue-router';
@@ -12,6 +12,7 @@ import { lastHours, resolveRange, useForecastModules } from '@/hooks/business/us
 import type { RangeValue } from '@/hooks/business/use-forecast-modules';
 import { fetchGetModuleEffectReport } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
+import { decisionModeOf } from '@/utils/decision-mode';
 import { formatDecimal, formatPercent } from '@/utils/format';
 
 defineOptions({ name: 'ForecastEffect' });
@@ -27,6 +28,14 @@ const route = useRoute();
 const search = reactive({ moduleId: null as number | null, range: lastHours(24) as RangeValue | null });
 const report = ref<Api.Forecast.EffectReport | null>(null);
 const previewing = ref(false);
+
+/** the way of deciding of the chosen module when it is not the forecast: the report then says the module does not use it */
+const otherMode = computed(() => {
+  const module = modules.value.find(item => item.id === search.moduleId);
+  if (!module) return '';
+  const mode = decisionModeOf(module);
+  return mode === 'algorithm' ? '' : t(`page.forecast.modules.decision_${mode}`);
+});
 
 /** the window in whole hours, from now back: the report is asked for hours, the range picker gives a start and an end */
 const hours = computed(() => {
@@ -485,7 +494,7 @@ function indicatorFigure(item: Api.Forecast.DelayIndicator, value: number) {
           class="text-16px font-medium"
         />
         <div class="flex flex-wrap items-center gap-8px">
-          <span v-if="report" class="text-12px opacity-65">
+          <span v-if="report && !otherMode" class="text-12px opacity-65">
             {{ t('page.forecast.effect.algorithmInUse') }}:
             {{ report.algorithm || t('page.forecast.effect.noAlgorithm') }}
           </span>
@@ -498,6 +507,9 @@ function indicatorFigure(item: Api.Forecast.DelayIndicator, value: number) {
         </div>
       </div>
 
+      <NAlert v-if="otherMode" type="info" :show-icon="false" class="mb-12px">
+        {{ t('page.forecast.effect.otherMode', { mode: otherMode }) }}
+      </NAlert>
       <div>
         <NEmpty v-if="!search.moduleId" :description="t('page.forecast.effect.pickModule')" class="py-48px" />
         <div v-else-if="sections.length" class="flex-col gap-16px">

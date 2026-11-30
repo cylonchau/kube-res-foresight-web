@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { NModal, NSpin } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import NeedCompare from '@/components/business/need-compare.vue';
@@ -38,6 +38,16 @@ async function load() {
   }
 }
 
+/** the figures that fell back, those with the same reason said in one line */
+const notes = computed(() => {
+  const grouped = new Map<string, string[]>();
+  for (const [field, note] of Object.entries(result.value?.degrade_notes ?? {})) {
+    const text = reasonText(String(note));
+    grouped.set(text, [...(grouped.get(text) ?? []), t(`page.moduleState.field_${field}`)]);
+  }
+  return [...grouped].map(([text, fields]) => ({ text, fields: fields.join(t('page.moduleState.join')) }));
+});
+
 function applied() {
   load();
   emit('applied');
@@ -58,12 +68,9 @@ watch(() => props.moduleId, load);
       <div class="min-h-160px flex flex-col gap-10px">
         <div v-if="failed" class="text-13px">{{ failed }}</div>
         <template v-if="result">
-          <div
-            v-if="result.degraded && Object.keys(result.degraded).length"
-            class="flex flex-col gap-2px text-13px opacity-80"
-          >
-            <span v-for="(note, field) in result.degrade_notes || {}" :key="field">
-              {{ t(`page.forecast.explain.field_${field}`) }}: {{ reasonText(String(note)) }}
+          <div v-if="notes.length" class="flex flex-col gap-2px text-13px opacity-80">
+            <span v-for="note in notes" :key="note.text">
+              {{ note.fields }}{{ t('page.moduleState.colon') }}{{ note.text }}
             </span>
           </div>
           <NeedCompare :need="result.need" :module-id="moduleId ?? undefined" @applied="applied" />

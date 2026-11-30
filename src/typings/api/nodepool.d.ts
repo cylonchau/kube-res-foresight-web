@@ -1,25 +1,20 @@
 declare namespace Api {
   /** the node pools a workload can be steered to: see model.NodePool */
   namespace NodePool {
-    type Kind = 'cpu' | 'memory' | 'gpu' | 'general';
+    /** CPU-intensive or memory-intensive; a pool made by an earlier release may still say another, until a type is chosen for it */
+    type Kind = 'cpu' | 'memory';
 
     interface Pool {
       id: number;
       created_at: string;
       updated_at: string;
-      /** the cluster the pool is in; empty = every cluster */
-      cluster: string;
       name: string;
-      kind: Kind;
-      /** the labels that select the nodes of the pool (the Node Selector of the Pod spec) */
+      kind: Kind | string;
+      /** the labels put on a Pod that goes to the pool (the Node Selector of the Pod spec) */
       node_selector: Record<string, string>;
-      /** what one node of the pool can give to Pods */
-      node_cpu_milli: number;
-      node_memory_bytes: number;
-      node_gpu: number;
+      /** the labels the nodes of the pool carry; empty finds them by the Node Selector */
+      node_labels: Record<string, string> | null;
       enabled: boolean;
-      priority: number;
-      remark: string;
     }
 
     interface PoolList {

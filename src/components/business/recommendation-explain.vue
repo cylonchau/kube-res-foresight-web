@@ -6,6 +6,7 @@ import AheadExplain from '@/components/business/ahead-explain.vue';
 import NeedCompare from '@/components/business/need-compare.vue';
 import RuleCalculation from '@/components/business/rule-calculation.vue';
 import ReplicaExplain from '@/components/business/replica-explain.vue';
+import { reasonText } from '@/utils/reason';
 import { formatDateTime } from '@/utils/date';
 import { formatCpuMilli, formatMemoryBytes, formatPercent } from '@/utils/format';
 
@@ -123,20 +124,8 @@ interface Detail {
   decision_mode?: string;
   /** the calculation of the recommendation mode the figures came from, and why nothing acts on it (empty when it may) */
   rule?: { source: string; decision_id?: number; unavailable?: string; calculation?: Api.Rule.Decision };
-  /** the node pool recommended for the Pod (only for a module that uses node pools): the pool, why, and the pools that fitted less well */
-  node_pool?: {
-    pool?: {
-      name: string;
-      kind: string;
-      node_selector: Record<string, string>;
-      pods_per_node: number;
-      cpu_fill: number;
-      memory_fill: number;
-      efficiency: number;
-    };
-    reason: string;
-    alternatives?: Array<{ name: string; kind: string; pods_per_node: number; efficiency: number }>;
-  };
+  /** the node pool recommended for the module (only for a module that uses node pools): the pool, why, and the other pools of its type */
+  node_pool?: Api.Forecast.NodePoolChoice & { alternatives?: Array<{ name: string; kind: string }> };
   /** how the Pod CPU and memory of the snapshot were decided apart from the replicas */
   resource_spec?: {
     version: number;
@@ -191,7 +180,7 @@ const fieldRows = computed(() =>
         source: t(`page.forecast.recommendations.source_${field.source}`, field.source),
         algorithm: field.detail || '-',
         flags: flags.join(' / '),
-        reason: field.reason,
+        reason: reasonText(field.reason),
         code: parsed.value?.degraded?.[name]
       };
     })
@@ -261,7 +250,13 @@ const triggerColumns = computed(() => [
         }
       )
   },
-  { title: t('page.forecast.evaluation.reason'), key: 'reason', minWidth: 260, ellipsis: { tooltip: true } }
+  {
+    title: t('page.forecast.evaluation.reason'),
+    key: 'reason',
+    minWidth: 260,
+    ellipsis: { tooltip: true },
+    render: (row: { reason?: string }) => reasonText(row.reason) || '-'
+  }
 ]);
 
 const consideredColumns = computed(() => [
@@ -273,7 +268,13 @@ const consideredColumns = computed(() => [
     width: 90,
     render: (row: { eligible: boolean }) => t(row.eligible ? 'common.yesOrNo.yes' : 'common.yesOrNo.no')
   },
-  { title: t('page.forecast.evaluation.reason'), key: 'reason', minWidth: 260, ellipsis: { tooltip: true } }
+  {
+    title: t('page.forecast.evaluation.reason'),
+    key: 'reason',
+    minWidth: 260,
+    ellipsis: { tooltip: true },
+    render: (row: { reason?: string }) => reasonText(row.reason) || '-'
+  }
 ]);
 
 const selectionColumns = computed(() => [
@@ -315,7 +316,13 @@ const selectionColumns = computed(() => [
       return row.lagging ? h(NTag, { size: 'small', bordered: false, type: 'error' }, () => text) : text;
     }
   },
-  { title: t('page.forecast.evaluation.reason'), key: 'reason', minWidth: 220, ellipsis: { tooltip: true } }
+  {
+    title: t('page.forecast.evaluation.reason'),
+    key: 'reason',
+    minWidth: 220,
+    ellipsis: { tooltip: true },
+    render: (row: { reason?: string }) => reasonText(row.reason) || '-'
+  }
 ]);
 
 const num = (value?: number) => (value === undefined ? '-' : Number(value.toPrecision(4)).toString());
@@ -365,7 +372,13 @@ const calcColumns = computed(() => [
     render: (row: Api.Forecast.CalcRow) =>
       !row.used ? t('page.forecast.explain.notUsed') : row.triggered ? t('page.forecast.explain.triggered') : '-'
   },
-  { title: t('page.forecast.explain.note'), key: 'note', minWidth: 200, ellipsis: { tooltip: true } }
+  {
+    title: t('page.forecast.explain.note'),
+    key: 'note',
+    minWidth: 200,
+    ellipsis: { tooltip: true },
+    render: (row: Api.Forecast.CalcRow) => reasonText(row.note) || '-'
+  }
 ]);
 
 const bytes = (value?: number) => (value ? formatMemoryBytes(value) : '-');
@@ -498,7 +511,7 @@ const sourceColumns = computed(() => [
           {{ t(`page.forecast.explain.field_${field}`) }}:
           {{ t(`page.forecast.fallbacks.reason_${code}`, String(code)) }}
         </NTag>
-        <span class="opacity-70">{{ parsed.degrade_notes?.[field as string] }}</span>
+        <span class="opacity-70">{{ reasonText(parsed.degrade_notes?.[field as string]) }}</span>
       </template>
     </div>
 
@@ -509,7 +522,7 @@ const sourceColumns = computed(() => [
         :unavailable="parsed.rule.unavailable"
       />
       <NAlert v-else type="warning" :show-icon="false">
-        {{ t('page.rule.noFigures', { why: parsed.rule?.unavailable || '-' }) }}
+        {{ t('page.rule.noFigures', { why: reasonText(parsed.rule?.unavailable) || '-' }) }}
       </NAlert>
     </template>
 
@@ -559,7 +572,7 @@ const sourceColumns = computed(() => [
       <div v-if="parsed.node_pool.pool" class="flex flex-wrap items-center gap-8px text-13px">
         <NTag size="small" :bordered="false" type="info">{{ parsed.node_pool.pool.name }}</NTag>
         <span class="opacity-70">
-          {{ t(`page.nodePool.kind_${parsed.node_pool.pool.kind}`) }} ·
+          {{ t(`page.resourceClass.${parsed.node_pool.pool.kind}`) }} ·
           {{
             Object.entries(parsed.node_pool.pool.node_selector)
               .map(([key, value]) => `${key}=${value}`)
@@ -567,16 +580,11 @@ const sourceColumns = computed(() => [
           }}
         </span>
       </div>
-      <div class="text-12px leading-20px opacity-80">{{ parsed.node_pool.reason }}</div>
+      <div class="text-12px leading-20px opacity-80">{{ reasonText(parsed.node_pool.reason) }}</div>
       <div v-if="parsed.node_pool.alternatives?.length" class="text-12px leading-20px opacity-70">
         {{
           t('page.forecast.explain.nodePoolOthers', {
-            list: parsed.node_pool.alternatives
-              .map(
-                item =>
-                  `${item.name} (${t('page.forecast.explain.nodePoolFill', { n: item.pods_per_node, percent: Math.round(item.efficiency * 100) })})`
-              )
-              .join('；')
+            list: parsed.node_pool.alternatives.map(item => item.name).join(', ')
           })
         }}
       </div>
@@ -597,7 +605,7 @@ const sourceColumns = computed(() => [
             base: parsed.trigger_outcome.base,
             current: parsed.trigger_outcome.current,
             result: parsed.trigger_outcome.result,
-            rule: parsed.trigger_outcome.rule
+            rule: reasonText(parsed.trigger_outcome.rule)
           })
         }}
       </div>
@@ -661,7 +669,7 @@ const sourceColumns = computed(() => [
             })
           }}
         </span>
-        <span v-for="note in parsed.multi.notes || []" :key="note" class="opacity-70">{{ note }}</span>
+        <span v-for="note in parsed.multi.notes || []" :key="note" class="opacity-70">{{ reasonText(note) }}</span>
       </div>
       <div v-if="parsed.borrowed && Object.keys(parsed.borrowed).length" class="mt-4px text-13px opacity-70">
         <span v-for="(from, key) in parsed.borrowed" :key="key" class="mr-12px">
@@ -693,7 +701,7 @@ const sourceColumns = computed(() => [
             })
           }}
         </NTag>
-        <span class="opacity-70">{{ parsed.expansion.reason }}</span>
+        <span class="opacity-70">{{ reasonText(parsed.expansion.reason) }}</span>
       </div>
     </div>
 
@@ -713,7 +721,7 @@ const sourceColumns = computed(() => [
             })
           }}
         </span>
-        <span class="opacity-70">{{ parsed.oom.reason }}</span>
+        <span class="opacity-70">{{ reasonText(parsed.oom.reason) }}</span>
       </div>
     </div>
 
@@ -723,7 +731,7 @@ const sourceColumns = computed(() => [
         <NTag size="small" :bordered="false" :type="parsed.heap.over ? 'warning' : 'default'">
           {{ parsed.heap.over ? t('page.forecast.explain.heapOver') : t('page.forecast.explain.heapOk') }}
         </NTag>
-        <span class="opacity-70">{{ parsed.heap.reason }}</span>
+        <span class="opacity-70">{{ reasonText(parsed.heap.reason) }}</span>
       </div>
     </div>
 

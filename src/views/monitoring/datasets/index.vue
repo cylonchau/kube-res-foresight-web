@@ -43,6 +43,8 @@ import {
   fetchUpdateModuleSource
 } from '@/service/api';
 
+import { useAuth } from '@/hooks/business/auth';
+
 defineOptions({ name: 'MonitoringDatasets' });
 
 const { t, te } = useI18n();
@@ -58,6 +60,8 @@ const search = reactive({
 const rows = ref<Api.Forecast.DatasetSource[]>([]);
 const loading = ref(false);
 const saving = ref(false);
+/** changing the metrics of a module is a button of its own: a role that only reads the page sees the datasets and nothing that writes them */
+const canEdit = useAuth().hasAuth('monitoring:datasets:edit');
 const catalog = ref<Api.Forecast.DatasetCatalog | null>(null);
 const selected = computed(() => modules.value.find(item => item.id === search.moduleId));
 
@@ -434,6 +438,10 @@ const columnMap: Record<string, any> = {
       ])
   }
 };
+if (!canEdit) {
+  delete columnMap.__selection__;
+  delete columnMap.actions;
+}
 const cfg = useTableColumnConfig({
   pageCode: 'monitoring_datasets',
   columnMap,
@@ -451,7 +459,7 @@ const cfg = useTableColumnConfig({
     'weight',
     'enabled',
     'actions'
-  ]
+  ].filter(key => canEdit || (key !== '__selection__' && key !== 'actions'))
 });
 
 onMounted(async () => {
@@ -497,13 +505,13 @@ onMounted(async () => {
       :cfg="cfg"
       :loading="loading"
       :data="filtered"
-      show-add
+      :show-add="canEdit"
       :empty-hint="t('page.monitoring.datasets.empty')"
       @add="open()"
       @refresh="load"
     >
       <template #suffix>
-        <BatchActions :count="checkedRowKeys.length" :actions="batchActions" @run="runBatch" />
+        <BatchActions v-if="canEdit" :count="checkedRowKeys.length" :actions="batchActions" @run="runBatch" />
       </template>
     </ListTablePanel>
 

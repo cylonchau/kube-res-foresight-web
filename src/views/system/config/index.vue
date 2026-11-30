@@ -3,6 +3,7 @@ import { ref, onMounted, h, reactive, computed, watch } from 'vue';
 import StatusSelect from '@/components/business/status-select.vue';
 import HelpLabel from '@/components/common/help-label.vue';
 import { fetchGetConfig, fetchGetConfigs, fetchSendTestEmail, fetchUpdateConfig } from '@/service/api/system';
+import { fetchAllRoles } from '@/service/api/role';
 import { formatDateTime } from '@/utils/date';
 import {
   NButton,
@@ -331,7 +332,27 @@ function resetSearchParams() {
   pagination.page = 1;
 }
 
+/** the two LDAP parameters that name roles: the role of a first sign-in whose groups are mapped to none, and the group mappings */
+const LDAP_DEFAULT_ROLE = 'ldap.default_role_code';
+const LDAP_MAPPINGS = 'ldap.group_role_mappings';
+const roles = ref<Api.System.Role[]>([]);
+const roleOptions = computed(() => [
+  { label: t('page.ldap.noDefaultRole'), value: '' },
+  ...roles.value.filter(role => role.status).map(role => ({ label: `${role.name} (${role.code})`, value: role.code }))
+]);
+const roleCodes = computed(() =>
+  roleOptions.value
+    .slice(1)
+    .map(option => option.value)
+    .join(', ')
+);
+async function loadRoles() {
+  const { data } = await fetchAllRoles();
+  roles.value = data || [];
+}
+
 function handleEdit(row: Api.System.Config) {
+  if (row.config_key === LDAP_DEFAULT_ROLE || row.config_key === LDAP_MAPPINGS) loadRoles();
   editForm.config_key = row.config_key;
   editForm.config_name = nameOf(row);
   editForm.config_value = row.config_value;
@@ -504,6 +525,14 @@ onMounted(() => {
             />
           </div>
 
+          <!-- the role of a first LDAP sign-in is picked from the roles there are -->
+          <NSelect
+            v-else-if="editForm.config_key === LDAP_DEFAULT_ROLE && roles.length"
+            v-model:value="editForm.config_value"
+            :options="roleOptions"
+            class="w-full"
+          />
+
           <!-- The security of the e-mail connection -->
           <NSelect
             v-else-if="editForm.config_key === EMAIL_SECURITY_KEY"
@@ -544,6 +573,16 @@ onMounted(() => {
           <!-- General Text / List Input -->
           <NInput v-else v-model:value="editForm.config_value" :placeholder="t('page.system.columns.configValue')" />
         </NFormItem>
+
+        <div
+          v-if="editForm.config_key === LDAP_DEFAULT_ROLE || editForm.config_key === LDAP_MAPPINGS"
+          class="mb-12px text-12px leading-20px opacity-75"
+        >
+          <div>{{ t('page.ldap.firstSignIn') }}</div>
+          <div v-if="editForm.config_key === LDAP_MAPPINGS && roleCodes">
+            {{ t('page.ldap.roleCodes', { codes: roleCodes }) }}
+          </div>
+        </div>
 
         <NFormItem>
           <template #label>

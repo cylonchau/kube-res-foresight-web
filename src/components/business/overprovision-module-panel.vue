@@ -18,6 +18,7 @@ import OverprovisionLoadProfile from '@/components/business/overprovision-load-p
 import OverprovisionLineChart, { type ChartSpec } from '@/components/business/overprovision-line-chart.vue';
 import PromqlList, { type PromqlItem } from '@/components/business/promql-list.vue';
 import ReplicaBasisModal from '@/components/business/replica-basis-modal.vue';
+import ResourceClassTag from '@/components/business/resource-class-tag.vue';
 import HelpLabel from '@/components/common/help-label.vue';
 import FormulaView from '@/components/common/formula-view.vue';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
@@ -473,24 +474,16 @@ watch(
   },
   { immediate: true }
 );
-/** the kind of node the recommended Pod suits, written out with the figures it comes from */
-const nodeLine = computed(() => {
-  const node = props.detail?.node;
-  if (!node) return null;
-  const pool = node.pools?.pool;
-  return {
-    kind: node.kind,
-    basis: p('nodeBasis', {
-      cpu: formatCores(node.cpu_milli / 1000, 3),
-      memory: formatBytes(node.memory_bytes, 2),
-      ratio: formatDecimal(node.gib_per_core, 1),
-      threshold: formatDecimal(node.threshold, 1),
-      basis: node.caliber || 'MAX'
-    }),
-    pool: pool
-      ? p('nodePool', { name: pool.name, n: pool.pods_per_node, percent: Math.round(pool.efficiency * 100) })
-      : (node.pools?.reason ?? p('nodeNoPool'))
-  };
+/** the resource class of the module and the node pool recommended for it, in the words of the page */
+const poolLine = computed(() => {
+  const choice = props.detail?.node?.pools;
+  if (!choice) return p('nodePool_none');
+  const pool = choice.pool;
+  if (!pool) return p(`nodePool_${choice.code}`, { kind: choice.class ? t(`page.resourceClass.${choice.class}`) : '' });
+  const nodes = pool.matched_nodes;
+  return nodes === undefined
+    ? p('nodePool_picked', { name: pool.name })
+    : p('nodePool_pickedNodes', { name: pool.name, n: nodes });
 });
 const CALIBERS = ['P90', 'P95', 'P99'] as const;
 const caliberOptions = computed(() => [
@@ -1096,8 +1089,8 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                       </td>
                     </tr>
                   </template>
-                  <!-- the kind of node the recommended Pod suits: one more line of the configuration recommendation -->
-                  <tr v-if="way === 'config' && nodeLine" class="group-start">
+                  <!-- the resource class of the module and the node pool recommended for it: one more line of the configuration recommendation -->
+                  <tr v-if="way === 'config' && detail?.node" class="group-start">
                     <td>
                       {{ p('nodeType') }}
                       <IconTooltip placement="top">
@@ -1106,11 +1099,8 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                     </td>
                     <td :colspan="COLUMNS.length + 2">
                       <span class="inline-flex flex-wrap items-center gap-8px">
-                        <NTag size="small" :bordered="false" :type="nodeLine.kind === 'memory' ? 'warning' : 'info'">
-                          {{ p(`nodeKind_${nodeLine.kind}`) }}
-                        </NTag>
-                        <span>{{ nodeLine.basis }}</span>
-                        <span class="opacity-75">{{ nodeLine.pool }}</span>
+                        <ResourceClassTag :value="detail.node" explain />
+                        <span class="opacity-75">{{ poolLine }}</span>
                       </span>
                     </td>
                   </tr>

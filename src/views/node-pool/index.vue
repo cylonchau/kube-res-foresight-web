@@ -7,7 +7,6 @@ import {
   NFormItem,
   NFormItemGi,
   NInput,
-  NInputNumber,
   NModal,
   NPopconfirm,
   NSelect,
@@ -31,20 +30,19 @@ import {
   fetchUpdateNodePool
 } from '@/service/api/nodepool';
 import { formatDateTime } from '@/utils/date';
-import { formatBytes } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
 
 defineOptions({ name: 'NodePool' });
 
 /**
- * The node pools: groups of Kubernetes nodes of one shape, each with the labels that select it (a Node Selector), the size of one node and what it is for (CPU-intensive, memory-
- * intensive, GPU, general). The platform recommends, with the CPU, memory and replicas of a module, the pool whose nodes the Pod of the module fills best; whether a module is moved to
- * it is decided by its run mode (admission puts the Node Selector on a new Pod, auto lets the operator write it on the workload).
+ * The node pools: groups of Kubernetes nodes, each with its type (CPU-intensive or memory-intensive), the Node Selector put on a Pod that goes there and the labels its nodes
+ * carry. A module is recommended a pool of the type its resource class is; whether it is moved there is decided by its run mode (admission puts the Node Selector on a new Pod,
+ * auto lets the operator write it on the workload).
  */
 const { t } = useI18n();
 const message = useMessage();
 const dialog = useDialog();
-const GIB = 1024 ** 3;
+const KINDS = ['cpu', 'memory'] as const;
 
 const checkedRowKeys = ref<number[]>([]);
 const search = reactive<{ keyword: string; kind: Api.NodePool.Kind | null; enabled: 'true' | 'false' | null }>({
@@ -53,14 +51,12 @@ const search = reactive<{ keyword: string; kind: Api.NodePool.Kind | null; enabl
   enabled: null
 });
 
-const kindOptions = computed(() =>
-  (['cpu', 'memory', 'gpu', 'general'] as const).map(value => ({ label: t(`page.nodePool.kind_${value}`), value }))
-);
+const kindOptions = computed(() => KINDS.map(value => ({ label: t(`page.nodePool.kind_${value}`), value })));
 const enabledOptions = computed(() => [
   { label: t('common.enable'), value: 'true' },
   { label: t('common.disable'), value: 'false' }
 ]);
-const kindType = { cpu: 'info', memory: 'warning', gpu: 'error', general: 'default' } as const;
+const isKind = (kind: string): kind is Api.NodePool.Kind => (KINDS as readonly string[]).includes(kind);
 
 const list = usePagedList<Api.NodePool.Pool>(async (page, pageSize) => {
   const { data } = await fetchGetNodePools({
@@ -80,80 +76,64 @@ function resetSearch() {
 }
 
 // ---- form
+interface Label {
+  key: string;
+  value: string;
+}
 interface FormState {
-  cluster: string;
   name: string;
-  kind: Api.NodePool.Kind;
-  labels: Array<{ key: string; value: string }>;
-  cores: number | null;
-  memoryGib: number | null;
-  gpu: number | null;
-  priority: number;
+  kind: Api.NodePool.Kind | null;
+  selector: Label[];
+  labels: Label[];
   enabled: boolean;
-  remark: string;
 }
 const emptyForm = (): FormState => ({
-  cluster: '',
   name: '',
-  kind: 'general',
-  labels: [{ key: '', value: '' }],
-  cores: null,
-  memoryGib: null,
-  gpu: null,
-  priority: 0,
-  enabled: true,
-  remark: ''
+  kind: null,
+  selector: [{ key: '', value: '' }],
+  labels: [],
+  enabled: true
 });
 const form = reactive<FormState>(emptyForm());
 const visible = ref(false);
 const saving = ref(false);
 const editing = ref<Api.NodePool.Pool | null>(null);
 
+const pairs = (set: Record<string, string> | null | undefined): Label[] =>
+  Object.entries(set ?? {}).map(([key, value]) => ({ key, value }));
+const toSet = (labels: Label[]) => {
+  const out: Record<string, string> = {};
+  for (const { key, value } of labels) if (key.trim()) out[key.trim()] = value.trim();
+  return out;
+};
+
 function open(row?: Api.NodePool.Pool) {
   editing.value = row ?? null;
   Object.assign(form, emptyForm());
   if (row) {
     Object.assign(form, {
-      cluster: row.cluster,
       name: row.name,
-      kind: row.kind,
-      labels: Object.entries(row.node_selector ?? {}).map(([key, value]) => ({ key, value })),
-      cores: row.node_cpu_milli ? row.node_cpu_milli / 1000 : null,
-      memoryGib: row.node_memory_bytes ? row.node_memory_bytes / GIB : null,
-      gpu: row.node_gpu || null,
-      priority: row.priority,
-      enabled: row.enabled,
-      remark: row.remark
+      kind: isKind(row.kind) ? row.kind : null,
+      selector: pairs(row.node_selector),
+      labels: pairs(row.node_labels),
+      enabled: row.enabled
     });
-    if (!form.labels.length) form.labels.push({ key: '', value: '' });
+    if (!form.selector.length) form.selector.push({ key: '', value: '' });
   }
   visible.value = true;
 }
 
-function payload(): Api.NodePool.Payload {
-  const node_selector: Record<string, string> = {};
-  for (const { key, value } of form.labels) if (key.trim()) node_selector[key.trim()] = value.trim();
-  return {
-    cluster: form.cluster.trim(),
-    name: form.name.trim(),
-    kind: form.kind,
-    node_selector,
-    node_cpu_milli: Math.round((form.cores ?? 0) * 1000),
-    node_memory_bytes: Math.round((form.memoryGib ?? 0) * GIB),
-    node_gpu: form.kind === 'gpu' ? (form.gpu ?? 0) : 0,
-    priority: form.priority,
-    enabled: form.enabled,
-    remark: form.remark
-  };
-}
-
 async function save() {
-  const body = payload();
+  const body: Api.NodePool.Payload = {
+    name: form.name.trim(),
+    kind: form.kind ?? undefined,
+    node_selector: toSet(form.selector),
+    node_labels: toSet(form.labels),
+    enabled: form.enabled
+  };
   if (!body.name) return message.warning(t('page.nodePool.nameRequired'));
-  if (!Object.keys(body.node_selector ?? {}).length) return message.warning(t('page.nodePool.labelsRequired'));
-  if (form.enabled && !(body.node_cpu_milli && body.node_memory_bytes))
-    return message.warning(t('page.nodePool.sizeRequired'));
-  if (form.kind === 'gpu' && !body.node_gpu) return message.warning(t('page.nodePool.gpuRequired'));
+  if (!body.kind) return message.warning(t('page.nodePool.kindRequired'));
+  if (!Object.keys(body.node_selector ?? {}).length) return message.warning(t('page.nodePool.selectorRequired'));
   saving.value = true;
   try {
     const { error } = editing.value
@@ -194,18 +174,10 @@ function batchRemove() {
   });
 }
 
-const selectorText = (row: Api.NodePool.Pool) =>
-  Object.entries(row.node_selector ?? {})
+const labelText = (set: Record<string, string> | null) =>
+  Object.entries(set ?? {})
     .map(([key, value]) => `${key}=${value}`)
-    .join(', ');
-const nodeText = (row: Api.NodePool.Pool) => {
-  const parts = [
-    row.node_cpu_milli ? t('page.nodePool.coresValue', { n: row.node_cpu_milli / 1000 }) : '-',
-    row.node_memory_bytes ? formatBytes(row.node_memory_bytes, 0) : '-'
-  ];
-  if (row.node_gpu) parts.push(t('page.nodePool.gpuValue', { n: row.node_gpu }));
-  return parts.join(' / ');
-};
+    .join(', ') || '-';
 
 const columnMap: Record<string, any> = {
   __selection__: { type: 'selection', width: 42, minWidth: 42 },
@@ -214,10 +186,16 @@ const columnMap: Record<string, any> = {
   kind: {
     title: t('page.nodePool.kind'),
     key: 'kind',
-    width: 130,
+    width: 140,
     align: 'center',
     render: (row: Api.NodePool.Pool) =>
-      h(NTag, { size: 'small', bordered: false, type: kindType[row.kind] }, () => t(`page.nodePool.kind_${row.kind}`))
+      isKind(row.kind)
+        ? h(NTag, { size: 'small', bordered: false, type: row.kind === 'memory' ? 'warning' : 'info' }, () =>
+            t(`page.nodePool.kind_${row.kind}`)
+          )
+        : h(NTag, { size: 'small', bordered: false, type: 'error', title: t('page.nodePool.kindMissingHelp') }, () =>
+            t('page.nodePool.kindMissing')
+          )
   },
   node_selector: {
     title: t('page.nodePool.selector'),
@@ -225,17 +203,16 @@ const columnMap: Record<string, any> = {
     width: 280,
     resizable: true,
     ellipsis: { tooltip: true },
-    render: selectorText
+    render: (row: Api.NodePool.Pool) => labelText(row.node_selector)
   },
-  node: { title: t('page.nodePool.nodeSize'), key: 'node', width: 190, align: 'center', render: nodeText },
-  cluster: {
-    title: t('page.nodePool.cluster'),
-    key: 'cluster',
-    width: 120,
+  node_labels: {
+    title: t('page.nodePool.nodeLabels'),
+    key: 'node_labels',
+    width: 280,
     resizable: true,
-    render: (row: Api.NodePool.Pool) => row.cluster || t('page.nodePool.allClusters')
+    ellipsis: { tooltip: true },
+    render: (row: Api.NodePool.Pool) => labelText(row.node_labels)
   },
-  priority: { title: t('page.nodePool.priority'), key: 'priority', width: 90, align: 'center' },
   enabled: {
     title: t('page.datasource.connections.enabled'),
     key: 'enabled',
@@ -248,7 +225,6 @@ const columnMap: Record<string, any> = {
         { default: () => (row.enabled ? t('common.enable') : t('common.disable')) }
       )
   },
-  remark: { title: t('common.remark'), key: 'remark', width: 200, resizable: true, ellipsis: { tooltip: true } },
   created_at: {
     title: t('common.createTime'),
     key: 'created_at',
@@ -280,7 +256,7 @@ const columnMap: Record<string, any> = {
 const cfg = useTableColumnConfig({
   pageCode: 'node_pool_manage',
   columnMap,
-  defaultKeys: ['__selection__', 'name', 'kind', 'node_selector', 'node', 'enabled', 'actions']
+  defaultKeys: ['__selection__', 'name', 'kind', 'node_selector', 'node_labels', 'enabled', 'actions']
 });
 
 onMounted(() => {
@@ -354,16 +330,15 @@ onMounted(() => {
             <span class="inline-flex items-center gap-4px">
               {{ t('page.nodePool.kind') }}
               <IconTooltip icon="mdi-help-circle" placement="top">
-                <div class="max-w-420px leading-22px">
-                  <div v-for="kind in ['cpu', 'memory', 'gpu', 'general']" :key="kind">
-                    <b>{{ t(`page.nodePool.kind_${kind}`) }}</b>
-                    {{ t(`page.nodePool.kindHelp_${kind}`) }}
-                  </div>
-                </div>
+                <div class="max-w-420px leading-22px">{{ t('page.nodePool.kindHelp') }}</div>
               </IconTooltip>
             </span>
           </template>
-          <NSelect v-model:value="form.kind" :options="kindOptions" />
+          <NSelect
+            v-model:value="form.kind"
+            :options="kindOptions"
+            :placeholder="t('common.selectField', { field: t('page.nodePool.kind') })"
+          />
         </NFormItem>
         <NFormItem>
           <template #label>
@@ -375,7 +350,7 @@ onMounted(() => {
             </span>
           </template>
           <NDynamicInput
-            v-model:value="form.labels"
+            v-model:value="form.selector"
             preset="pair"
             :key-placeholder="t('page.nodePool.labelKey')"
             :value-placeholder="t('page.nodePool.labelValue')"
@@ -384,61 +359,21 @@ onMounted(() => {
         <NFormItem>
           <template #label>
             <span class="inline-flex items-center gap-4px">
-              {{ t('page.nodePool.nodeSize') }}
+              {{ t('page.nodePool.nodeLabels') }}
               <IconTooltip icon="mdi-help-circle" placement="top">
-                <div class="max-w-420px leading-22px">{{ t('page.nodePool.nodeSizeHelp') }}</div>
+                <div class="max-w-420px leading-22px">{{ t('page.nodePool.nodeLabelsHelp') }}</div>
               </IconTooltip>
             </span>
           </template>
-          <NSpace :wrap="false" class="w-full">
-            <NInputNumber v-model:value="form.cores" :min="0" :placeholder="t('page.nodePool.cores')" class="w-180px">
-              <template #suffix>{{ t('page.nodePool.coresUnit') }}</template>
-            </NInputNumber>
-            <NInputNumber
-              v-model:value="form.memoryGib"
-              :min="0"
-              :placeholder="t('page.nodePool.memory')"
-              class="w-180px"
-            >
-              <template #suffix>GiB</template>
-            </NInputNumber>
-            <NInputNumber
-              v-if="form.kind === 'gpu'"
-              v-model:value="form.gpu"
-              :min="0"
-              :precision="0"
-              :placeholder="t('page.nodePool.gpu')"
-              class="w-140px"
-            />
-          </NSpace>
-        </NFormItem>
-        <NFormItem>
-          <template #label>
-            <span class="inline-flex items-center gap-4px">
-              {{ t('page.nodePool.cluster') }}
-              <IconTooltip icon="mdi-help-circle" placement="top">
-                <div class="max-w-360px leading-22px">{{ t('page.nodePool.clusterHelp') }}</div>
-              </IconTooltip>
-            </span>
-          </template>
-          <NInput v-model:value="form.cluster" :placeholder="t('page.nodePool.clusterPlaceholder')" />
-        </NFormItem>
-        <NFormItem>
-          <template #label>
-            <span class="inline-flex items-center gap-4px">
-              {{ t('page.nodePool.priority') }}
-              <IconTooltip icon="mdi-help-circle" placement="top">
-                <div class="max-w-360px leading-22px">{{ t('page.nodePool.priorityHelp') }}</div>
-              </IconTooltip>
-            </span>
-          </template>
-          <NInputNumber v-model:value="form.priority" :precision="0" class="w-full" />
+          <NDynamicInput
+            v-model:value="form.labels"
+            preset="pair"
+            :key-placeholder="t('page.nodePool.labelKey')"
+            :value-placeholder="t('page.nodePool.labelValue')"
+          />
         </NFormItem>
         <NFormItem :label="t('page.datasource.connections.enabled')">
           <StatusSelect v-model:value="form.enabled" />
-        </NFormItem>
-        <NFormItem :label="t('common.remark')">
-          <NInput v-model:value="form.remark" :placeholder="t('common.inputField', { field: t('common.remark') })" />
         </NFormItem>
       </NForm>
       <template #footer>

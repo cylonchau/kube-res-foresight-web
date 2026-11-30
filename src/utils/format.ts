@@ -24,11 +24,20 @@ export function formatBytes(bytes: number | null | undefined, digits = 3) {
   return `${formatDecimal(bytes < 0 ? -value : value, digits)} ${BYTE_UNITS[unit]}`;
 }
 
+/** the language the CPU units are written in; null until the page says (then each writer keeps its own word) */
+let unitLanguage: 'zh' | 'en' | null = null;
+
+/** writes the units of CPU in the language of the page; the console calls it when the language is set */
+export function setUnitLanguage(language: 'zh' | 'en' | null) {
+  unitLanguage = language;
+}
+
 /** CPU given in cores: below one core it reads in mCPU (0.25 -> '250 mCPU'), otherwise in cores ('1.5 cores'). */
 export function formatCores(cores: number | null | undefined, digits = 3) {
   if (cores === null || cores === undefined || !Number.isFinite(cores)) return '-';
   if (Math.abs(cores) < 1 && cores !== 0) return `${formatDecimal(cores * 1000, 0)} mCPU`;
-  return `${formatDecimal(cores, digits)} ${Math.abs(cores) === 1 ? 'core' : 'cores'}`;
+  const word = unitLanguage === 'zh' ? '核' : Math.abs(cores) === 1 ? 'core' : 'cores';
+  return `${formatDecimal(cores, digits)} ${word}`;
 }
 
 /** CPU given in millicores (a Pod request or limit). */
@@ -100,7 +109,7 @@ const MIB = 1024 * 1024;
  * A CPU request in millicores the way it is set and read: 420 -> '420m', 1500 -> '1.5 核', 2000 -> '2 核'. The unit word is a
  * parameter so a page in another language can pass its own.
  */
-export function formatCpuMilli(milli: number | null | undefined, coreWord = '核') {
+export function formatCpuMilli(milli: number | null | undefined, coreWord = unitLanguage === 'en' ? 'cores' : '核') {
   if (milli === null || milli === undefined || !Number.isFinite(milli)) return '-';
   if (Math.abs(milli) < 1000) return `${formatDecimal(milli, 0)}m`;
   return `${formatDecimal(milli / 1000, 2)} ${coreWord}`;

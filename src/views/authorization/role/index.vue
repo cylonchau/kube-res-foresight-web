@@ -38,7 +38,7 @@ import { onMounted } from 'vue';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateWidth } from '@/utils/operate-width';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const route = useRoute();
 const { loading, startLoading, endLoading } = useLoading(false);
 const { bool: visible, setTrue: openDrawer, setFalse: closeDrawer } = useBoolean();
@@ -343,7 +343,11 @@ function getPermissionParentId(item: PermissionTreeNode) {
 }
 
 function getPermissionLabel(item: PermissionTreeNode) {
-  const baseName = item.name || item.routeName || item.code || item.routeCode || String(item.id);
+  const stored = item.name || item.routeName || item.code || item.routeCode || String(item.id);
+  // a menu is named as the side menu names it, a button of a page by its own words; one the console has no words for keeps its stored name
+  const code = item.code || item.routeCode || '';
+  const key = item.type === 'BUTTON' ? `page.manage.role.button.${code.replace(/[:.]/g, '_')}` : `route.${code}`;
+  const baseName = code && te(key) ? t(key) : stored;
   if (item.type === 'MENU') {
     return `${baseName}${t('page.manage.role.permissionMenuSuffix')}`;
   }

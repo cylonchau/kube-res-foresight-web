@@ -32,7 +32,9 @@ export const SYSTEM_COLUMN_KEYS = new Set([
   'operations',
   '__action__',
   '__operation__',
-  'id'
+  'id',
+  // the resource class of a module is part of what a row is: it is always shown and takes none of the allowance
+  'module_class'
 ]);
 
 /**

@@ -18,6 +18,8 @@ import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
 import { helpTitle } from '@/utils/help-title';
 import { operateWidth } from '@/utils/operate-width';
 
+import { reasonText } from '@/utils/reason';
+
 defineOptions({ name: 'ForecastActionsRecommendations' });
 
 const { t } = useI18n();
@@ -144,7 +146,7 @@ const columnMap: Record<string, any> = {
             )
           : null,
         row.advisory
-          ? h(NTag, { size: 'small', bordered: false, type: 'warning', title: row.advisory_reason }, () =>
+          ? h(NTag, { size: 'small', bordered: false, type: 'warning', title: reasonText(row.advisory_reason) }, () =>
               t('page.forecast.recommendations.advisory')
             )
           : null

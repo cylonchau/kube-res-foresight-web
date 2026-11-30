@@ -122,8 +122,8 @@ const columns = computed(() => [
     render: (row: Row) => text(row.kind, row.current)
   },
   {
-    // what is asked for is the calculation of the recommendation mode, or what the algorithms ask for
-    title: t(props.need.basis === 'rule' ? 'page.forecast.need.calcNeeded' : 'page.forecast.need.needed'),
+    // what is asked for is named after the way that decides
+    title: t(`page.forecast.need.needed_${props.need.basis}`),
     key: 'needed',
     width: 130,
     render: (row: Row) => text(row.kind, row.needed)
@@ -223,11 +223,14 @@ async function apply(payload: Api.Forecast.ModulePayload) {
       <NTag v-if="need.basis === 'none'" size="small" :bordered="false" type="warning">
         {{ t('page.forecast.need.noForecast') }}
       </NTag>
+      <NTag v-else-if="need.basis === 'strategy' || need.basis === 'idle'" size="small" :bordered="false" type="info">
+        {{ t(`page.forecast.need.basis_${need.basis}`) }}
+      </NTag>
     </div>
 
     <NDataTable size="small" :columns="columns" :data="rows" :row-key="(row: Row) => row.key" :scroll-x="780" />
     <div class="text-12px leading-20px opacity-70">
-      {{ t(need.basis === 'rule' ? 'page.forecast.need.helpRule' : 'page.forecast.need.help') }}
+      {{ t(`page.forecast.need.help_${need.basis}`) }}
     </div>
     <div v-if="rows.some(row => row.held)" class="text-12px leading-20px opacity-70">
       {{ t('page.forecast.need.heldHelp') }}

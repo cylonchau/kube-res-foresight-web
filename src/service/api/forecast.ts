@@ -30,16 +30,6 @@ export function fetchBatchCopyModuleConfig(data: { from_id: number; target_ids: 
   return request<Api.Forecast.BatchCopyResult>({ url: `${base}/modules/batch-copy-config`, method: 'post', data });
 }
 
-/** the modules that registered themselves, were deleted by a person and are not registered again */
-export function fetchGetRegistrationTombstones() {
-  return request<Api.Forecast.RegistrationTombstone[]>({ url: `${base}/modules/tombstones`, method: 'get' });
-}
-
-/** lets the workload be registered again (the next report of the operator that carries it makes the module) */
-export function fetchDeleteRegistrationTombstone(id: number) {
-  return request({ url: `${base}/modules/tombstones/${id}`, method: 'delete' });
-}
-
 export function fetchCreateForecastModule(data: Api.Forecast.ModulePayload) {
   return request<Api.Forecast.Module>({ url: `${base}/modules`, method: 'post', data });
 }
@@ -270,6 +260,11 @@ export function fetchRecommendModule(moduleId: number) {
     method: 'post',
     headers: LONG_REQUEST
   });
+}
+
+/** the running state of a module, what it rests on and what decides its replicas */
+export function fetchModuleState(moduleId: number) {
+  return request<Api.Forecast.ModuleReport>({ url: `${base}/modules/${moduleId}/state`, method: 'get' });
 }
 
 /** what the forecasts say a module needs now, read-only: nothing is stored, and a module that may not act yet is answered too */

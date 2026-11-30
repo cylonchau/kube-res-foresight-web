@@ -1,5 +1,6 @@
 import type { App } from 'vue';
 import { createI18n } from 'vue-i18n';
+import { setUnitLanguage } from '@/utils/format';
 import { localStg } from '@/utils/storage';
 import messages from './locale';
 
@@ -9,6 +10,8 @@ const i18n = createI18n({
   messages,
   legacy: false
 });
+
+setUnitLanguage((localStg.get('lang') || 'zh-CN') === 'zh-CN' ? 'zh' : 'en');
 
 /**
  * Setup plugin i18n
@@ -23,6 +26,7 @@ export const $t = i18n.global.t as App.I18n.$T;
 
 export function setLocale(locale: App.I18n.LangType) {
   i18n.global.locale.value = locale;
+  setUnitLanguage(locale === 'zh-CN' ? 'zh' : 'en');
 
   document?.querySelector('html')?.setAttribute('lang', locale);
 }

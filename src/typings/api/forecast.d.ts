@@ -360,9 +360,46 @@ declare namespace Api {
       recover_cycles: number;
       /** what the module is connected to; only on the list */
       summary?: ModuleSummary;
+      /** the resource class of the module, the one every page shows */
+      class?: ModuleClass;
     }
 
+    /** the resource class of a module with what it comes from: see forecastsvc.ModuleClass */
+    interface ModuleClass {
+      class: '' | 'cpu' | 'memory';
+      from?: 'module' | 'usage';
+      /** the use of one Pod at P95 it was worked out of, the memory per core, and the ratio from which a module is memory-intensive */
+      cpu_cores?: number;
+      memory_bytes?: number;
+      gib_per_core?: number;
+      threshold: number;
+      period?: string;
+      at?: string;
+    }
+
+    /** the node pool recommended for a module, or the code that says why there is none */
+    interface NodePoolChoice {
+      pool?: {
+        pool_id: number;
+        name: string;
+        kind: string;
+        node_selector: Record<string, string>;
+        matched_nodes?: number;
+      };
+      code: 'picked' | 'no_class' | 'gpu' | 'no_pool' | 'no_node' | 'unread';
+      class?: '' | 'cpu' | 'memory';
+      reason: string;
+    }
+
+    /** the running state of a module: see model.ModuleStateOf */
+    type ModuleState = 'disabled' | 'observe' | 'failing' | 'waiting' | 'expired' | 'degraded' | 'idle' | 'normal';
+
     interface ModuleSummary {
+      state: ModuleState;
+      /** the figures of the newest recommendation that fell back: field -> reason code */
+      degraded_fields?: Record<string, string>;
+      valid_until?: string;
+      replicas_source?: string;
       latest_version: number;
       latest_at: string | null;
       degraded: boolean;
@@ -487,7 +524,7 @@ declare namespace Api {
     interface NeedDetail {
       algorithm?: string;
       /** where the need comes from: the forecast, the calculation of the recommendation mode, or nothing */
-      basis: 'forecast' | 'rule' | 'none';
+      basis: 'forecast' | 'rule' | 'none' | 'strategy' | 'idle';
       replicas: NeedField;
       cpu_milli: NeedField;
       memory_bytes: NeedField;
@@ -656,17 +693,6 @@ declare namespace Api {
       results: BatchCopyRow[];
       copied: number;
       failed: number;
-    }
-
-    /** a module that registered itself and was deleted by a person: it is not registered again until it is allowed */
-    interface RegistrationTombstone {
-      id: number;
-      created_at: string;
-      cluster: string;
-      namespace: string;
-      workload_kind: string;
-      workload: string;
-      module_name: string;
     }
 
     interface ModuleList {
@@ -1269,6 +1295,7 @@ declare namespace Api {
       | 'no_prediction'
       | 'stale_prediction'
       | 'no_eligible_model'
+      | 'no_forecast_metric'
       | 'recovering'
       | 'held_last'
       | 'low_score'

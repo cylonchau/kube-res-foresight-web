@@ -416,58 +416,11 @@ export const generatedRoutes: GeneratedRoute[] = [
   {
     name: 'recommendation-mode',
     path: '/recommendation-mode',
-    component: 'layout.base',
+    component: 'layout.base$view.recommendation-mode',
     meta: {
       title: 'recommendation-mode',
       i18nKey: 'route.recommendation-mode'
-    },
-    children: [
-      {
-        name: 'recommendation-mode_effect',
-        path: '/recommendation-mode/effect',
-        component: 'view.recommendation-mode_effect',
-        meta: {
-          title: 'recommendation-mode_effect',
-          i18nKey: 'route.recommendation-mode_effect'
-        }
-      },
-      {
-        name: 'recommendation-mode_evaluations',
-        path: '/recommendation-mode/evaluations',
-        component: 'view.recommendation-mode_evaluations',
-        meta: {
-          title: 'recommendation-mode_evaluations',
-          i18nKey: 'route.recommendation-mode_evaluations'
-        }
-      },
-      {
-        name: 'recommendation-mode_history',
-        path: '/recommendation-mode/history',
-        component: 'view.recommendation-mode_history',
-        meta: {
-          title: 'recommendation-mode_history',
-          i18nKey: 'route.recommendation-mode_history'
-        }
-      },
-      {
-        name: 'recommendation-mode_leaderboard',
-        path: '/recommendation-mode/leaderboard',
-        component: 'view.recommendation-mode_leaderboard',
-        meta: {
-          title: 'recommendation-mode_leaderboard',
-          i18nKey: 'route.recommendation-mode_leaderboard'
-        }
-      },
-      {
-        name: 'recommendation-mode_runs',
-        path: '/recommendation-mode/runs',
-        component: 'view.recommendation-mode_runs',
-        meta: {
-          title: 'recommendation-mode_runs',
-          i18nKey: 'route.recommendation-mode_runs'
-        }
-      }
-    ]
+    }
   },
   {
     name: 'resource-analysis',

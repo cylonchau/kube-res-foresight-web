@@ -3,6 +3,8 @@ import { computed } from 'vue';
 import { NDataTable, NEmpty, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 
+import { reasonText } from '@/utils/reason';
+
 defineOptions({ name: 'ReplicaExplain' });
 
 interface Props {
@@ -69,9 +71,9 @@ const columns = computed(() => [
       :scroll-x="720"
     />
     <NEmpty v-else size="small" :description="t('page.forecast.replica.noPlan')" />
-    <div v-if="replica.capacity.note" class="mt-8px text-12px opacity-70">{{ replica.capacity.note }}</div>
+    <div v-if="replica.capacity.note" class="mt-8px text-12px opacity-70">{{ reasonText(replica.capacity.note) }}</div>
     <ul v-if="replica.notes?.length" class="mt-4px text-12px opacity-70">
-      <li v-for="note in replica.notes" :key="note">{{ note }}</li>
+      <li v-for="note in replica.notes" :key="note">{{ reasonText(note) }}</li>
     </ul>
     <ul v-if="replica.plans.some(p => p.skipped?.length)" class="mt-4px text-12px opacity-70">
       <template v-for="plan in replica.plans" :key="plan.algorithm">
