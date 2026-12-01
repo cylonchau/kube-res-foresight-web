@@ -4365,7 +4365,7 @@ const local = {
         windowHours: 'History window (hours)',
         threshold: 'Threshold',
         thresholdHint:
-          'The demand at which the source asks for more capacity (demand / threshold 鈮?1 triggers). 0 sets no trigger line: the source only supplies a resource value.',
+          'The demand at which the source asks for more capacity (demand / threshold ≥ 1 triggers). 0 sets no trigger line: the source only supplies a resource value.',
         required: 'Name, metric kind and metric mapping are required',
         editTitle: 'Edit metric source',
         addTitle: 'Add metric source',
@@ -5849,8 +5849,8 @@ const local = {
       register: {
         title: 'Register',
         agreement: 'I have read and agree to',
-        protocol: '《User Agreement》',
-        policy: '《Privacy Policy》'
+        protocol: 'User Agreement',
+        policy: 'Privacy Policy'
       },
       resetPwd: {
         title: 'Reset Password'
@@ -5903,7 +5903,7 @@ const local = {
         securityNone: 'No encryption (this machine or an internal network only)'
       },
       readbackMismatch:
-        "The value read back after writing doesn't match 鈥?check which database this server instance is using",
+        "The value read back after writing doesn't match — check which database this server instance is using",
       secretKeys: {
         name: 'Credential Name',
         maskedValue: 'Secret Key (SK, hidden)',
@@ -6006,7 +6006,7 @@ const local = {
     },
     operationLog: {
       title: 'Operation Logs',
-      help: 'Records mutating requests from the web console and the open API 鈥?filterable by source.',
+      help: 'Records mutating requests from the web console and the open API — filterable by source.',
       keywordPlaceholder: 'Username / path / IP',
       source: 'Source',
       allSources: 'All sources',
