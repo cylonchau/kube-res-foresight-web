@@ -5,7 +5,9 @@ import { useI18n } from 'vue-i18n';
 import RuleCalculation from '@/components/business/rule-calculation.vue';
 import { fetchGetModuleDispatch, fetchRunRuleDecision } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
-import { formatBytes, formatCores } from '@/utils/format';
+import { formatResource, roundedResource, workedOut } from '@/utils/format';
+import { inParens } from '@/utils/punctuation';
+import { sourceWord } from '@/utils/source-tag';
 import { stateStep, stateType } from '@/utils/rule-state';
 
 import { reasonText } from '@/utils/reason';
@@ -72,8 +74,15 @@ watch(
 const rule = computed(() => detail.value?.rule ?? null);
 const followed = computed(() => detail.value?.decision_source === 'rule');
 
-const cores = (milli: number) => (milli > 0 ? formatCores(milli / 1000, 3) : '-');
-const bytes = (value: number) => (value > 0 ? formatBytes(value, 3) : '-');
+/** a figure of the recommendation: rounded for reading when the platform worked it out, as set otherwise */
+const amount = (field: 'cpu' | 'memory', value: number, source: string) => {
+  if (!(value > 0)) return '-';
+  return workedOut(source) ? roundedResource(field, value) : formatResource(field, value);
+};
+const sourceName = (source: string) => {
+  const word = sourceWord(source, Boolean(detail.value?.effective?.degraded));
+  return word ? t(`page.forecast.recommendations.source_${word}`, word) : '-';
+};
 
 /** the steps a decision goes: the calculation, the recommendation that took it, the mode, the operator */
 const steps = computed(() => {
@@ -152,17 +161,17 @@ const steps = computed(() => {
               <span>{{ r('replicas') }}</span>
               <span>
                 {{ detail.effective.replicas_set ? detail.effective.replicas : '-' }}
-                <span class="opacity-70">({{ detail.effective.replicas_source || '-' }})</span>
+                <span class="opacity-70">{{ inParens(sourceName(detail.effective.replicas_source)) }}</span>
               </span>
               <span>{{ r('cpuRequest') }}</span>
               <span>
-                {{ cores(detail.effective.cpu_milli) }}
-                <span class="opacity-70">({{ detail.effective.cpu_source || '-' }})</span>
+                {{ amount('cpu', detail.effective.cpu_milli, detail.effective.cpu_source) }}
+                <span class="opacity-70">{{ inParens(sourceName(detail.effective.cpu_source)) }}</span>
               </span>
               <span>{{ r('memoryRequest') }}</span>
               <span>
-                {{ bytes(detail.effective.memory_bytes) }}
-                <span class="opacity-70">({{ detail.effective.memory_source || '-' }})</span>
+                {{ amount('memory', detail.effective.memory_bytes, detail.effective.memory_source) }}
+                <span class="opacity-70">{{ inParens(sourceName(detail.effective.memory_source)) }}</span>
               </span>
             </div>
             <div v-else class="note">{{ r('noRecommendation') }}</div>
@@ -181,9 +190,9 @@ const steps = computed(() => {
               <tbody>
                 <tr v-for="row in detail.executions" :key="row.id">
                   <td>{{ formatDateTime(row.created_at) }}</td>
-                  <td>{{ row.action }}</td>
+                  <td>{{ t(`page.forecast.executions.action_${row.action}`, row.action) }}</td>
                   <td>{{ row.current }} → {{ row.desired }}</td>
-                  <td>{{ row.result }}</td>
+                  <td>{{ t(`page.forecast.recommendations.result_${row.result}`, row.result) }}</td>
                   <td>{{ reasonText(row.reason) || '-' }}</td>
                 </tr>
               </tbody>

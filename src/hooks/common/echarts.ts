@@ -3,7 +3,6 @@ import { useElementSize } from '@vueuse/core';
 import * as echarts from 'echarts/core';
 import {
   BarChart,
-  CandlestickChart,
   GaugeChart,
   HeatmapChart,
   LineChart,
@@ -83,7 +82,6 @@ echarts.use([
   HeatmapChart,
   BarChart,
   LineChart,
-  CandlestickChart,
   PieChart,
   ScatterChart,
   PictorialBarChart,

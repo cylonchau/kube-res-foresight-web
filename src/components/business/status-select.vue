@@ -20,10 +20,20 @@ function pick(next: boolean) {
        and its outline looked chosen on focus 
 -->
   <NButtonGroup size="small">
-    <NButton :type="props.value ? 'primary' : 'default'" :disabled="props.disabled" @click="pick(true)">
+    <NButton
+      :type="props.value ? 'primary' : 'default'"
+      :disabled="props.disabled"
+      :aria-pressed="Boolean(props.value)"
+      @click="pick(true)"
+    >
       {{ $t('common.enable') }}
     </NButton>
-    <NButton :type="props.value ? 'default' : 'primary'" :disabled="props.disabled" @click="pick(false)">
+    <NButton
+      :type="props.value ? 'default' : 'primary'"
+      :disabled="props.disabled"
+      :aria-pressed="!props.value"
+      @click="pick(false)"
+    >
       {{ $t('common.disable') }}
     </NButton>
   </NButtonGroup>

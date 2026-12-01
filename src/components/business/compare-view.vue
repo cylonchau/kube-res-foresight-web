@@ -32,14 +32,11 @@ import { formatDateTime } from '@/utils/date';
 import { localStg } from '@/utils/storage';
 import { formatMetric, formatPercent } from '@/utils/format';
 import { decisionModeOf } from '@/utils/decision-mode';
-import { ruleCurves } from '@/utils/recommendation-mode';
+import { ruleCurves, ruleTarget } from '@/utils/recommendation-mode';
 import { reasonText } from '@/utils/reason';
 import { joinClauses } from '@/utils/punctuation';
 
 defineOptions({ name: 'CompareView' });
-
-/** how many candles a window is cut into at most */
-const CANDLES = 72;
 
 /**
  * The history of a module, one chart over one search: the actual values of a module metric from Prometheus, the forecasts of
@@ -56,10 +53,10 @@ const search = reactive({
   metric: null as string | null,
   algorithms: [] as string[],
   range: lastHours(3) as [number, number] | null,
-  lineType: 'candle' as LineType
+  lineType: 'line' as LineType
 });
 const lineTypeOptions = computed(() =>
-  (['line', 'step', 'candle'] as const).map(value => ({ label: t(`page.forecast.compare.lineType_${value}`), value }))
+  (['line', 'step'] as const).map(value => ({ label: t(`page.forecast.compare.lineType_${value}`), value }))
 );
 
 const selected = computed(() => modules.value.find(item => item.id === search.moduleId));
@@ -109,8 +106,14 @@ const rules = computed(() => {
   );
 });
 /** a window with no result of the recommendation mode in it says when the newest of a module that follows it was made */
-const rulesOutside = computed(() =>
-  decidedBy.value === 'recommend' && ruleHistory.value && !rules.value.length ? ruleHistory.value.latest_at : null
+const rulesOutside = computed(() => (ruleHistory.value && !rules.value.length ? ruleHistory.value.latest_at : null));
+/** a CPU or memory metric of a module that never had a result of the fixed formula: the chart says why the four curves are not there */
+const rulesNone = computed(
+  () =>
+    Boolean(ruleHistory.value) &&
+    !rules.value.length &&
+    !ruleHistory.value?.latest_at &&
+    ['cpu', 'memory'].includes(ruleTarget(metricKind.value))
 );
 
 interface Asked {
@@ -136,11 +139,9 @@ async function load() {
   }
   const seq = ++loadSeq;
   const algorithms = search.algorithms.join(',') || undefined;
-  // candles summarize a stretch each: fewer of them than the points of a line, so that one holds several samples
-  const max_points = search.lineType === 'candle' ? CANDLES : undefined;
   asked = {
     moduleId: search.moduleId,
-    params: { metric: search.metric, ...rangeParams(search.range), algorithms, max_points }
+    params: { metric: search.metric, ...rangeParams(search.range), algorithms }
   };
   loading.value = true;
   forecastsLoading.value = false;
@@ -202,7 +203,7 @@ function resetSearch() {
   search.moduleId = firstForecasting(modules.value)?.id ?? null;
   search.algorithms = [];
   chartHidden.value = null;
-  search.lineType = 'candle';
+  search.lineType = 'line';
   search.metric = metricOptions.value[0]?.value ?? null;
   search.range = defaultRange();
   load();
@@ -492,7 +493,7 @@ onMounted(async () => {
   search.metric = metricOptions.value.some(item => item.value === saved?.metric)
     ? (saved?.metric ?? null)
     : (metricOptions.value[0]?.value ?? null);
-  if (saved?.drawAs && ['line', 'step', 'candle'].includes(saved.drawAs)) search.lineType = saved.drawAs;
+  if (saved?.drawAs === 'line' || saved?.drawAs === 'step') search.lineType = saved.drawAs;
   search.range = saved?.relativeMs && saved.relativeMs > 0 ? relativeRange(saved.relativeMs) : defaultRange();
   chartHidden.value = Array.isArray(saved?.hidden) ? saved.hidden : null;
   restored = true;
@@ -583,7 +584,7 @@ onActivated(async () => {
           </NTag>
         </div>
       </template>
-      <template v-if="outside || rulesOutside" #header-extra>
+      <template v-if="outside || rulesOutside || rulesNone" #header-extra>
         <div class="flex flex-wrap items-center justify-end gap-12px text-12px">
           <span v-if="outside" class="inline-flex flex-wrap items-center gap-8px">
             <span class="opacity-75">{{ t('page.forecast.compare.latestAt', { at: formatDateTime(outside) }) }}</span>
@@ -591,6 +592,7 @@ onActivated(async () => {
               {{ t('page.forecast.compare.showThatTime') }}
             </NButton>
           </span>
+          <span v-if="rulesNone" class="opacity-75" data-no-rules>{{ t('page.forecast.compare.ruleNone') }}</span>
           <span v-if="rulesOutside" class="inline-flex flex-wrap items-center gap-8px">
             <span class="opacity-75">
               {{ t('page.forecast.compare.ruleLatestAt', { at: formatDateTime(rulesOutside) }) }}

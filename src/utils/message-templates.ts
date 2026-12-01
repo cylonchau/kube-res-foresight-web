@@ -495,7 +495,7 @@ export const MESSAGE_TEMPLATES: [string, string][] = [
   ['start and end must be different minutes of the day (0-1439)', '开始和结束必须是一天中不同的分钟（0-1439）'],
   [' (conflicts with %q at equal priority; resolved by name)', '（与同优先级的 {1} 冲突，按名称决定）'],
   [' (overrides %q by priority)', '（按优先级覆盖 {1}）'],
-  ['module fallback%s', '模块降级默认值{1}'],
+  ['module fallback%s', '模块配置的默认值{1}'],
   ['no usable prediction and no fallback: the original value is kept%s', '没有可用预测，也没有降级默认值：保持原值{1}'],
   // decision/delay.go
   [
@@ -1251,5 +1251,22 @@ export const MESSAGE_TEMPLATES: [string, string][] = [
     'stored history is stale: no new %s data: the newest sample is from %s, %s ago',
     '已存历史过旧：没有新的 {1} 数据：最新样本时间 {2}（{3}前）'
   ],
-  ['%d observations', '{1} 个观测值']
+  ['%d observations', '{1} 个观测值'],
+  ['the Pod has no container %q, which the module names', 'Pod 里没有模块指定的容器 {1}'],
+  [
+    'the Pod has %d containers and the module names none: name the container on the module',
+    'Pod 有 {1} 个容器而模块没有指定：请在模块里填写容器名'
+  ],
+  [
+    'no decision mode is on: the forecast, the recommendation mode and the strategies are all off',
+    '没有启用任何决策方式：预测模式、推荐模式和三种策略都未启用'
+  ],
+  [
+    'the template has no container %q, which the module names: left as it is',
+    '模板里没有模块指定的容器 {1}：资源保持原样'
+  ],
+  [
+    'the template has %d containers and the module names none: left as it is',
+    '模板有 {1} 个容器而模块没有指定：资源保持原样'
+  ]
 ];

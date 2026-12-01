@@ -15,6 +15,8 @@ import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateProps } from '@/utils/operate-button';
 import { reasonText } from '@/utils/reason';
+import AssistantEntry from '@/components/business/assistant-entry.vue';
+import { useAskAi } from '@/hooks/business/use-ask-ai';
 
 defineOptions({ name: 'ForecastResultsOverprovision' });
 
@@ -27,6 +29,7 @@ defineOptions({ name: 'ForecastResultsOverprovision' });
  */
 const { t } = useI18n();
 const p = (key: string, named?: Record<string, unknown>) => t(`page.overprovision.${key}`, named ?? {});
+const assistant = useAskAi();
 const { routerPushByKey } = useRouterPush();
 const keep = useOverprovisionListState();
 
@@ -147,6 +150,27 @@ function open(row: Api.Forecast.Module) {
 
 // ---- the table: the requests and limits of one Pod, from Prometheus
 
+/** what the list shows of one module, as the lines that go with a question about it */
+function factsOf(row: Api.Forecast.Module) {
+  const got = resources.value.get(row.id);
+  const amount = (field: Field) => {
+    const value = got?.[field];
+    if (value === null || value === undefined) return reasonText(got?.errors?.[field] || got?.errors?.all || '') || '-';
+    return field.startsWith('memory') ? formatBytes(value, 2) : formatCores(value, 2);
+  };
+  return [
+    `${p('colName')}: ${row.name}`,
+    `${p('colWorkload')}: ${row.namespace}/${row.workload_kind}/${row.workload}`,
+    `${p('colCpuRequest')}: ${amount('cpu_request')}`,
+    `${p('colCpuLimit')}: ${amount('cpu_limit')}`,
+    `${p('colMemRequest')}: ${amount('memory_request')}`,
+    `${p('colMemLimit')}: ${amount('memory_limit')}`
+  ];
+}
+function askModule(row: Api.Forecast.Module) {
+  assistant.ask({ topic: 'resources', moduleId: row.id, moduleName: row.name, facts: factsOf(row) });
+}
+
 /** the resource class of every row at one basis, or each at the basis of its module */
 const classOptions = computed(() => [
   { label: p('classCaliberOwn'), value: '' },
@@ -161,7 +185,7 @@ const figure = (row: Api.Forecast.Module, field: Field) => {
   const text = value === null || value === undefined ? '-' : memory ? formatBytes(value, 2) : formatCores(value, 2);
   const from = got?.sources?.[field];
   if (text !== '-') return from ? h('span', { title: p(`figureFrom_${from}`) }, text) : text;
-  if (got?.pending) return h('span', { class: 'opacity-60' }, p('figurePending'));
+  if (got?.pending) return h('span', { class: 'opacity-60', 'data-no-copy': true }, p('figurePending'));
   // a figure that is not there says why in the cell, not only on hover: not set on the Pod, the metric the module has not bound, or the query that failed
   const why = got?.errors?.[field] || got?.errors?.all || '';
   if (!why) return text;
@@ -170,7 +194,7 @@ const figure = (row: Api.Forecast.Module, field: Field) => {
     : why.includes('has no k8s_')
       ? 'figureNoMetric'
       : 'figureFailed';
-  return h('span', { class: 'opacity-60', title: reasonText(why) }, p(kind));
+  return h('span', { class: 'opacity-60', title: reasonText(why), 'data-no-copy': true }, p(kind));
 };
 
 const figureColumn = (key: Field, title: string) => ({
@@ -219,11 +243,18 @@ const columnMap: Record<string, any> = {
   operate: {
     title: t('common.operate'),
     key: 'operate',
-    width: operateWidth([p('analyze')]),
+    width: operateWidth([p('analyze'), t('page.assistant.askAi')]),
     fixed: 'right',
     align: 'center',
     render: (row: Api.Forecast.Module) =>
-      h(NButton, { size: 'tiny', ...operateProps('run'), onClick: () => open(row) }, () => p('analyze'))
+      h('span', { class: 'inline-flex items-center gap-6px' }, [
+        assistant.available.value
+          ? h(NButton, { size: 'tiny', secondary: true, type: 'info', onClick: () => askModule(row) }, () =>
+              t('page.assistant.askAi')
+            )
+          : null,
+        h(NButton, { size: 'tiny', ...operateProps('run'), onClick: () => open(row) }, () => p('analyze'))
+      ])
   }
 };
 const cfg = useTableColumnConfig({
@@ -240,7 +271,7 @@ const cfg = useTableColumnConfig({
     'workload',
     'operate'
   ],
-  columnMinWidths: { operate: 70 }
+  columnMinWidths: { operate: 130 }
 });
 
 onMounted(() => {
@@ -282,6 +313,7 @@ onMounted(() => {
           <NButton v-if="resourcesError || resourcesPending" size="small" secondary @click="loadResources">
             {{ p('retry') }}
           </NButton>
+          <AssistantEntry topic="resources" />
         </div>
       </div>
     </NCard>

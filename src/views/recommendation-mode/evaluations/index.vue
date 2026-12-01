@@ -17,7 +17,7 @@ import {
 } from '@/service/api';
 import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
-import { formatBytes, formatMilli, formatPercent } from '@/utils/format';
+import { formatBytes, formatMilli, formatPercent, roundedBytes, roundedCores } from '@/utils/format';
 import { reasonText } from '@/utils/reason';
 import { CALIBERS, EVALUATION_STATS, statColumns, statText } from '@/utils/recommendation-mode';
 
@@ -143,19 +143,21 @@ const columnMap: Record<string, any> = {
     key: 'recommended_cpu',
     width: 130,
     align: 'center',
-    render: (row: Row) => h('b', row.cpu_milli ? formatMilli(row.cpu_milli) : '-')
+    render: (row: Row) =>
+      h('b', { title: formatMilli(row.cpu_milli) }, row.cpu_milli ? roundedCores(row.cpu_milli / 1000) : '-')
   },
   recommended_memory: {
     title: word('recommendedMemory'),
     key: 'recommended_memory',
     width: 130,
     align: 'center',
-    render: (row: Row) => h('b', row.memory_bytes ? formatBytes(row.memory_bytes, 1) : '-')
+    render: (row: Row) =>
+      h('b', { title: formatBytes(row.memory_bytes) }, row.memory_bytes ? roundedBytes(row.memory_bytes) : '-')
   },
   ...statistics,
   ...stat('stat_cpu_used', word('cpuUsed'), (row: Row) => usedTag(row.cpu_checked, row.cpu_covered, row.cpu_used)),
   ...stat('stat_memory_limit', word('recommendedMemoryLimit'), (row: Row) =>
-    row.memory_limit_bytes ? formatBytes(row.memory_limit_bytes, 1) : '-'
+    row.memory_limit_bytes ? roundedBytes(row.memory_limit_bytes) : '-'
   ),
   ...stat('stat_memory_used', word('memoryUsed'), (row: Row) =>
     usedTag(row.memory_checked, row.memory_covered, row.memory_used)

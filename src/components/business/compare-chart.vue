@@ -6,16 +6,16 @@ import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { type ECOption, useEcharts } from '@/hooks/common/echarts';
 import { axisTimeLabelFor, formatDateTime } from '@/utils/date';
 import { valueAxisFor } from '@/utils/chart-axis';
-import { formatDecimal, formatMetric } from '@/utils/format';
+import { formatDecimal, formatMeasured } from '@/utils/format';
 import type { RuleCurve } from '@/utils/recommendation-mode';
-import { drawnCandles, gapPairs, withBreaks } from '@/utils/series-gaps';
+import { gapPairs, withBreaks } from '@/utils/series-gaps';
 
 defineOptions({ name: 'CompareChart' });
 
-export type LineType = 'line' | 'step' | 'candle';
+export type LineType = 'line' | 'step';
 
 interface Props {
-  /** actual values (candles) of the metric, read from Prometheus */
+  /** actual values of the metric by time bucket, read from Prometheus */
   actual: Api.Forecast.LiveSeries | null;
   /** actual replica count of the same workload, when the module has a replica source */
   actualReplicas?: Api.Forecast.LiveSeries | null;
@@ -23,7 +23,7 @@ interface Props {
   algorithms: Array<{ algorithm_id: string; points: Api.Forecast.ComparePoint[] }>;
   unit: string;
   height?: number;
-  /** how the values are drawn: a line, a step line or candles (open / high / low / close of each bucket) */
+  /** how the values are drawn: a line or a step line */
   lineType?: LineType;
   /**
    * What the legend says about each algorithm: a text with its name, latest value and error, and for one that made no
@@ -84,17 +84,18 @@ const PLOT_TOP = 16;
 const MAX_DEFAULT_LINES = 6;
 
 // the palette of Grafana's classic theme: thin lines, no symbols, no decoration
+// none of them is close to a colour of the four bases below, so a forecast is never taken for one of those
 const PALETTE = [
-  '#7eb26d',
-  '#eab839',
-  '#6ed0e0',
-  '#ef843c',
-  '#1f78c1',
-  '#ba43a9',
-  '#705da0',
-  '#508642',
-  '#cca300',
-  '#e0752d'
+  '#e69f00',
+  '#5aa832',
+  '#d6409f',
+  '#8d6e63',
+  '#00bcd4',
+  '#b2b200',
+  '#ff7f50',
+  '#2e7d32',
+  '#f48fb1',
+  '#795548'
 ];
 const ACTUAL = '#5b6b82';
 const REPLICAS = '#7aa2d6';
@@ -106,9 +107,6 @@ const RULE_COLORS: Record<RuleCurve['caliber'], string> = {
   MAX: '#e5484d',
   running: '#94a3b8'
 };
-/** a candle of a rise and one of a fall */
-const RISE = '#d9485f';
-const FALL = '#2f9e6e';
 /** a cycle's figure stands until the next one, this long at most */
 const RULE_HOLDS_MS = 60 * 60 * 1000;
 /** the colour of a stretch with no data: the line over it only shows where the series is missing, it is not a value */
@@ -116,7 +114,6 @@ const GAP = '#e6a23c';
 /** a click counts for the nearest point within this many pixels */
 const PICK_RADIUS = 28;
 
-const candlesDrawn = computed(() => drawnCandles(props.actual?.candles ?? [], props.bucketSeconds));
 const hasData = computed(
   () => Boolean(props.actual?.candles.length) || props.algorithms.some(a => a.points.length) || props.rules.length > 0
 );
@@ -246,7 +243,7 @@ function pairOf(point: unknown): unknown[] | undefined {
   return Array.isArray(value) ? value : undefined;
 }
 
-/** the numbers on the unit axis: a point is a pair, a candle holds open, close, low and high after its time */
+/** the numbers on the unit axis */
 function axisValues() {
   return picks
     .filter(line => line.axis === 0)
@@ -326,41 +323,30 @@ async function draw() {
     });
   }
   if (props.actual?.candles.length && !isHidden(names.actual)) {
-    if (props.lineType === 'candle') {
-      series.push({
-        name: names.actual,
-        type: 'candlestick',
-        // the candle is the summary of its bucket: open, close, lowest and highest value (see drawnCandles)
-        data: candlesDrawn.value.map(c => [time(c.time), c.open, c.close, c.low, c.high]),
-        encode: { x: 0, y: [1, 2, 3, 4] },
-        itemStyle: { color: RISE, color0: FALL, borderColor: RISE, borderColor0: FALL, borderWidth: 1 }
-      });
-    } else {
-      const data = withBreaks(
-        props.actual.candles,
-        props.bucketSeconds,
-        c => time(c.time),
-        c => [time(c.time), c.mean],
-        at => [at, null]
-      );
-      picks.push({ name: names.actual, kind: 'actual', axis: 0, data });
-      series.push({
-        name: names.actual,
-        type: 'line',
-        step: stepped,
-        showSymbol: props.actual.candles.length <= 30,
-        symbolSize: 2,
-        smooth: !stepped,
-        smoothMonotone: 'x',
-        // the actual values are the ground the forecasts are read against: a thick neutral line over a faint area, behind them
-        z: 3,
-        lineStyle: { width: 3, color: ACTUAL },
-        areaStyle: { color: ACTUAL, opacity: 0.12 },
-        itemStyle: { color: ACTUAL },
-        emphasis: { scale: 2.4 },
-        data
-      });
-    }
+    const data = withBreaks(
+      props.actual.candles,
+      props.bucketSeconds,
+      c => time(c.time),
+      c => [time(c.time), c.mean],
+      at => [at, null]
+    );
+    picks.push({ name: names.actual, kind: 'actual', axis: 0, data });
+    series.push({
+      name: names.actual,
+      type: 'line',
+      step: stepped,
+      showSymbol: props.actual.candles.length <= 30,
+      symbolSize: 2,
+      smooth: !stepped,
+      smoothMonotone: 'x',
+      // the actual values are the ground the forecasts are read against: a thick neutral line over a faint area, behind them
+      z: 3,
+      lineStyle: { width: 3, color: ACTUAL },
+      areaStyle: { color: ACTUAL, opacity: 0.12 },
+      itemStyle: { color: ACTUAL },
+      emphasis: { scale: 2.4 },
+      data
+    });
   }
   if (props.actualReplicas?.candles.length && !isHidden(names.replicasActual)) {
     series.push({
@@ -417,7 +403,7 @@ async function draw() {
       false
     )
   );
-  if (props.actual?.candles.length && props.lineType !== 'candle') {
+  if (props.actual?.candles.length) {
     addGaps(
       names.actual,
       gapPairs(
@@ -530,14 +516,12 @@ function nearestTooltip(at: number) {
   const dot = (color: string) =>
     `<span style="display:inline-block;margin-right:4px;border-radius:50%;width:10px;height:10px;background-color:${color}"></span>`;
   const base = Math.max(props.bucketSeconds, 60) * 1000 * 2;
-  const candle = props.lineType === 'candle' ? candleRow(at, base) : '';
-  if (candle) rows.push(candle);
   for (const line of picks) {
     if (line.kind === 'rule') {
       const held = heldValue(line.data, at);
       if (held === null) continue;
       const color = entries.value.find(item => item.name === line.name)?.color ?? ACTUAL;
-      const text = line.axis === 1 || !props.unit ? formatDecimal(held, 0) : formatMetric(held, props.unit);
+      const text = line.axis === 1 || !props.unit ? formatDecimal(held, 0) : formatMeasured(held, props.unit);
       rows.push(`${dot(color)}${line.name}: ${text}`);
       continue;
     }
@@ -552,7 +536,7 @@ function nearestTooltip(at: number) {
       line.kind === 'forecast' && replicas !== null && replicas !== undefined
         ? ` · ${t('page.forecast.compare.predictedReplicas')} ${replicas}`
         : '';
-    rows.push(`${dot(color)}${line.name}: ${formatMetric(Number(hit.value[1]), props.unit)}${rep}`);
+    rows.push(`${dot(color)}${line.name}: ${formatMeasured(Number(hit.value[1]), props.unit)}${rep}`);
   }
   const candles = props.actualReplicas?.candles;
   const replicasName = t('page.forecast.compare.actualReplicas');
@@ -569,18 +553,6 @@ function nearestTooltip(at: number) {
     if (index >= 0) rows.push(`${dot(REPLICAS)}${replicasName}: ${formatDecimal(candles[index].close, 0)}`);
   }
   return rows.join('<br/>');
-}
-
-/** the open, close, lowest and highest actual value of the bucket nearest to `at` */
-function candleRow(at: number, tolerance: number) {
-  const name = t('page.forecast.compare.actual');
-  const list = candlesDrawn.value;
-  if (!list.length || isHidden(name)) return '';
-  const near = list.reduce((a, b) => (Math.abs(time(b.time) - at) < Math.abs(time(a.time) - at) ? b : a));
-  if (Math.abs(time(near.time) - at) > Math.max(tolerance, props.bucketSeconds * 1500)) return '';
-  const say = (key: string, value: number) => `${t(`page.forecast.compare.${key}`)} ${formatMetric(value, props.unit)}`;
-  const figures = [say('open', near.open), say('close', near.close), say('low', near.low), say('high', near.high)];
-  return `<span style="display:inline-block;margin-right:4px;width:10px;height:10px;background-color:${ACTUAL}"></span>${name}: ${figures.join(' · ')}`;
 }
 
 /** the figure of a step line in force at `at`: the last one at or before it, when it is recent enough to still stand */

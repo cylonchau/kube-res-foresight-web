@@ -15,6 +15,13 @@ const CONSTRAINT: Record<string, string> = {
   pressure: '指标压力'
 };
 const bytes = (value: string) => formatBytes(Number(value), 2);
+/** an amount of memory as the platform writes it: with its unit, or the bare number of bytes in a record written before */
+const memoryAmount = (value: string) => (/^\d+$/.test(value) ? bytes(value) : value);
+/** the amount of a kept Pod spec with its unit; a record written before the unit was part of the sentence has the bare number */
+const specAmount = (value: string) => {
+  if (!/^\d+$/.test(value)) return value;
+  return Number(value) >= 1024 * 1024 ? formatMemoryBytes(Number(value)) : formatCpuMilli(Number(value));
+};
 
 const MODE: Record<string, string> = { observe: '仅观察', recommend: '仅展示', admission: '准入', auto: '自动' };
 const METRIC: Record<string, string> = { cpu: 'CPU', memory: '内存', gpu: 'GPU', replicas: '副本数', rps: '请求量' };
@@ -275,13 +282,16 @@ const RULES: Rule[] = [
   [/^(.+): prediction out of range$/, m => `${m[1]}：预测值超出范围`],
   [
     /^module fallback(?: \(skipped: (.*)\))?$/,
-    m => `模块降级默认值${m[1] ? `（跳过：${translateReason(m[1])}）` : ''}`
+    m => `模块配置的默认值${m[1] ? `（跳过：${translateReason(m[1])}）` : ''}`
   ],
   [
     /^no usable prediction and no fallback: the original value is kept(?: \(skipped: (.*)\))?$/,
     m => `没有可用预测，也没有降级默认值：保持原值${m[1] ? `（跳过：${translateReason(m[1])}）` : ''}`
   ],
-  [/^raised to the OOM floor (\d+) bytes \((.*)\)$/, m => `抬高到 OOM 下限 ${bytes(m[1])}（${translateReason(m[2])}）`],
+  [
+    /^raised to the OOM floor (\d+(?= bytes)|[\d.]+ [MG]iB)(?: bytes)? \((.*)\)$/,
+    m => `抬高到 OOM 下限 ${memoryAmount(m[1])}（${translateReason(m[2])}）`
+  ],
   [/^the module maximum (\d+) is below the floor and caps it$/, m => `模块上限 ${m[1]} 低于该下限，以上限为准`],
   // ---- the replica solve
   [/^(.+): no per-pod capacity is configured$/, m => `${m[1]}：没有配置单 Pod 容量`],
@@ -572,14 +582,14 @@ const RULES: Rule[] = [
     m => `${m[1]} 次 OOM（最近 ${formatDateTime(m[2])}），但没有工作集、上限或内存历史可用于确定下限`
   ],
   [
-    /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+), request in force (\d+) = limit (\d+) \/ limit ratio ([\d.]+)\) x OOM uplift ([\d.]+)$/,
+    /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+|[\d.]+ [MG]iB), request in force (\d+|[\d.]+ [MG]iB) = limit (\d+|[\d.]+ [MG]iB) \/ limit ratio ([\d.]+)\) x OOM uplift ([\d.]+)$/,
     m =>
-      `${m[2]} 天内 ${m[1]} 次 OOM（最近 ${formatDateTime(m[3])}）；max(工作集 ${bytes(m[4])}，现行请求 ${bytes(m[5])} = 上限 ${bytes(m[6])} ÷ 上限比例 ${m[7]}) × OOM 保护系数 ${m[8]}`
+      `${m[2]} 天内 ${m[1]} 次 OOM（最近 ${formatDateTime(m[3])}）；max(工作集 ${memoryAmount(m[4])}，现行请求 ${memoryAmount(m[5])} = 上限 ${memoryAmount(m[6])} ÷ 上限比例 ${m[7]}) × OOM 保护系数 ${m[8]}`
   ],
   [
-    /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+), limit (\d+)\) x OOM uplift ([\d.]+)$/,
+    /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+|[\d.]+ [MG]iB), limit (\d+|[\d.]+ [MG]iB)\) x OOM uplift ([\d.]+)$/,
     m =>
-      `${m[2]} 天内 ${m[1]} 次 OOM（最近 ${formatDateTime(m[3])}）；max(工作集 ${bytes(m[4])}，上限 ${bytes(m[5])}) × OOM 保护系数 ${m[6]}`
+      `${m[2]} 天内 ${m[1]} 次 OOM（最近 ${formatDateTime(m[3])}）；max(工作集 ${memoryAmount(m[4])}，上限 ${memoryAmount(m[5])}) × OOM 保护系数 ${m[6]}`
   ],
   [/^heap pressure rule is disabled$/, () => 'JVM 堆压力规则未启用'],
   [
@@ -628,13 +638,13 @@ const RULES: Rule[] = [
   [/^taken: no forecast-made spec in force yet$/, () => '采用：还没有在用的推荐规格'],
   [/^taken: the spec in force is outside the module's bounds$/, () => '采用：在用规格超出模块上下限'],
   [
-    /^the Pod spec is kept at (\d+): the forecast moved ([\d.]+)%, within the (\d+)% that changes it$/,
-    m => `Pod 规格保持 ${m[1]}：变化 ${m[2]}%，未超过 ${m[3]}%`
+    /^the Pod spec is kept at ([\d.]+(?:m|Mi)?): the forecast moved ([\d.]+)%, within the (\d+)% that changes it$/,
+    m => `Pod 规格保持 ${specAmount(m[1])}：变化 ${m[2]}%，未超过 ${m[3]}%`
   ],
   [/^kept: the forecast moved ([\d.]+)%, within (\d+)%$/, m => `保持：变化 ${m[1]}%，未超过 ${m[2]}%`],
   [
-    /^the Pod spec is kept at (\d+): a decrease waits until the spec has stood for (\S+) \(changed (\S+) ago\)$/,
-    m => `Pod 规格保持 ${m[1]}：下调要等规格稳定 ${m[2]}（${m[3]} 前改过）`
+    /^the Pod spec is kept at ([\d.]+(?:m|Mi)?): a decrease waits until the spec has stood for (\S+) \(changed (\S+) ago\)$/,
+    m => `Pod 规格保持 ${specAmount(m[1])}：下调要等规格稳定 ${m[2]}（${m[3]} 前改过）`
   ],
   [/^kept: a decrease of ([\d.]+)% waits out the (\S+) hold$/, m => `保持：下调 ${m[1]}% 需等待 ${m[2]}`],
   [/^taken: the forecast moved ([\d.]+)%, more than (\d+)%$/, m => `采用：变化 ${m[1]}%，超过 ${m[2]}%`],

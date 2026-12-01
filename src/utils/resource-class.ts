@@ -14,7 +14,7 @@ function measuredText(value: Api.Forecast.ModuleClass, say: Say) {
   const named = {
     caliber: value.caliber,
     period: value.period || '-',
-    cpu: formatCores(value.cpu_cores ?? 0, 3),
+    cpu: formatCores(value.cpu_cores ?? 0, 2),
     memory: formatBytes(value.memory_bytes ?? 0, 2),
     cpuAt: value.cpu_at || '',
     memoryAt: value.memory_at || '',

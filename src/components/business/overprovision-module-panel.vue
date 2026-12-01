@@ -22,12 +22,12 @@ import ResourceClassTag from '@/components/business/resource-class-tag.vue';
 import HelpLabel from '@/components/common/help-label.vue';
 import FormulaView from '@/components/common/formula-view.vue';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
-import { allText, amountText, podsOf, totalText } from '@/utils/amount';
+import { allText, amountText, podsOf, shownAmount } from '@/utils/amount';
 import { CHART_GROUPS, chartGroups, resetChartGroups } from '@/utils/chart-groups';
 import type { Caliber } from '@/utils/config-basis';
 import { formatDateTime } from '@/utils/date';
 import { type FormulaLine, recommendationLines } from '@/utils/formula';
-import { formatBytes, formatCores, formatDecimal, formatPercent } from '@/utils/format';
+import { formatBytes, formatCores, formatDecimal, formatPercent, roundedBytes, roundedCores } from '@/utils/format';
 import { type Level, directionLevel, replicaDeltaParts, replicaView } from '@/utils/overprovision-replicas';
 import { adjustmentOf, adjustmentText, shareText } from '@/utils/overprovision-verdict';
 import { reasonText } from '@/utils/reason';
@@ -72,6 +72,9 @@ const times = computed(() => (props.basis === 'total' ? Math.max(props.detail?.r
 
 const fmt = (resource: string, value: number | null | undefined) =>
   resource === 'memory' ? formatBytes(value, 2) : formatCores(value, 2);
+/** a figure that was measured or worked out: rounded for reading (what the Pod spec says goes through fmt and amountText, as set) */
+const round = (resource: string, value: number | null | undefined) =>
+  resource === 'memory' ? roundedBytes(value) : roundedCores(value);
 const resName = (resource: string) => (resource === 'cpu' ? p('sectionCpu') : p('sectionMemory'));
 
 const statusType: Record<string, 'default' | 'error' | 'warning' | 'success' | 'info'> = {
@@ -191,10 +194,10 @@ const wall = computed<WallCard[]>(() => {
       key: 'oomProtection',
       label: p('oomProtection'),
       help: p('oomProtectionHelp'),
-      value: fmt('memory', prot.floor),
+      value: round('memory', prot.floor),
       sub: p('oomProtectionSub', {
         n: formatDecimal(prot.kills, 0),
-        ws: fmt('memory', prot.working_set),
+        ws: round('memory', prot.working_set),
         up: prot.uplift,
         raised: prot.floor_raised ? p('oomProtectionRaised') : p('oomProtectionKept')
       }),
@@ -205,7 +208,7 @@ const wall = computed<WallCard[]>(() => {
       key: 'oomWs',
       label: p('oomWorkingSet'),
       help: p('oomWorkingSetHelp'),
-      value: oomWorkingSet.value > 0 ? fmt('memory', oomWorkingSet.value * times.value) : '-',
+      value: oomWorkingSet.value > 0 ? round('memory', oomWorkingSet.value * times.value) : '-',
       sub: oomWorkingSet.value > 0 ? undefined : whyMissing('oom_working_set'),
       level: 'danger'
     });
@@ -284,14 +287,14 @@ const wall = computed<WallCard[]>(() => {
       key: `${resource}Used`,
       label: `${name} ${p('usedP95')}`,
       help: p('usedHelp'),
-      value: fmt(resource, used),
+      value: round(resource, used),
       level: 'info'
     });
     cards.push({
       key: `${resource}Left`,
       label: `${name} ${p('available')}`,
       help: p('availableHelp'),
-      value: known ? fmt(resource, Math.max(left, 0)) : '-',
+      value: known ? round(resource, Math.max(left, 0)) : '-',
       sub: !known ? noRequest : left < 0 ? p('belowUse') : undefined,
       level: !known ? 'neutral' : left < 0 ? 'danger' : 'good'
     });
@@ -364,7 +367,7 @@ const recRows = computed<RecRow[]>(() => {
 /** the figures are the ones of the spec and of the platform, as they are: the Requests of 4 cores is "4 cores", never "5" */
 const cellNow = (row: RecRow) => amountText(row.resource, row.current);
 const cellNowTotal = (row: RecRow) => allText(row.resource, row.current, row.currentTotal, replicas.value);
-const cellRec = (row: RecRow) => amountText(row.resource, row.recommended);
+const cellRec = (row: RecRow) => shownAmount(row.resource, row.recommended);
 
 /** how the figure now stands against the recommended one: how much of it is more (or less) than the use needs, and the share of the figure that is */
 interface AdjustCell {
@@ -453,7 +456,7 @@ function adjustHelp(row: RecRow): string[] {
       p('adjHelpFormula', {
         now: cellNow(row),
         rec: cellRec(row),
-        gap: amountText(row.resource, a.amount),
+        gap: shownAmount(row.resource, a.amount),
         share: formatPercent(a.share, 1)
       })
     );
@@ -521,8 +524,6 @@ interface PlanRow {
   strong: boolean;
   /** the Requests or Limits row the "?" of the adjustment explains */
   row?: RecRow;
-  /** the Requests and the Limits are two groups, each with its CPU and its memory */
-  group?: 'requests' | 'limits';
   /** what the figures of the row are made of, one line each (the Requests of P90, P95 and P99 with their margin, the Limits): shown in the "?" of the row, not in the table */
   basisLines?: string[];
 }
@@ -623,26 +624,26 @@ function basisLinesOf(row: RecRow): string[] {
         // a share of 100% or more leaves no margin: the use over it is the Requests, and what goes over the Requests for a moment is the Limits'
         p(c.target >= 1 ? 'basisCandidateLineNoMargin' : 'basisCandidateLine', {
           c: c.name,
-          use: amountText(row.resource, c.use),
+          use: shownAmount(row.resource, c.use),
           target: formatPercent(c.target, 0),
-          need: amountText(row.resource, c.needed),
-          margin: amountText(row.resource, Math.max(c.needed - c.use, 0)),
-          rec: amountText(row.resource, c.suggested),
+          need: shownAmount(row.resource, c.needed),
+          margin: shownAmount(row.resource, Math.max(c.needed - c.use, 0)),
+          rec: shownAmount(row.resource, c.suggested),
           decides: c.decides ? p('basisCandidateDecides') : ''
         })
       );
     return lines.length
-      ? [...lines, p('basisRequestsFinal', { rec: amountText(row.resource, row.recommended) })]
+      ? [...lines, p('basisRequestsFinal', { rec: shownAmount(row.resource, row.recommended) })]
       : [p('requestBasisAll')];
   }
   const factor = limitFactorOf(row.resource);
   const lines =
     r.usage?.p99 > 0 && factor > 0
-      ? [p('limitBasis', { use: amountText(row.resource, r.usage.p99), factor: formatDecimal(factor, 2) })]
+      ? [p('limitBasis', { use: shownAmount(row.resource, r.usage.p99), factor: formatDecimal(factor, 2) })]
       : [];
   for (const c of r.candidates ?? []) {
     if (c.suggested_limit > 0) {
-      lines.push(p('basisLimitCandidate', { c: c.name, limit: amountText(row.resource, c.suggested_limit) }));
+      lines.push(p('basisLimitCandidate', { c: c.name, limit: shownAmount(row.resource, c.suggested_limit) }));
     }
   }
   return lines;
@@ -661,7 +662,7 @@ const configRows = computed<PlanRow[]>(() => {
       const field = isRequests ? 'suggested' : 'suggested_limit';
       const valueOf = (c: Caliber) =>
         c === 'all' ? row.recommended : (r?.candidates?.find(x => x.name === c)?.[field] ?? 0);
-      const show = (v: number) => (total ? totalText(row.resource, v, row.pods) : amountText(row.resource, v));
+      const show = (v: number) => shownAmount(row.resource, total ? v * row.pods : v);
       const chosen = valueOf(caliber.value);
       return {
         key: row.key,
@@ -672,7 +673,6 @@ const configRows = computed<PlanRow[]>(() => {
         adjust: caliber.value === 'all' ? cellAdjust(row) : cellAdjust(row, chosen, false),
         strong: false,
         row,
-        group: isRequests ? 'requests' : 'limits',
         basisLines: basisLinesOf(row)
       };
     });
@@ -794,10 +794,10 @@ function usageChart(chart: Api.Overprovision.Chart, mode: 'pod' | 'total'): Char
   ];
   const figures: string[] = [];
   if (chart.request > 0) figures.push(`Requests ${figure(chart.request * pods)}`);
-  if (chart.suggested > 0) figures.push(`${p('chartSuggested')} ${figure(chart.suggested * pods)}`);
+  if (chart.suggested > 0) figures.push(`${p('chartSuggested')} ${round(resource, chart.suggested * pods)}`);
   if (limit > 0) figures.push(`Limits ${figure(limit)}`);
-  if (suggestedLimit > 0) figures.push(`${p('chartSuggestedLimit')} ${figure(suggestedLimit)}`);
-  if (q) figures.push(`P90 ${figure(q.p90)} · P95 ${figure(q.p95)} · P99 ${figure(q.p99)}`);
+  if (suggestedLimit > 0) figures.push(`${p('chartSuggestedLimit')} ${round(resource, suggestedLimit)}`);
+  if (q) figures.push(`P90 ${round(resource, q.p90)} · P95 ${round(resource, q.p95)} · P99 ${round(resource, q.p99)}`);
   // two lines that sit on one value hide each other: the figures say so
   if (chart.request > 0 && Math.abs(chart.request - chart.suggested) <= chart.request * 0.01)
     figures.push(p('chartOverlap'));
@@ -867,9 +867,9 @@ const metricGroups = computed(() =>
 function metricValue(m: Api.Overprovision.MetricStat, value: number) {
   switch (m.unit.toLowerCase()) {
     case 'bytes':
-      return formatBytes(value, 2);
+      return roundedBytes(value);
     case 'cores':
-      return formatCores(value, 2);
+      return roundedCores(value);
     case 'seconds':
       return `${formatDecimal(value, 3)} s`;
     default:
@@ -1000,6 +1000,16 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           </IconTooltip>
         </div>
 
+        <!-- what both ways share: the resource class of the module at the basis chosen and the node pool recommended for it -->
+        <div v-if="detail?.node" class="node-card" data-node-pool>
+          <span class="font-medium">{{ p('nodeType') }}</span>
+          <IconTooltip placement="top">
+            <div class="help-pop">{{ p('nodeTypeHelp') }}</div>
+          </IconTooltip>
+          <ResourceClassTag :value="nodeShown" explain />
+          <span class="text-12px opacity-75">{{ poolLine }}</span>
+        </div>
+
         <template v-for="way in ['replicas', 'config'] as const" :key="way">
           <div v-if="(way === 'replicas' ? replicaRows : configRows).length" class="plan-card">
             <div class="plan-head">
@@ -1053,10 +1063,8 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                   </tr>
                 </thead>
                 <tbody>
-                  <template v-for="(item, index) in way === 'replicas' ? replicaRows : configRows" :key="item.key">
-                    <tr
-                      :class="{ 'group-start': item.group && index > 0 && configRows[index - 1]?.group !== item.group }"
-                    >
+                  <template v-for="item in way === 'replicas' ? replicaRows : configRows" :key="item.key">
+                    <tr>
                       <td :class="{ 'font-medium': item.strong }">
                         {{ item.label }}
                         <IconTooltip v-if="item.basisLines?.length" placement="top">
@@ -1096,21 +1104,6 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                       </td>
                     </tr>
                   </template>
-                  <!-- the resource class of the module and the node pool recommended for it: one more line of the configuration recommendation -->
-                  <tr v-if="way === 'config' && detail?.node" class="group-start">
-                    <td>
-                      {{ p('nodeType') }}
-                      <IconTooltip placement="top">
-                        <div class="help-pop">{{ p('nodeTypeHelp') }}</div>
-                      </IconTooltip>
-                    </td>
-                    <td :colspan="COLUMNS.length + 2">
-                      <span class="inline-flex flex-wrap items-center gap-8px">
-                        <ResourceClassTag :value="nodeShown" explain />
-                        <span class="opacity-75">{{ poolLine }}</span>
-                      </span>
-                    </td>
-                  </tr>
                 </tbody>
               </NTable>
             </div>
@@ -1162,11 +1155,11 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               >
                 {{ row.limit > 0 ? fmt(row.resource, row.limit) : '-' }}
               </td>
-              <td>{{ fmt(row.resource, row.u.p50) }}</td>
-              <td class="key">{{ fmt(row.resource, row.u.p90) }}</td>
-              <td class="key">{{ fmt(row.resource, row.u.p95) }}</td>
-              <td class="key">{{ fmt(row.resource, row.u.p99) }}</td>
-              <td>{{ fmt(row.resource, row.u.max) }}</td>
+              <td>{{ round(row.resource, row.u.p50) }}</td>
+              <td class="key">{{ round(row.resource, row.u.p90) }}</td>
+              <td class="key">{{ round(row.resource, row.u.p95) }}</td>
+              <td class="key">{{ round(row.resource, row.u.p99) }}</td>
+              <td>{{ round(row.resource, row.u.max) }}</td>
               <td>{{ row.u.points }} / {{ row.expected }}</td>
             </tr>
           </tbody>
@@ -1245,6 +1238,17 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
   padding: 10px 12px;
   border: 1px solid rgba(128, 128, 128, 0.25);
   border-radius: 8px;
+}
+
+.node-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 8px;
+  font-size: 13px;
 }
 
 .plan-head {
@@ -1353,10 +1357,5 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
 .table-scroll {
   max-width: 100%;
   overflow-x: auto;
-}
-
-/* the Requests rows and the Limits rows are told apart by a heavier line between them, not by a row of their own */
-.rec :deep(tr.group-start > td) {
-  border-top: 2px solid rgba(128, 128, 128, 0.55);
 }
 </style>

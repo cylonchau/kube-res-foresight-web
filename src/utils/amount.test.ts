@@ -41,3 +41,11 @@ test('the Pods of a total are the ones Prometheus summed, not always the ready r
   assert.equal(allText('cpu', 4, undefined, 11), '44 cores');
   assert.equal(totalText('cpu', 3.8, podsOf(4, 48, 11)), '45.6 cores');
 });
+
+test('a measured or recommended amount is rounded, nothing stays "-"', async () => {
+  const { shownAmount } = await import('./amount.ts');
+  assert.equal(shownAmount('cpu', 4.36), '4.4 cores');
+  assert.equal(shownAmount('memory', 9.9375 * GIB), '9.9 GiB');
+  assert.equal(shownAmount('cpu', 0), '-');
+  assert.equal(shownAmount('memory', undefined), '-');
+});

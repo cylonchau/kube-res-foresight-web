@@ -1,4 +1,4 @@
-import { amountText } from './amount.ts';
+import { shownAmount } from './amount.ts';
 import { formatPercent } from './format.ts';
 
 /**
@@ -42,7 +42,7 @@ export function adjustmentOf(current: number, recommended: number, resource?: st
 
 /** "0.5 cores (12.5%)" */
 export function adjustmentText(resource: string, adjustment: Adjustment): string {
-  return `${amountText(resourceOf(resource), adjustment.amount)} (${formatPercent(adjustment.share, 1)})`;
+  return `${shownAmount(resourceOf(resource), adjustment.amount)} (${formatPercent(adjustment.share, 1)})`;
 }
 
 /** the use of a percentile against the request: "80.5%" or "-" */

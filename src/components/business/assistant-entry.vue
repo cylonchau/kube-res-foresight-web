@@ -1,42 +1,42 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
 import { NButton } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import SvgIcon from '@/components/custom/svg-icon.vue';
-import { type AssistantTopic, useAssistantStore } from '@/store/modules/assistant';
-import { useAuthStore } from '@/store/modules/auth';
+import { useAskAi } from '@/hooks/business/use-ask-ai';
+import type { AssistantTopic } from '@/store/modules/assistant';
+import { windowFacts } from '@/utils/window-facts';
 
 defineOptions({ name: 'AssistantEntry' });
 
 /**
- * The button of a page or a window that opens the assistant beside it, about what is on the screen. Like the button of the
- * header it is there only for a role that may ask the assistant, while the assistant is switched on.
+ * The "问 AI" of a page or a window: opens the assistant beside it, about what is on the screen. Like the button of the header it is
+ * there only for a role that may ask the assistant, while the assistant is switched on.
  */
 const props = defineProps<{
   topic: AssistantTopic;
   moduleId?: number | null;
   moduleName?: string;
+  /** what goes with the question; without it, the form fields and table rows of the window the button is in */
+  facts?: () => string[];
 }>();
 
 const { t } = useI18n();
-const store = useAssistantStore();
-const authStore = useAuthStore();
-const mayAsk = computed(() => authStore.userInfo.buttons.includes('assistant:chat'));
+const { available, ask } = useAskAi();
 
-function read() {
-  if (mayAsk.value && !store.status) store.loadStatus();
-}
-onMounted(read);
-watch(mayAsk, read);
-
-function open() {
-  store.askAbout({ topic: props.topic, moduleId: props.moduleId ?? undefined, moduleName: props.moduleName ?? '' });
+function open(event: MouseEvent) {
+  const around = (event.currentTarget as HTMLElement).closest('.n-modal, .n-drawer, .n-layout-content, body');
+  ask({
+    topic: props.topic,
+    moduleId: props.moduleId ?? undefined,
+    moduleName: props.moduleName ?? '',
+    facts: props.facts ? props.facts() : windowFacts(around)
+  });
 }
 </script>
 
 <template>
-  <NButton v-if="mayAsk && store.enabled" size="small" secondary type="info" data-assistant-entry @click="open">
+  <NButton v-if="available" size="small" secondary type="info" data-assistant-entry @click="open">
     <template #icon><SvgIcon icon="carbon:bot" /></template>
-    {{ t('page.assistant.askAssistant') }}
+    {{ t('page.assistant.askAi') }}
   </NButton>
 </template>

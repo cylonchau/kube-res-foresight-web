@@ -5,6 +5,8 @@ import type { DataTableColumns } from 'naive-ui';
 import { NDataTable, NEmpty, NText } from 'naive-ui';
 import { useAppStore } from '@/store/modules/app';
 import { formatDateTime } from '@/utils/date';
+import { wantsCopy } from '@/utils/copy-keys';
+import { copyable } from '@/utils/copy-column';
 
 defineOptions({
   name: 'ExpandableDataTable',
@@ -252,8 +254,16 @@ function compactColumn(column: TableColumn): TableColumn {
   const maxWidth = Math.max(minWidth, operation ? 260 : 380);
   const width = Math.round(Math.max(minWidth, Math.min(configuredWidth, maxWidth)));
 
+  const original = column.render;
+
   return {
     ...column,
+    // names, identifiers, settings and resource figures can be copied with one click
+    ...(wantsCopy(column)
+      ? {
+          render: (row: TableRow, index: number) => copyable(original ? original(row, index) : row[String(column.key)])
+        }
+      : {}),
     fixed,
     width,
     minWidth,
@@ -299,7 +309,9 @@ function renderExpandedDetails(row: TableRow, index: number) {
     expandedColumns.value.map(column =>
       h('div', { class: 'expandable-table-detail-item' }, [
         h(NText, { depth: 3, class: 'expandable-table-detail-label' }, { default: () => renderTitle(column) }),
-        h('div', { class: 'expandable-table-detail-value' }, [renderValue(column, row, index)])
+        h('div', { class: 'expandable-table-detail-value' }, [
+          wantsCopy(column) ? (copyable(renderValue(column, row, index)) as any) : renderValue(column, row, index)
+        ])
       ])
     )
   );

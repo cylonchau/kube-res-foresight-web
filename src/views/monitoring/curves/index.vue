@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NCard, NCollapse, NCollapseItem, NFormItemGi, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -13,14 +13,14 @@ import { lastHours, rangeParams, useForecastModules } from '@/hooks/business/use
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchCompareModule } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
-import { formatDecimal, formatMetric } from '@/utils/format';
+import { formatDecimal, formatMeasured, formatMetric } from '@/utils/format';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 
 defineOptions({ name: 'MonitoringCurves' });
 
 /**
  * The curve of one metric of a module's dataset, read from Prometheus at the moment of the request for the chosen range (the
- * history from before the module existed included): candles (open, high, low, close of each bucket) or a line, zoom, tooltip.
+ * history from before the module existed included) as a line, zoom, tooltip; the list gives the mean, the largest and the smallest value of each time bucket.
  */
 const { t } = useI18n();
 const route = useRoute();
@@ -33,7 +33,7 @@ const search = reactive({
   lineType: 'line' as LineType
 });
 const lineTypeOptions = computed(() =>
-  (['line', 'step', 'candle'] as const).map(value => ({ label: t(`page.forecast.compare.lineType_${value}`), value }))
+  (['line', 'step'] as const).map(value => ({ label: t(`page.forecast.compare.lineType_${value}`), value }))
 );
 const loading = ref(false);
 const compare = ref<Api.Forecast.Compare | null>(null);
@@ -101,26 +101,23 @@ function resetSearch() {
 interface Row {
   key: string;
   time: string;
-  open: number;
+  mean: number;
   high: number;
   low: number;
-  close: number;
-  mean: number;
   count: number;
 }
 const rows = computed<Row[]>(() =>
   [...(actual.value?.candles || [])].reverse().map(c => ({
     key: c.time,
     time: c.time,
-    open: c.open,
+    mean: c.mean,
     high: c.high,
     low: c.low,
-    close: c.close,
-    mean: c.mean,
     count: c.count
   }))
 );
-const value = (row: number) => formatMetric(row, unit.value);
+/** rounded for reading, with the exact value on hover (the export keeps it) */
+const value = (row: number) => h('span', { title: formatMetric(row, unit.value) }, formatMeasured(row, unit.value));
 const cfg = useTableColumnConfig({
   pageCode: 'monitoring_curves_points',
   columnMap: {
@@ -131,12 +128,12 @@ const cfg = useTableColumnConfig({
       width: 180,
       render: (row: Row) => formatDateTime(row.time)
     },
-    open: {
-      title: t('page.forecast.compare.open'),
-      key: 'open',
+    mean: {
+      title: t('page.forecast.metrics.mean'),
+      key: 'mean',
       width: 130,
       align: 'right',
-      render: (row: Row) => value(row.open)
+      render: (row: Row) => value(row.mean)
     },
     high: {
       title: t('page.forecast.compare.high'),
@@ -152,41 +149,17 @@ const cfg = useTableColumnConfig({
       align: 'right',
       render: (row: Row) => value(row.low)
     },
-    close: {
-      title: t('page.forecast.compare.close'),
-      key: 'close',
-      width: 130,
-      align: 'right',
-      render: (row: Row) => value(row.close)
-    },
-    mean: {
-      title: t('page.forecast.metrics.mean'),
-      key: 'mean',
-      width: 130,
-      align: 'right',
-      render: (row: Row) => value(row.mean)
-    },
     count: { title: t('page.forecast.metrics.points'), key: 'count', width: 90, align: 'center' }
   },
-  defaultKeys: ['__selection__', 'time', 'open', 'high', 'low', 'close', 'mean', 'count']
+  defaultKeys: ['__selection__', 'time', 'mean', 'high', 'low', 'count']
 });
 
 const batchActions = computed(() => [{ key: 'export', label: t('page.forecast.metrics.exportCsv') }]);
 function exportChecked() {
   const keys = new Set(checkedRowKeys.value);
-  const lines = ['time,open,high,low,close,mean,count'];
+  const lines = ['time,mean,max,min,count'];
   for (const r of rows.value.filter(item => keys.has(item.key))) {
-    lines.push(
-      [
-        r.time,
-        formatDecimal(r.open),
-        formatDecimal(r.high),
-        formatDecimal(r.low),
-        formatDecimal(r.close),
-        formatDecimal(r.mean),
-        r.count
-      ].join(',')
-    );
+    lines.push([r.time, formatDecimal(r.mean), formatDecimal(r.high), formatDecimal(r.low), r.count].join(','));
   }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }));

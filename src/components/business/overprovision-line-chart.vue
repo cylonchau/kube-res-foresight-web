@@ -6,7 +6,7 @@ import { type ECOption, useEcharts } from '@/hooks/common/echarts';
 import { valueAxisFor } from '@/utils/chart-axis';
 import { type ChartGroup, chartGroups, groupShown } from '@/utils/chart-groups';
 import { axisTimeLabelFor, formatDateTime } from '@/utils/date';
-import { formatMetric } from '@/utils/format';
+import { formatMeasured } from '@/utils/format';
 
 defineOptions({ name: 'OverprovisionLineChart' });
 
@@ -204,7 +204,7 @@ async function draw() {
             for (const item of items) {
               const raw = Array.isArray(item.value) ? item.value[1] : item.value;
               if (raw === null || raw === undefined) continue;
-              rows.push(`${item.marker ?? ''}${item.seriesName}: ${formatMetric(Number(raw), spec.unit)}`);
+              rows.push(`${item.marker ?? ''}${item.seriesName}: ${formatMeasured(Number(raw), spec.unit)}`);
             }
             return rows.join('<br/>');
           }

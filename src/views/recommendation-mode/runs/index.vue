@@ -13,7 +13,7 @@ import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetRecommendationModules, fetchRunRuleDecision } from '@/service/api';
 import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
-import { formatBytes, formatMilli } from '@/utils/format';
+import { roundedBytes, roundedMilli } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
 import { reasonText } from '@/utils/reason';
 
@@ -78,24 +78,6 @@ function resetSearch() {
   list.search();
 }
 
-/** the replicas, the CPU and the memory the newest result asks for, each beside what runs now when it is known */
-function resultText(row: Row) {
-  const got = row.result;
-  if (!got) return '-';
-  const parts: string[] = [];
-  if (got.replicas_set) {
-    parts.push(
-      got.current_replicas > 0
-        ? t('page.recommendationMode.resultReplicasNow', { n: got.replicas, now: got.current_replicas })
-        : t('page.recommendationMode.resultReplicas', { n: got.replicas })
-    );
-  }
-  if (got.cpu_set && got.cpu_milli > 0) parts.push(`CPU ${formatMilli(got.cpu_milli)}`);
-  if (got.memory_set && got.memory_bytes > 0)
-    parts.push(`${t('page.recommendationMode.memory')} ${formatBytes(got.memory_bytes, 2)}`);
-  return parts.join(' · ') || '-';
-}
-
 /** why the newest cycle is in its state: its own reason, else what the state means */
 const stateReason = (row: Row) =>
   row.state === row.run?.status && row.run?.message
@@ -123,20 +105,46 @@ const columnMap: Record<string, any> = {
         row.state === 'computed' ? null : h('span', { class: 'truncate opacity-70' }, stateReason(row))
       ])
   },
+  replicas: {
+    title: t('page.recommendationMode.replicas'),
+    key: 'replicas',
+    width: 130,
+    align: 'center',
+    render: (row: Row) => {
+      const got = row.result;
+      if (!got?.replicas_set) return '-';
+      return got.current_replicas > 0 ? `${got.current_replicas} → ${got.replicas}` : String(got.replicas);
+    }
+  },
+  cpu: {
+    title: t('page.recommendationMode.cpuRequests'),
+    key: 'cpu',
+    width: 140,
+    align: 'center',
+    render: (row: Row) =>
+      row.result?.cpu_set && row.result.cpu_milli > 0 ? copyCell(roundedMilli(row.result.cpu_milli)) : '-'
+  },
+  memory: {
+    title: t('page.recommendationMode.memoryRequests'),
+    key: 'memory',
+    width: 150,
+    align: 'center',
+    render: (row: Row) =>
+      row.result?.memory_set && row.result.memory_bytes > 0 ? copyCell(roundedBytes(row.result.memory_bytes)) : '-'
+  },
   caliber: {
-    title: t('page.recommendationMode.caliberWindow'),
+    title: t('page.recommendationMode.caliber'),
     key: 'caliber',
+    width: 110,
+    align: 'center',
+    render: (row: Row) => row.caliber
+  },
+  period: {
+    title: t('page.recommendationMode.window'),
+    key: 'period',
     width: 120,
     align: 'center',
-    render: (row: Row) => `${row.caliber} · ${row.period}`
-  },
-  result: {
-    title: t('page.recommendationMode.result'),
-    key: 'result',
-    width: 340,
-    resizable: true,
-    ellipsis: { tooltip: true },
-    render: resultText
+    render: (row: Row) => row.period
   },
   computed_at: {
     title: t('page.recommendationMode.lastRun'),
@@ -190,7 +198,19 @@ const columnMap: Record<string, any> = {
 const cfg = useTableColumnConfig({
   pageCode: 'recommendation_task_modules',
   columnMap,
-  defaultKeys: ['name', 'state', 'caliber', 'result', 'computed_at', 'actions', 'namespace', 'workload']
+  defaultKeys: [
+    'name',
+    'state',
+    'replicas',
+    'cpu',
+    'memory',
+    'actions',
+    'caliber',
+    'period',
+    'computed_at',
+    'namespace',
+    'workload'
+  ]
 });
 
 onMounted(async () => {

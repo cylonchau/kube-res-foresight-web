@@ -20,6 +20,7 @@ import { progressParams } from '@/utils/pending-text';
 import { DEFAULT_WINDOW_LABEL, rangeOfLabel, windowOf } from '@/utils/overprovision-window';
 import { grafanaUrl } from '@/utils/resource-links';
 import { reasonText } from '@/utils/reason';
+import AssistantEntry from '@/components/business/assistant-entry.vue';
 
 defineOptions({ name: 'ForecastResultsOverprovisionDetail' });
 
@@ -141,6 +142,13 @@ const toolbarGrafana = computed(() =>
 
 /** the period the question is about: the recommendation period of the platform (the answer does not follow the window of the charts) */
 const aiLabel = computed(() => detail.value?.recommend?.label ?? win.value.grafana.window ?? p('customRange'));
+/** the window of the analysis, opened by the button of the page */
+const analysis = ref<{ show: () => void } | null>(null);
+function runAnalysis() {
+  analysis.value?.show();
+  analyzeWithAi();
+}
+
 async function analyzeWithAi() {
   const d = detail.value;
   if (!d || ai.state.running) return;
@@ -192,6 +200,17 @@ onMounted(() => {
           </span>
           <GrafanaLink :url="toolbarGrafana" :label="p('invGrafanaOpen')" />
           <NButton size="small" secondary :loading="detailLoading" @click="loadDetail">{{ p('reload') }}</NButton>
+          <AssistantEntry topic="resources" :module-id="moduleId" :module-name="detail?.name" />
+          <NButton
+            size="small"
+            type="primary"
+            :loading="ai.state.running"
+            :disabled="!detail || detailLoading"
+            data-analyze
+            @click="runAnalysis"
+          >
+            {{ p('analyze') }}
+          </NButton>
         </div>
       </div>
     </NCard>
@@ -220,6 +239,7 @@ onMounted(() => {
 
     <!-- the AI helper belongs to this page; it asks nothing until the user presses "analyse" -->
     <OverprovisionAiAssistant
+      ref="analysis"
       :ai="ai.state"
       :module-name="detail?.name ?? ''"
       :can-analyze="Boolean(detail) && !detailLoading"

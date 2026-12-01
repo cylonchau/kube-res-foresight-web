@@ -23,6 +23,12 @@ const starters = computed(() => {
   const topic = store.subject?.topic;
   if (!topic) return undefined;
   // a window about one module asks about that module; without one, about modules and their parameters
+  if (topic === 'resources') {
+    return ['resourceVerdict', 'resourceRecommended', 'resourceReplicas'].map(key => ({
+      key,
+      text: t(`page.assistant.ask_${key}` as App.I18n.I18nKey)
+    }));
+  }
   const keys = store.subject?.moduleId
     ? ['moduleSettings', 'moduleState', 'moduleProblem', 'modulePace']
     : topic === 'edit'
@@ -53,7 +59,7 @@ watch(
       body-content-style="display: flex; flex-direction: column; height: 100%; padding: 0"
     >
       <div v-if="store.subject?.topic === 'edit'" class="px-12px pt-8px text-12px opacity-70">
-        {{ t('page.assistant.savedOnly') }}
+        {{ t('page.assistant.formSent') }}
       </div>
       <AssistantChat class="min-h-0 flex-1" :suggestions="starters" />
     </NDrawerContent>

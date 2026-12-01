@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NTag } from 'naive-ui';
+import { NTable, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
-import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
+import { formatCpuMilli, formatMemoryBytes, roundedResource, workedOut } from '@/utils/format';
 import { reasonText } from '@/utils/reason';
-import { directionOf, sourceType } from '@/utils/source-tag';
+import { directionOf, sourceType, sourceWord } from '@/utils/source-tag';
+import { spanOf } from '@/utils/module-report';
+import { type BasisDetail, caliberText, sourceOfDecision, windowText } from '@/utils/recommendation-basis';
+import { inParens } from '@/utils/punctuation';
 
 defineOptions({ name: 'DecisionSummary' });
 
@@ -23,7 +26,7 @@ interface Field {
   floor_capped?: boolean;
 }
 
-interface Detail {
+interface Detail extends BasisDetail {
   cpu?: Field;
   memory?: Field;
   gpu?: Field;
@@ -31,7 +34,7 @@ interface Detail {
   need?: Api.Forecast.NeedDetail;
   degraded?: Record<string, string>;
   degrade_notes?: Record<string, string>;
-  rule?: { replicas_first?: boolean };
+  rule?: { replicas_first?: boolean; calculation?: { caliber?: string; period?: string } | null };
 }
 
 const props = defineProps<{ detail: Detail }>();
@@ -39,11 +42,17 @@ const { t } = useI18n();
 
 type Resource = 'replicas' | 'cpu' | 'memory' | 'gpu';
 
+/** a figure as it is set */
 const amount = (resource: Resource, value: number) => {
   if (resource === 'cpu') return formatCpuMilli(value);
   if (resource === 'memory') return formatMemoryBytes(value);
   return String(value);
 };
+/** a figure the platform worked out, rounded for reading */
+const rounded = (resource: Resource, value: number) =>
+  resource === 'cpu' || resource === 'memory' ? roundedResource(resource, value) : String(value);
+const decidedText = (resource: Resource, value: number, source: string) =>
+  workedOut(source) ? rounded(resource, value) : amount(resource, value);
 
 const needOf = (resource: Resource) => {
   const need = props.detail.need;
@@ -69,19 +78,62 @@ const cards = computed(() =>
     return [
       {
         resource,
-        source: field.source,
+        source: sourceWord(field.source, Boolean(code)),
         flags,
         current: current > 0 ? amount(resource, current) : '-',
-        decided: field.set ? amount(resource, field.value) : t('page.forecast.recommendations.keepOriginal'),
+        decided: field.set
+          ? decidedText(resource, field.value, field.source)
+          : t('page.forecast.recommendations.keepOriginal'),
         direction: field.set ? directionOf(current, field.value) : '',
-        needed: need && need.needed > 0 && need.needed !== field.value ? amount(resource, need.needed) : '',
+        needed: need && need.needed > 0 && need.needed !== field.value ? rounded(resource, need.needed) : '',
         algorithm: field.source === 'algorithm' ? (field.detail ?? '') : '',
-        note: code ? reasonText(props.detail.degrade_notes?.[resource]) : '',
+        note: code
+          ? reasonText(props.detail.degrade_notes?.[resource])
+          : sourceWord(field.source, false) === 'module_default'
+            ? t('page.forecast.recommendations.moduleDefaultWhy')
+            : '',
         reason: reasonText(field.reason)
       }
     ];
   })
 );
+
+/** where the result comes from, on what basis and over which stretch of time */
+const word = (key: string, named?: Record<string, unknown>) => t(`page.forecast.recommendations.${key}`, named ?? {});
+const basis = computed(() => {
+  const mode = sourceOfDecision(props.detail.decision_mode);
+  if (!mode) return [];
+  return [
+    { label: word('from'), value: word(`from_${mode}`) },
+    { label: word('caliber'), value: caliberText(mode, props.detail, word) },
+    { label: word('window'), value: windowText(mode, props.detail, word) }
+  ];
+});
+
+/** why figures did not come the way that should decide them: the reason, the condition that makes it, what was seen, and what holds */
+const degraded = computed(() => {
+  const policy = props.detail.policy ?? {};
+  const named = {
+    ttl: spanOf(policy.ttl_seconds ?? 0, (key, p) => t(`page.moduleState.${key}`, p ?? {})),
+    score: policy.min_score ?? '-',
+    seasons: policy.min_seasons ?? '-',
+    minutes: policy.rule_max_age_minutes ?? 30
+  };
+  return Object.entries(props.detail.degraded ?? {}).map(([resource, code]) => {
+    const field = props.detail[resource as Resource];
+    return {
+      resource,
+      field: t(`page.forecast.explain.field_${resource}`, resource),
+      reason: t(`page.forecast.fallbacks.reason_${code}`, code),
+      // the conditions that count cycles of a recovery are said by the note, which has the figures
+      condition: code === 'recovering' ? '-' : t(`page.moduleState.condition_${code}`, named),
+      evidence: reasonText(props.detail.degrade_notes?.[resource]) || '-',
+      using: field?.set
+        ? `${decidedText(resource as Resource, field.value, field.source)}${inParens(t(`page.forecast.recommendations.source_${field.source}`, field.source))}`
+        : t('page.forecast.recommendations.keepOriginal')
+    };
+  });
+});
 
 /**
  * Whether a result of the fixed formula changes both the replicas and the Pod: each was worked out with the other as it
@@ -96,8 +148,8 @@ const twoWays = computed(() => {
 
 /** what the need was worked out from names the figure that differs from the decision */
 const neededLabel = computed(() => {
-  const basis = props.detail.need?.basis;
-  return basis ? t(`page.forecast.need.needed_${basis}`) : '';
+  const from = props.detail.need?.basis;
+  return from ? t(`page.forecast.need.needed_${from}`) : '';
 });
 const currentFrom = computed(() => {
   const from = props.detail.need?.current_from;
@@ -110,6 +162,35 @@ const currentFrom = computed(() => {
     <div class="flex flex-wrap items-baseline gap-10px">
       <span class="text-15px font-semibold">{{ t('page.forecast.explain.summary') }}</span>
       <span v-if="currentFrom" class="text-12px opacity-70">{{ currentFrom }}</span>
+    </div>
+    <div v-if="basis.length" class="flex flex-wrap gap-x-24px gap-y-4px text-13px" data-decision-basis>
+      <span v-for="item in basis" :key="item.label">
+        <span class="opacity-65">{{ item.label }}</span>
+        <b class="ml-6px">{{ item.value }}</b>
+      </span>
+    </div>
+    <div v-if="degraded.length" class="overflow-x-auto" data-degraded-why>
+      <div class="mb-4px text-13px font-semibold text-error">{{ t('page.forecast.explain.degradedWhy') }}</div>
+      <NTable size="small" :single-line="false">
+        <thead>
+          <tr>
+            <th>{{ t('page.forecast.explain.degradedItem') }}</th>
+            <th>{{ t('page.forecast.explain.degradedReason') }}</th>
+            <th>{{ t('page.forecast.explain.degradedCondition') }}</th>
+            <th>{{ t('page.forecast.explain.degradedEvidence') }}</th>
+            <th>{{ t('page.forecast.explain.degradedUsing') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in degraded" :key="row.resource">
+            <td>{{ row.field }}</td>
+            <td>{{ row.reason }}</td>
+            <td>{{ row.condition }}</td>
+            <td>{{ row.evidence }}</td>
+            <td>{{ row.using }}</td>
+          </tr>
+        </tbody>
+      </NTable>
     </div>
     <div v-if="detail.rule?.replicas_first" class="one-way">{{ t('page.forecast.explain.replicasFirst') }}</div>
     <div v-else-if="twoWays" class="one-way">{{ t('page.forecast.explain.twoWays') }}</div>

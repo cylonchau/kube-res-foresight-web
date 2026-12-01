@@ -36,7 +36,9 @@ export const SYSTEM_COLUMN_KEYS = new Set([
   // the resource class of a module and the reason of a degradation or rollback are part of what a row is: always shown,
   // taking none of the allowance
   'module_class',
-  'fallback_trigger'
+  'fallback_trigger',
+  // the state of a recommendation, with why it is degraded
+  'rec_state'
 ]);
 
 /**
@@ -201,9 +203,10 @@ export function useTableColumnConfig(
         } catch {}
       }
 
-      const metaKeys = meta?.map((item: any) => item.key) || [];
+      // only what the page defines is a column: a field the database model has and the page says nothing about would show under its
+      // field name with its stored value (the metadata only says which of the page's columns a user may configure)
       const mapKeys = Object.keys(columnMap);
-      const allKnownKeys = Array.from(new Set([...defaultKeys, ...mapKeys, ...metaKeys]));
+      const allKnownKeys = Array.from(new Set([...defaultKeys, ...mapKeys]));
 
       // If user has saved config, preserve user's saved key order!
       const savedKeySet = new Set(savedColumns.map(item => String(item.key)));

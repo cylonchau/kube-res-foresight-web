@@ -1,4 +1,4 @@
-import { formatBytes, formatMilli } from './format.ts';
+import { roundedBytes, roundedCores } from './format.ts';
 
 /** The bases in the order the platform shows them. */
 export const CALIBERS: Api.RecommendationMode.Caliber[] = ['P90', 'P95', 'P99', 'MAX'];
@@ -138,7 +138,8 @@ export function statText(row: Api.RecommendationMode.Evaluation, resource: StatR
   const measured = resource === 'jvm' ? row.jvm_measured : resource === 'gpu' ? row.gpu_measured : figure('max') > 0;
   if (!measured) return '-';
   const value = figure(stat);
-  if (resource === 'cpu') return formatMilli(value * 1000);
+  // measured figures: rounded for reading
+  if (resource === 'cpu') return roundedCores(value);
   if (resource === 'gpu') return String(Number(value.toFixed(2)));
-  return formatBytes(value, 1);
+  return roundedBytes(value);
 }

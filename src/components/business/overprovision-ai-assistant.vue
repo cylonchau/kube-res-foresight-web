@@ -56,6 +56,11 @@ onDeactivated(() => {
 });
 
 const open = ref(false);
+defineExpose({
+  show: () => {
+    open.value = true;
+  }
+});
 const expanded = ref(false);
 /** an answer or a failure arrived while the window was closed */
 const unread = ref(false);

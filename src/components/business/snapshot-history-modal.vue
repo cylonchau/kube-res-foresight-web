@@ -7,7 +7,7 @@ import RecommendationExplain from '@/components/business/recommendation-explain.
 import { usePagedList } from '@/hooks/business/use-paged-list';
 import { fetchGetSnapshot, fetchGetSnapshots } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
-import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
+import { formatResource, roundedResource, workedOut } from '@/utils/format';
 import { snapshotReasonText } from '@/utils/snapshot-text';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
@@ -102,11 +102,15 @@ function outcomeText(item: Api.Forecast.Snapshot) {
 }
 
 const valueOrOriginal = (set: boolean, text: string) => (set ? text : t('page.forecast.recommendations.keepOriginal'));
+/** a figure the platform worked out is rounded for reading; one that was set is shown as set */
+const readable = (field: 'cpu' | 'memory', value: number, source: string) =>
+  workedOut(source) ? roundedResource(field, value) : formatResource(field, value);
+
 const resultText = (row: Api.Forecast.Snapshot) =>
   [
     `${t('page.forecast.modules.replicas')} ${valueOrOriginal(row.replicas_set, String(row.replicas))}`,
-    `CPU ${valueOrOriginal(row.cpu_set, formatCpuMilli(row.cpu_milli))}`,
-    `${t('page.forecast.recommendations.memory')} ${valueOrOriginal(row.memory_set, formatMemoryBytes(row.memory_bytes))}`
+    `CPU ${valueOrOriginal(row.cpu_set, readable('cpu', row.cpu_milli, row.cpu_source))}`,
+    `${t('page.forecast.recommendations.memory')} ${valueOrOriginal(row.memory_set, readable('memory', row.memory_bytes, row.memory_source))}`
   ].join(' · ');
 
 async function openDetail(row: Api.Forecast.Snapshot) {

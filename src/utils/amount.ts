@@ -1,4 +1,4 @@
-import { formatBytes, formatCores } from './format.ts';
+import { formatBytes, formatCores, roundedBytes, roundedCores } from './format.ts';
 
 /**
  * The figures of the Requests and the Limits as they are: the value Prometheus gave (and the one the platform recommends, which the platform has already rounded up to
@@ -11,6 +11,12 @@ export type AmountResource = 'cpu' | 'memory';
 export function amountText(resource: AmountResource, value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return '-';
   return resource === 'memory' ? formatBytes(value, 2) : formatCores(value, 2);
+}
+
+/** an amount that was measured or recommended, rounded to the digits that matter; "-" for anything that is not a positive number */
+export function shownAmount(resource: AmountResource, value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return '-';
+  return resource === 'memory' ? roundedBytes(value) : roundedCores(value);
 }
 
 /** the amount of one Pod times the replicas, as text ("-" when either is missing) */

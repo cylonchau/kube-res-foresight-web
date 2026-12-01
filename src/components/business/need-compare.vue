@@ -4,7 +4,7 @@ import { NAlert, NButton, NDataTable, NTag, useMessage } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { fetchUpdateForecastModule } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
-import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
+import { formatCpuMilli, formatMemoryBytes, roundedBytes, roundedResource } from '@/utils/format';
 import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'NeedCompare' });
@@ -44,6 +44,11 @@ const text = (kind: Kind, value: number) => {
   if (kind === 'cpu') return formatCpuMilli(value);
   if (kind === 'memory') return formatMemoryBytes(value);
   return String(value);
+};
+/** a need or a recommendation, rounded for reading; what runs and the bounds are shown as set */
+const rounded = (kind: Kind, value: number) => {
+  if (!value || kind === 'count') return text(kind, value);
+  return roundedResource(kind, value);
 };
 const limitsOf = (kind: Kind, min?: number, max?: number) =>
   min || max ? `${min ? text(kind, min) : '-'} ~ ${max ? text(kind, max) : '-'}` : '-';
@@ -110,7 +115,7 @@ function diffText(row: Row) {
   const diff = row.recommended - row.current;
   if (diff === 0) return t('page.forecast.need.same');
   const sign = diff > 0 ? '+' : '-';
-  return `${sign}${text(row.kind, Math.abs(diff))} (${sign}${Math.abs(Math.round((diff / row.current) * 100))}%)`;
+  return `${sign}${rounded(row.kind, Math.abs(diff))} (${sign}${Math.abs(Math.round((diff / row.current) * 100))}%)`;
 }
 
 const columns = computed(() => [
@@ -126,7 +131,7 @@ const columns = computed(() => [
     title: t(`page.forecast.need.needed_${props.need.basis}`),
     key: 'needed',
     width: 130,
-    render: (row: Row) => text(row.kind, row.needed)
+    render: (row: Row) => rounded(row.kind, row.needed)
   },
   {
     title: t('page.forecast.need.recommended'),
@@ -152,8 +157,8 @@ const columns = computed(() => [
           )
         );
       }
-      if (!tags.length) return text(row.kind, row.recommended);
-      return h('span', [text(row.kind, row.recommended), ...tags.flatMap(tag => [' ', tag])]);
+      if (!tags.length) return rounded(row.kind, row.recommended);
+      return h('span', [rounded(row.kind, row.recommended), ...tags.flatMap(tag => [' ', tag])]);
     }
   },
   { title: t('page.forecast.need.diff'), key: 'diff', width: 130, render: (row: Row) => diffText(row) },
@@ -179,7 +184,7 @@ const range = computed(() =>
 const parts = computed(() => props.need.parts);
 const amount = (part: { unit: string; value: number }) => {
   if (part.unit === 'cores') return `${Number(part.value.toFixed(2))} ${t('page.forecast.need.cores')}`;
-  if (part.unit === 'bytes') return formatMemoryBytes(part.value);
+  if (part.unit === 'bytes') return roundedBytes(part.value);
   return `${Number(part.value.toFixed(1))} rps`;
 };
 /** what one Pod carries, with its unit */

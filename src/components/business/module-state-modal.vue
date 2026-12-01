@@ -10,15 +10,19 @@ import {
   type ReportWords,
   basisRows,
   decisionKey,
+  decisionWays,
+  operatorState,
+  replicaFacts,
+  resourceFormula,
   degradedRows,
   inForce,
   protectionLine,
   replicasLine,
-  stateBasis,
-  workedLine
+  stateBasis
 } from '@/utils/module-report';
 import { MODULE_STATE_TYPE } from '@/utils/module-state';
 import { reasonText, scalingActionText } from '@/utils/reason';
+import AskField from '@/components/business/ask-field.vue';
 
 defineOptions({ name: 'ModuleStateModal' });
 
@@ -47,12 +51,18 @@ const written = computed(() => {
     why: stateBasis(r, w),
     degraded: degradedRows(r, w),
     basis: basisRows(r, w),
-    worked: workedLine(r, w),
     replicas: replicasLine(r, w.say),
+    ways: decisionWays(r),
+    facts: replicaFacts(r, w),
     protection: protectionLine(r, w.say),
     resources: r.fields
       .filter(f => f.field !== 'replicas')
-      .map(f => ({ key: f.field, name: w.say(`field_${f.field}`), value: inForce(f, w.say) }))
+      .map(f => ({
+        key: f.field,
+        name: w.say(`field_${f.field}`),
+        value: inForce(f, w.say),
+        formula: resourceFormula(r, f.field, w)
+      }))
   };
 });
 const decision = computed(() => decisionKey(report.value?.decision_mode ?? ''));
@@ -61,16 +71,20 @@ const resultText = (result: string) => {
   return te(key) ? t(key) : result;
 };
 const operatorLine = computed(() => {
-  const e = report.value?.operator;
-  if (!e) return t('page.moduleState.noOperator');
-  return t('page.moduleState.operatorLine', {
-    at: formatDateTime(e.created_at),
-    action: locale.value === 'zh-CN' ? scalingActionText(e.action) : e.action,
-    from: e.current,
-    to: e.desired,
-    result: resultText(e.result),
-    reason: reasonText(e.reason) || '-'
-  });
+  const r = report.value;
+  if (!r) return '';
+  const e = r.operator;
+  const last = e
+    ? t('page.moduleState.operatorLine', {
+        at: formatDateTime(e.created_at),
+        action: locale.value === 'zh-CN' ? scalingActionText(e.action) : e.action,
+        from: e.current,
+        to: e.desired,
+        result: resultText(e.result),
+        reason: reasonText(e.reason) || '-'
+      })
+    : '';
+  return operatorState(r, words.value, last);
 });
 
 async function load(id: number) {
@@ -141,6 +155,28 @@ watch(
             </NAlert>
           </section>
 
+          <section class="flex-col gap-6px" data-decision-ways>
+            <div class="sec-title">{{ t('page.moduleState.waysTitle') }}</div>
+            <div class="flex flex-wrap gap-x-20px gap-y-6px">
+              <span v-for="item in written.ways" :key="item.way" class="inline-flex items-center gap-6px">
+                {{ t(`page.moduleState.way_${item.way}`) }}
+                <AskField
+                  topic="state"
+                  :module-id="moduleId"
+                  :module-name="report?.name"
+                  :label="t(`page.moduleState.way_${item.way}`)"
+                  :value="item.on ? t('page.moduleState.wayOn') : t('page.moduleState.wayOff')"
+                />
+                <NTag size="small" :bordered="false" :type="item.on ? 'success' : 'default'">
+                  {{ item.on ? t('page.moduleState.wayOn') : t('page.moduleState.wayOff') }}
+                </NTag>
+              </span>
+            </div>
+            <NAlert v-if="!written.ways.some(item => item.on)" type="warning" :show-icon="false" data-no-way>
+              {{ t('page.moduleState.noWay') }}
+            </NAlert>
+          </section>
+
           <section v-if="written.degraded.length" class="flex-col gap-6px">
             <div class="sec-title">{{ t('page.moduleState.degradedTitle') }}</div>
             <NTable size="small" :single-line="false">
@@ -154,7 +190,18 @@ watch(
               </thead>
               <tbody>
                 <tr v-for="row in written.degraded" :key="row.key">
-                  <td class="whitespace-nowrap">{{ row.field }}</td>
+                  <td class="whitespace-nowrap">
+                    <span class="inline-flex items-center gap-6px">
+                      {{ row.field }}
+                      <AskField
+                        topic="state"
+                        :module-id="moduleId"
+                        :module-name="report?.name"
+                        :label="row.field"
+                        :value="`${row.reason} · ${row.using}`"
+                      />
+                    </span>
+                  </td>
                   <td>
                     {{ row.reason }}
                     <div v-if="row.note" class="opacity-65">{{ row.note }}</div>
@@ -193,7 +240,18 @@ watch(
             <NTable v-if="written.basis.length" size="small" :single-line="false">
               <tbody>
                 <tr v-for="(row, i) in written.basis" :key="i">
-                  <td class="w-200px">{{ row.label }}</td>
+                  <td class="w-200px">
+                    <span class="inline-flex items-center gap-6px">
+                      {{ row.label }}
+                      <AskField
+                        topic="state"
+                        :module-id="moduleId"
+                        :module-name="report?.name"
+                        :label="row.label"
+                        :value="row.value"
+                      />
+                    </span>
+                  </td>
                   <td class="break-all">{{ row.value }}</td>
                 </tr>
               </tbody>
@@ -203,21 +261,56 @@ watch(
           <section class="flex-col gap-6px">
             <div class="sec-title">{{ t('page.moduleState.replicasTitle') }}</div>
             <div class="font-medium">{{ written.replicas }}</div>
-            <div v-if="written.worked">{{ t('page.moduleState.worked', { line: written.worked }) }}</div>
+            <NTable v-if="written.facts.length" size="small" :single-line="false" data-replica-facts>
+              <thead>
+                <tr>
+                  <th class="w-160px">{{ t('page.moduleState.factItem') }}</th>
+                  <th class="w-120px">{{ t('page.moduleState.factValue') }}</th>
+                  <th>{{ t('page.moduleState.factBasis') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="fact in written.facts" :key="fact.key">
+                  <td>
+                    <span class="inline-flex items-center gap-6px">
+                      {{ fact.label }}
+                      <AskField
+                        topic="state"
+                        :module-id="moduleId"
+                        :module-name="report?.name"
+                        :label="fact.label"
+                        :value="fact.value"
+                      />
+                    </span>
+                  </td>
+                  <td>
+                    <b>{{ fact.value }}</b>
+                  </td>
+                  <td>{{ fact.basis }}</td>
+                </tr>
+              </tbody>
+            </NTable>
             <div v-if="written.protection" class="opacity-75">
               {{ t('page.moduleState.protection', { line: written.protection }) }}
             </div>
             <div class="opacity-75">{{ t(`page.moduleState.effect_${report.run_mode}`) }}</div>
-            <div v-if="report.replicas.applies" class="opacity-75">{{ operatorLine }}</div>
-            <div v-if="report.operator_seen_at && !report.operator_offline" class="opacity-75">
-              {{ t('page.moduleState.operatorSeen', { at: formatDateTime(report.operator_seen_at) }) }}
-            </div>
+            <div v-if="report.replicas.applies" data-operator-state>{{ operatorLine }}</div>
           </section>
 
           <section class="flex-col gap-6px">
             <div class="sec-title">{{ t('page.moduleState.resourcesTitle') }}</div>
             <div v-for="row in written.resources" :key="row.key">
-              {{ row.name }}{{ t('page.moduleState.colon') }}{{ row.value }}
+              <span class="inline-flex items-center gap-6px">
+                {{ row.name }}{{ t('page.moduleState.colon') }}{{ row.value }}
+                <AskField
+                  topic="state"
+                  :module-id="moduleId"
+                  :module-name="report?.name"
+                  :label="row.name"
+                  :value="row.value"
+                />
+              </span>
+              <div v-if="row.formula" class="font-mono text-12px opacity-75">{{ row.formula }}</div>
             </div>
             <ResourceClassTag :value="report.class" explain />
           </section>

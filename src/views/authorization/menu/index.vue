@@ -27,6 +27,7 @@ import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetMenus, fetchCreateMenu, fetchUpdateMenu, fetchDeleteMenu } from '@/service/api/menu';
 import { operateWidth } from '@/utils/operate-width';
 import { permissionName } from '@/utils/permission-name';
+import { copyable } from '@/utils/copy-column';
 
 const { t, te } = useI18n();
 const message = useMessage();
@@ -209,7 +210,7 @@ const columns = computed(() => [
         items.push(h(SvgIcon, { icon: row.icon, class: 'mr-2 text-16px inline-block align-middle' }));
       }
       items.push(h('span', { class: 'align-middle' }, permissionName(row, row.name, { t, te })));
-      return h('div', { class: 'inline-flex items-center' }, items);
+      return copyable(h('div', { class: 'inline-flex items-center' }, items));
     }
   },
   {
@@ -217,7 +218,7 @@ const columns = computed(() => [
     key: 'fe_route',
     minWidth: 150,
     render(row: any) {
-      return row.fe_route || '-';
+      return copyable(row.fe_route || '-');
     }
   },
   {
@@ -225,7 +226,7 @@ const columns = computed(() => [
     key: 'fe_component',
     minWidth: 160,
     render(row: any) {
-      return row.fe_component || '-';
+      return copyable(row.fe_component || '-');
     }
   },
   {
@@ -233,7 +234,7 @@ const columns = computed(() => [
     key: 'code',
     minWidth: 160,
     render(row: any) {
-      return row.code ? h(NTag, { size: 'small', bordered: false }, { default: () => row.code }) : '-';
+      return row.code ? copyable(h(NTag, { size: 'small', bordered: false }, { default: () => row.code })) : '-';
     }
   },
   {

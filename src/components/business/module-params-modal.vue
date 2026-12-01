@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { NModal, NTable, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { type ParamWords, type SystemParams, moduleParamGroups } from '@/utils/module-params';
+import AskField from '@/components/business/ask-field.vue';
 
 defineOptions({ name: 'ModuleParamsModal' });
 
@@ -63,7 +64,18 @@ const sourceType = { module: 'info', system: 'default', off: 'warning' } as cons
         </thead>
         <tbody>
           <tr v-for="row in group.rows" :key="row.key">
-            <td>{{ m(`f_${fieldKey(row.key)}`) }}</td>
+            <td>
+              <span class="inline-flex items-center gap-6px">
+                {{ m(`f_${fieldKey(row.key)}`) }}
+                <AskField
+                  topic="params"
+                  :module-id="module?.id"
+                  :module-name="module?.name"
+                  :label="m(`f_${fieldKey(row.key)}`)"
+                  :value="`${row.value} (${m(`source_${row.source}`)})`"
+                />
+              </span>
+            </td>
             <td class="font-medium">{{ row.value }}</td>
             <td>
               <NTag size="tiny" :bordered="false" :type="sourceType[row.source]">{{ m(`source_${row.source}`) }}</NTag>

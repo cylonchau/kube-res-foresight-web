@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { h, onMounted, reactive } from 'vue';
-import { NFormItemGi, NSelect, NTag, NTooltip } from 'naive-ui';
+import { h, onMounted, reactive, ref } from 'vue';
+import { NButton, NFormItemGi, NSelect, NTag, NTooltip } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
@@ -11,8 +11,10 @@ import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetRecommendationEffect } from '@/service/api';
 import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
-import { formatBytes, formatMilli, formatPercent } from '@/utils/format';
+import { formatBytes, formatMilli, formatPercent, roundedBytes, roundedMilli } from '@/utils/format';
 import { reasonText } from '@/utils/reason';
+import { operateWidth } from '@/utils/operate-width';
+import RecommendationEffectModal from '@/components/business/recommendation-effect-modal.vue';
 
 defineOptions({ name: 'RecommendationModeEffect' });
 
@@ -63,23 +65,27 @@ const spare = (score: Api.RecommendationMode.Score | null, kind: 'cpu' | 'memory
   return checked ? formatPercent(kind === 'cpu' ? score.cpu_spare : score.memory_spare, 0) : '-';
 };
 
+/** the module whose whole report is open */
+const opened = ref<Row | null>(null);
+
 const columnMap: Record<string, any> = {
   module: {
     title: t('page.forecast.modules.name'),
     key: 'module',
     width: 200,
     resizable: true,
-    // the basis the module has chosen stands beside its name
     render: (row: Row) =>
       h('span', { class: 'inline-flex items-center gap-6px whitespace-nowrap' }, [
         copyCell(row.name),
-        h(
-          NTag,
-          { size: 'small', bordered: false, type: 'info', title: t('page.recommendationMode.chosenCaliber') },
-          () => row.caliber
-        ),
         row.following ? null : h(NTag, { size: 'small', bordered: false }, () => t('page.recommendationMode.leftMode'))
       ])
+  },
+  caliber: {
+    title: t('page.recommendationMode.chosenCaliber'),
+    key: 'caliber',
+    width: 120,
+    align: 'center',
+    render: (row: Row) => h(NTag, { size: 'small', bordered: false, type: 'info' }, () => row.caliber)
   },
   cpu: {
     title: t('page.recommendationMode.cpuRequests'),
@@ -90,7 +96,7 @@ const columnMap: Record<string, any> = {
       compared(
         row.latest?.cpu_set,
         row.latest?.cpu_current_milli ? formatMilli(row.latest.cpu_current_milli) : t('page.recommendationMode.unset'),
-        formatMilli(row.latest?.cpu_milli)
+        roundedMilli(row.latest?.cpu_milli)
       )
   },
   memory: {
@@ -104,7 +110,7 @@ const columnMap: Record<string, any> = {
         row.latest?.memory_current_bytes
           ? formatBytes(row.latest.memory_current_bytes, 2)
           : t('page.recommendationMode.unset'),
-        formatBytes(row.latest?.memory_bytes, 2)
+        roundedBytes(row.latest?.memory_bytes)
       )
   },
   replicas: {
@@ -171,12 +177,37 @@ const columnMap: Record<string, any> = {
     align: 'center',
     render: (row: Row) =>
       row.best ? h(NTag, { size: 'small', bordered: false, type: 'success' }, () => row.best?.caliber) : '-'
+  },
+  actions: {
+    title: t('common.operate'),
+    key: 'actions',
+    width: operateWidth([t('page.recommendationMode.viewDetail')]),
+    fixed: 'right',
+    align: 'center',
+    render: (row: Row) =>
+      h(NButton, { size: 'tiny', type: 'primary', onClick: () => (opened.value = row) }, () =>
+        t('page.recommendationMode.viewDetail')
+      )
   }
 };
 const cfg = useTableColumnConfig({
   pageCode: 'recommendation_effect',
   columnMap,
-  defaultKeys: ['module', 'cpu', 'memory', 'replicas', 'actual', 'best', 'state', 'cycles', 'cpu_spare', 'memory_spare']
+  // the first five are shown; the rest can be switched on, and all of it is in the detail of a module
+  defaultKeys: [
+    'module',
+    'caliber',
+    'actual',
+    'best',
+    'state',
+    'actions',
+    'cpu',
+    'memory',
+    'replicas',
+    'cycles',
+    'cpu_spare',
+    'memory_spare'
+  ]
 });
 
 onMounted(async () => {
@@ -213,5 +244,6 @@ onMounted(async () => {
       :empty-hint="t('page.recommendationMode.noModule')"
       @refresh="list.reload"
     />
+    <RecommendationEffectModal :row="opened" @close="opened = null" />
   </div>
 </template>

@@ -15,13 +15,14 @@ import { useTableSort } from '@/hooks/business/use-table-sort';
 import { fetchGetRecommendations } from '@/service/api';
 import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
-import { decisionLabel, decisionModeOf, decisionModeOfName } from '@/utils/decision-mode';
-import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
+import { decisionModeOf, decisionModeOfName } from '@/utils/decision-mode';
+import { formatResource, roundedResource, workedOut } from '@/utils/format';
 import { helpTitle } from '@/utils/help-title';
 import { operateWidth } from '@/utils/operate-width';
 import { reasonText } from '@/utils/reason';
-import { sourceType } from '@/utils/source-tag';
+import { sourceType, sourceWord } from '@/utils/source-tag';
 import { versionText } from '@/utils/version-label';
+import { basisDetailOf, caliberText, sourceOfDecision, windowText } from '@/utils/recommendation-basis';
 
 defineOptions({ name: 'ForecastActionsRecommendations' });
 
@@ -103,11 +104,44 @@ const tag = (text: string, type: 'success' | 'info' | 'warning' | 'error' | 'def
 const cell = (...parts: unknown[]) =>
   h('div', { class: 'flex flex-wrap items-center justify-center gap-6px' }, parts as any);
 
-/** one figure of a recommendation and where it comes from; a figure that is not set says that the workload keeps its own */
-function figure(from: string, set: boolean, text: string) {
-  if (set) return cell(h('b', text), tag(t(`page.forecast.recommendations.source_${from}`, from), sourceType(from)));
+/** the sources that are the ordinary way of a decision: the column of the source of a row says them, a figure of any other source says its own */
+const ORDINARY = new Set(['algorithm', 'rule', 'trigger', 'fixed_period', 'fixed_count']);
+/** a figure the platform worked out is rounded for reading, with the exact one on hover; one that was set is shown as set */
+function readable(field: 'cpu' | 'memory', value: number, source: string) {
+  const exact = formatResource(field, value);
+  return workedOut(source) ? h('span', { title: exact }, roundedResource(field, value)) : exact;
+}
+
+/** the word the source of one figure of a row goes by */
+const wordOf = (row: Api.Forecast.Recommendation, field: string, source: string) =>
+  sourceWord(source, Boolean(basisDetailOf(row.detail).degraded?.[field]));
+
+/** one figure of a recommendation; one that did not come the ordinary way says where from, one that is not set that the workload keeps its own */
+function figure(from: string, set: boolean, text: ReturnType<typeof readable>) {
+  if (set) {
+    const odd = ORDINARY.has(from)
+      ? null
+      : tag(
+          t(`page.forecast.recommendations.source_${from}`, from),
+          sourceType(from),
+          from === 'module_default' ? t('page.forecast.recommendations.moduleDefaultWhy') : undefined
+        );
+    return cell(h('b', text), odd);
+  }
   const word = from === 'bypass' ? 'source_bypass' : 'keepOriginal';
-  return cell(tag(t(`page.forecast.recommendations.${word}`), sourceType(from === 'bypass' ? from : 'original')));
+  const kept = tag(t(`page.forecast.recommendations.${word}`), sourceType(from === 'bypass' ? from : 'original'));
+  return h('div', { class: 'flex justify-center', 'data-no-copy': true }, [kept]);
+}
+
+/** where the result of a row comes from, said as one of the five ways or none */
+const basisWord = (key: string, named?: Record<string, unknown>) =>
+  t(`page.forecast.recommendations.${key}`, named ?? {});
+function sourceCell(row: Api.Forecast.Recommendation) {
+  const mode = sourceOfDecision(row.decision_mode);
+  if (!mode) return '-';
+  const type =
+    mode === 'recommend' ? 'success' : mode === 'algorithm' ? 'info' : mode === 'none' ? 'default' : 'warning';
+  return tag(basisWord(`from_${mode}`), type);
 }
 
 /** whether a module has anything that decides GPUs: without it the column says the module does not use them */
@@ -140,10 +174,21 @@ function degradedText(row: Api.Forecast.Recommendation) {
   }
 }
 
+/** the reasons of the degradation, each once, for the row */
+function degradedReasons(row: Api.Forecast.Recommendation) {
+  try {
+    const codes = new Set(Object.values(JSON.parse(row.degrade_reasons || '{}') as Record<string, string>));
+    return [...codes].map(code => t(`page.forecast.fallbacks.reason_${code}`, code)).join(' · ');
+  } catch {
+    return '';
+  }
+}
+
 /** the state of a recommendation: what is wrong or special about it, else that it is in force */
 function stateTags(row: Api.Forecast.Recommendation) {
   const word = (key: string, named?: Record<string, unknown>) => t(`page.forecast.recommendations.${key}`, named ?? {});
   const tags = [];
+  // why a result is degraded is read in the row, not only when the pointer is over its tag
   if (row.degraded) tags.push(tag(word('degradedTag'), 'error', degradedText(row)));
   if (row.advisory) {
     const kind = row.advisory_kind || 'shown';
@@ -152,7 +197,11 @@ function stateTags(row: Api.Forecast.Recommendation) {
   if (new Date(row.valid_until).getTime() < Date.now()) tags.push(tag(word('expired'), 'default'));
   if (changedTo(row)) tags.push(tag(word('changed'), 'warning', word('changedHelp', { now: changedTo(row) })));
   if (!tags.length) tags.push(tag(word('inForce'), 'success'));
-  return cell(...tags);
+  const why = row.degraded ? degradedReasons(row) : '';
+  return h('div', { class: 'flex flex-col items-center gap-2px' }, [
+    cell(...tags),
+    why ? h('span', { class: 'text-12px leading-16px text-error', title: degradedText(row) }, why) : null
+  ]);
 }
 
 const columnMap: Record<string, any> = {
@@ -163,19 +212,35 @@ const columnMap: Record<string, any> = {
     resizable: true,
     render: (row: Api.Forecast.Recommendation) => copyCell(moduleName(row.module_id))
   },
-  status: {
-    title: () => helpTitle(t('page.forecast.recommendations.status'), t('page.forecast.recommendations.statusHelp')),
-    key: 'status',
-    width: 150,
-    align: 'center',
-    render: stateTags
-  },
   decision_mode: {
-    title: t('page.forecast.modules.decision'),
+    title: () => helpTitle(t('page.forecast.recommendations.from'), t('page.forecast.recommendations.fromHelp')),
     key: 'decision_mode',
     width: 130,
     align: 'center',
-    render: (row: Api.Forecast.Recommendation) => decisionLabel(row.decision_mode, t)
+    render: sourceCell
+  },
+  rec_state: {
+    title: () => helpTitle(t('page.forecast.recommendations.status'), t('page.forecast.recommendations.statusHelp')),
+    key: 'rec_state',
+    width: 220,
+    align: 'center',
+    render: stateTags
+  },
+  caliber: {
+    title: t('page.forecast.recommendations.caliber'),
+    key: 'caliber',
+    width: 150,
+    align: 'center',
+    render: (row: Api.Forecast.Recommendation) =>
+      caliberText(sourceOfDecision(row.decision_mode), basisDetailOf(row.detail), basisWord)
+  },
+  window: {
+    title: t('page.forecast.recommendations.window'),
+    key: 'window',
+    width: 200,
+    align: 'center',
+    render: (row: Api.Forecast.Recommendation) =>
+      windowText(sourceOfDecision(row.decision_mode), basisDetailOf(row.detail), basisWord)
   },
   version: {
     title: t('page.forecast.recommendations.version'),
@@ -204,7 +269,8 @@ const columnMap: Record<string, any> = {
     width: 180,
     align: 'center',
     resizable: true,
-    render: (row: Api.Forecast.Recommendation) => figure(row.cpu_source, row.cpu_set, formatCpuMilli(row.cpu_milli))
+    render: (row: Api.Forecast.Recommendation) =>
+      figure(wordOf(row, 'cpu', row.cpu_source), row.cpu_set, readable('cpu', row.cpu_milli, row.cpu_source))
   },
   memory: {
     title: t('page.forecast.recommendations.memory'),
@@ -212,13 +278,12 @@ const columnMap: Record<string, any> = {
     width: 190,
     align: 'center',
     resizable: true,
-    render: (row: Api.Forecast.Recommendation) =>
-      cell(
-        figure(row.memory_source, row.memory_set, formatMemoryBytes(row.memory_bytes)),
-        row.oom_floor && row.memory_source !== 'oom_floor'
-          ? tag(t('page.forecast.recommendations.oomFloor'), 'error')
-          : null
-      )
+    render: (row: Api.Forecast.Recommendation) => {
+      const from = wordOf(row, 'memory', row.memory_source);
+      const shown = figure(from, row.memory_set, readable('memory', row.memory_bytes, row.memory_source));
+      if (!row.oom_floor || row.memory_source === 'oom_floor') return shown;
+      return cell(shown, tag(t('page.forecast.recommendations.oomFloor'), 'error'));
+    }
   },
   replicas: {
     title: t('page.forecast.modules.replicas'),
@@ -309,12 +374,14 @@ const cfg = useTableColumnConfig({
   columnMap,
   defaultKeys: [
     'module',
+    'decision_mode',
     'cpu',
     'memory',
     'replicas',
-    'status',
+    'rec_state',
+    'caliber',
+    'window',
     'version',
-    'decision_mode',
     'created_at',
     'node_pool',
     'spec',

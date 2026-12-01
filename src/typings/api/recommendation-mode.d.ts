@@ -80,6 +80,9 @@ declare namespace Api {
       failed: number;
       actual: Score | null;
       best: Score | null;
+      /** what the newest cycle gave at every basis, and how each basis did over the period, best first */
+      results?: Result[];
+      calibers?: Score[];
     }
 
     interface Evaluation {

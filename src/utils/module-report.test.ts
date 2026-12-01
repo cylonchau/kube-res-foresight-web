@@ -77,7 +77,7 @@ test('the worked line uses the numbers of the module and ends in its bounds', ()
   const line = workedLine(report(), words);
   assert.match(line, /^workedRule.*"caliber":"MAX".*"needed":8/);
   assert.match(line, /boundTail.*"min":2.*"max":10.*"target":"8"/);
-  assert.equal(basisRows(report(), words)[0].label, 'caliberWindow');
+  assert.equal(basisRows(report(), words)[0].label, 'caliber');
 });
 
 test('the replicas that run stand next to the ones asked for', () => {

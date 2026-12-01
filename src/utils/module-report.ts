@@ -1,5 +1,14 @@
 import type { DecisionMode } from './decision-mode.ts';
-import { formatBytes, formatCores, formatDecimal, formatMilli } from './format.ts';
+import {
+  formatBytes,
+  formatDecimal,
+  formatMilli,
+  roundedBytes,
+  roundedCores,
+  roundedMilli,
+  workedOut
+} from './format.ts';
+import { sourceWord } from './source-tag.ts';
 
 /**
  * What the report of a module says, written out of its figures: the sentence its state rests on, the figures that fell back with the condition that made them, the basis of the
@@ -32,9 +41,10 @@ export function spanOf(seconds: number, say: Say) {
 }
 
 /** a figure of a field with its unit */
-export function fieldValue(field: Field['field'], value: number, say: Say) {
-  if (field === 'cpu') return formatMilli(value);
-  if (field === 'memory') return formatBytes(value, 2);
+export function fieldValue(field: Field['field'], value: number, say: Say, source?: string) {
+  // a figure the platform worked out is rounded for reading, one that was set is shown as set
+  if (field === 'cpu') return workedOut(source) ? roundedMilli(value) : formatMilli(value);
+  if (field === 'memory') return workedOut(source) ? roundedBytes(value) : formatBytes(value, 2);
   if (field === 'gpu') return say('gpus', { n: value });
   return say('replicasCount', { n: value });
 }
@@ -42,7 +52,10 @@ export function fieldValue(field: Field['field'], value: number, say: Say) {
 /** what is in force for a field: its value and where it came from, or that the workload keeps what it has */
 export function inForce(field: Field, say: Say) {
   if (!field.set) return say('keptOriginal');
-  return say('valueFrom', { value: fieldValue(field.field, field.value, say), source: say(`from_${field.source}`) });
+  return say('valueFrom', {
+    value: fieldValue(field.field, field.value, say, field.source),
+    source: say(`from_${sourceWord(field.source, Boolean(field.code))}`)
+  });
 }
 
 /** why the module is in its state: the figures the judgement rests on */
@@ -120,8 +133,8 @@ function forecastRows(basis: Api.Forecast.ReportForecast, say: Say): BasisRow[] 
     }
   ];
   const peaks = [
-    basis.cpu_peak > 0 ? `CPU ${formatCores(basis.cpu_peak, 3)}` : '',
-    basis.memory_peak > 0 ? `${say('field_memory')} ${formatBytes(basis.memory_peak, 2)}` : '',
+    basis.cpu_peak > 0 ? `CPU ${roundedCores(basis.cpu_peak)}` : '',
+    basis.memory_peak > 0 ? `${say('field_memory')} ${roundedBytes(basis.memory_peak)}` : '',
     basis.rps_peak > 0 ? `RPS ${formatDecimal(basis.rps_peak, 1)}` : ''
   ].filter(Boolean);
   rows.push({ label: say('peaks'), value: peaks.join(say('join')) || say('noPeak') });
@@ -142,10 +155,8 @@ function forecastRows(basis: Api.Forecast.ReportForecast, say: Say): BasisRow[] 
 function ruleRows(rule: Api.Forecast.ReportRule, words: ReportWords): BasisRow[] {
   const { say, said, time } = words;
   const rows: BasisRow[] = [
-    {
-      label: say('caliberWindow'),
-      value: say('caliberWindowValue', { caliber: caliberName(rule.caliber), period: rule.period })
-    },
+    { label: say('caliber'), value: caliberName(rule.caliber) },
+    { label: say('window'), value: rule.period || '-' },
     {
       label: say('calculatedAt'),
       value: `${time(rule.checked_at)}${rule.certain ? '' : ` · ${say('uncertain', { why: said(rule.caution) })}`}`
@@ -154,26 +165,26 @@ function ruleRows(rule: Api.Forecast.ReportRule, words: ReportWords): BasisRow[]
   if (rule.cpu_set) {
     rows.push({
       label: say('cpuUse'),
-      value: [rule.cpu_p90, rule.cpu_p95, rule.cpu_p99].map(v => formatCores(v, 3)).join(' / ')
+      value: [rule.cpu_p90, rule.cpu_p95, rule.cpu_p99].map(v => roundedCores(v)).join(' / ')
     });
     rows.push({
       label: 'CPU Requests',
       value: say('nowToTarget', {
         now: rule.cpu_current_milli > 0 ? formatMilli(rule.cpu_current_milli) : '-',
-        target: formatMilli(rule.cpu_recommended_milli)
+        target: roundedMilli(rule.cpu_recommended_milli)
       })
     });
   }
   if (rule.memory_set) {
     rows.push({
       label: say('memoryUse'),
-      value: [rule.memory_p90, rule.memory_p95, rule.memory_p99].map(v => formatBytes(v, 2)).join(' / ')
+      value: [rule.memory_p90, rule.memory_p95, rule.memory_p99].map(v => roundedBytes(v)).join(' / ')
     });
     rows.push({
       label: say('memoryRequests'),
       value: say('nowToTarget', {
         now: rule.memory_current_bytes > 0 ? formatBytes(rule.memory_current_bytes, 2) : '-',
-        target: formatBytes(rule.memory_recommended_bytes, 2)
+        target: roundedBytes(rule.memory_recommended_bytes)
       })
     });
   }
@@ -242,8 +253,8 @@ export function workedLine(report: Report, words: ReportWords) {
   const parts = basis.forecast?.parts;
   if (basis.kind === 'forecast' && replicas.source === 'algorithm' && parts) {
     const amount = (unit: string, value: number) => {
-      if (unit === 'cores') return formatCores(value, 3);
-      if (unit === 'bytes') return formatBytes(value, 2);
+      if (unit === 'cores') return roundedCores(value);
+      if (unit === 'bytes') return roundedBytes(value);
       return `${formatDecimal(value, 1)} rps`;
     };
     return `${say('workedForecast', {
@@ -289,6 +300,69 @@ export function replicasLine(report: Report, say: Say) {
   if (r.value > current) return say('toGrow', named);
   if (r.value < current) return say('toShrink', named);
   return say('same', named);
+}
+
+/** the five ways a module can be decided, in the order the page lists them, with whether each is on (at most one is) */
+export const DECISION_WAYS = ['algorithm', 'recommend', 'fixed', 'periods', 'triggers'] as const;
+export function decisionWays(report: Report) {
+  const active = decisionKey(report.decision_mode);
+  return DECISION_WAYS.map(way => ({ way, on: way === active }));
+}
+
+export interface ReplicaFact {
+  key: string;
+  label: string;
+  value: string;
+  basis: string;
+}
+
+/** the replica figures of a module one a row, each with what it was read from or worked out of */
+export function replicaFacts(report: Report, words: ReportWords): ReplicaFact[] {
+  const { say, time } = words;
+  const r = report.replicas;
+  if (!r.applies) return [];
+  const from = r.current_from
+    ? say(`currentSource_${r.current_from}`, { at: time(r.current_at) })
+    : say('currentSource_none');
+  const known = (value: number | null | undefined) =>
+    value === undefined || value === null ? say('unknown') : String(value);
+  return [
+    { key: 'current', label: say('currentReplicas'), value: known(r.current), basis: from },
+    {
+      key: 'ready',
+      label: say('readyReplicas'),
+      value: known(r.ready),
+      basis: r.ready === undefined || r.ready === null ? say('readyUnknown') : from
+    },
+    {
+      key: 'target',
+      label: say('targetReplicas'),
+      value: r.set ? String(r.value) : say('keepCount'),
+      basis: workedLine(report, words) || say('noRecommendationYet')
+    }
+  ];
+}
+
+/** what has actually come of it: whether an operator carries the module out, and the last thing it reported */
+export function operatorState(report: Report, words: ReportWords, last: string) {
+  const { say, time } = words;
+  if (report.run_mode !== 'auto') return say('operatorNotUsed', { mode: say(`runMode_${report.run_mode}`) });
+  if (report.operator)
+    return report.operator_offline ? `${say('operatorGone', { at: time(report.operator_seen_at) })} ${last}` : last;
+  if (!report.operator_seen_at) return say('operatorNever');
+  if (report.operator_offline) return say('operatorGone', { at: time(report.operator_seen_at) });
+  return say('operatorQuiet', { at: time(report.operator_seen_at) });
+}
+
+/** the formula behind the CPU or the memory of a module: the lines of the fixed formula for it, else what the decision says it did */
+export function resourceFormula(report: Report, field: string, words: ReportWords) {
+  const name = field === 'cpu' ? /^cpu/i : field === 'memory' ? /^memory/i : null;
+  const found =
+    report.basis.kind === 'rule' && name
+      ? (report.basis.rule?.formula || '').split('\n').filter(line => name.test(line))
+      : [];
+  if (found.length) return found.map(line => words.said(line)).join(words.say('join'));
+  return words.said(report.fields.find(f => f.field === field)?.reason);
 }
 
 /** what the scaling protection allows a change of that direction */

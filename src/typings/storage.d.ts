@@ -25,7 +25,7 @@ declare namespace StorageType {
       moduleId: number | null;
       metric: string | null;
       /** how the actual values are drawn */
-      drawAs?: 'line' | 'step' | 'candle';
+      drawAs?: 'line' | 'step';
       relativeMs: number | null;
       hidden: string[] | null;
     };

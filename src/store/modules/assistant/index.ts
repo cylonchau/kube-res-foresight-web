@@ -34,12 +34,16 @@ export interface ChatMessage {
 }
 
 /** the window the assistant was opened from: the module list, the form of a module, its running detail or its parameters */
-export type AssistantTopic = 'list' | 'edit' | 'state' | 'params';
+export type AssistantTopic = 'list' | 'edit' | 'state' | 'params' | 'resources';
 
 export interface AssistantSubject {
   topic: AssistantTopic;
   moduleId?: number;
   moduleName: string;
+  /** the one item asked about; the question about it is asked as the drawer opens */
+  field?: { label: string; value: string };
+  /** what the window shows, as lines */
+  facts?: string[];
 }
 
 /** the server takes 40 messages of history and 4000 characters in each */
@@ -178,6 +182,18 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
     subject.value = next;
     panelOpen.value = false;
     drawerOpen.value = true;
+    // asked about one item: the question is put at once, with that item and the window
+    if (next.field) askField(next.field);
+  }
+
+  async function askField(field: { label: string; value: string }) {
+    if (!status.value) await loadStatus();
+    if (!enabled.value || sending.value) return;
+    // a question about an item is nothing without the window it is asked from
+    attachContext.value = true;
+    await send($t('page.assistant.askItem', { label: field.label, value: field.value || '-' }));
+    // the questions that follow are about the window, not that one item
+    if (subject.value?.field) subject.value = { ...subject.value, field: undefined };
   }
 
   function closeDrawer() {
@@ -349,8 +365,11 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
     const window = $t(`page.assistant.where_${about.topic}` as App.I18n.I18nKey);
     return {
       ...page,
-      title: [page.title, window, about.moduleName].filter(Boolean).join(' · '),
-      module_id: about.moduleId ?? page.module_id
+      title: [...new Set([page.title, window, about.moduleName].filter(Boolean))].join(' · '),
+      module_id: about.moduleId ?? page.module_id,
+      field: about.field?.label,
+      value: about.field?.value,
+      facts: about.facts
     };
   }
 

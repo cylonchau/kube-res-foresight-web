@@ -63,7 +63,7 @@ import SvgIcon from '@/components/custom/svg-icon.vue';
 import { formatDateTime } from '@/utils/date';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { copyCell } from '@/utils/copy-cell';
-import { formatResource } from '@/utils/format';
+import { formatResource, roundedResource } from '@/utils/format';
 import {
   type CoefficientForm,
   type FormulaLine,
@@ -90,6 +90,8 @@ import { EMPTY_SYSTEM, type SystemParams } from '@/utils/module-params';
 import { operateProps } from '@/utils/operate-button';
 import { versionText } from '@/utils/version-label';
 import { joinClauses, joinList, labelled } from '@/utils/punctuation';
+import AskField from '@/components/business/ask-field.vue';
+import AskFormLabels from '@/components/business/ask-form-labels.vue';
 
 const PAGE_CODE = 'forecast_module_manage';
 const { t } = useI18n();
@@ -1289,30 +1291,50 @@ const columnMap: Record<string, any> = {
   replicas: {
     title: () => helpTitle(t('page.forecast.modules.colReplicas'), t('page.forecast.modules.replicasHelp')),
     key: 'replicas',
-    width: 140,
+    width: 180,
     align: 'center',
+    // two figures and an arrow: there is no one value to copy
+    copy: false,
     render: (row: Api.Forecast.Module) => {
       if (row.workload_kind === 'DaemonSet') return '-';
       const now = row.summary?.actual_replicas;
       const target = row.summary?.replicas;
-      return `${now ?? '-'} → ${target ?? '-'}`;
+      return h('span', { class: 'inline-flex items-center gap-4px' }, [
+        `${now ?? '-'} → ${target ?? '-'}`,
+        h(AskField, {
+          topic: 'list',
+          moduleId: row.id,
+          moduleName: row.name,
+          label: t('page.forecast.modules.colReplicas'),
+          value: t('page.forecast.modules.replicasAsked', { now: now ?? '-', target: target ?? '-' })
+        })
+      ]);
     }
   },
   predict: {
     title: () => helpTitle(t('page.forecast.modules.colDecision'), t('page.forecast.modules.decisionHint')),
     key: 'predict',
-    width: 160,
+    width: 190,
     align: 'center',
     render: (row: Api.Forecast.Module) => {
       const mode = decisionModeOf(row);
       const label = t(`page.forecast.modules.decision_${mode}`);
       const text = mode === 'algorithm' && row.predict_mode === 'fixed' ? `${label} · ${row.predict_algorithm}` : label;
       const type = mode === 'none' ? 'default' : STRATEGY_MODES.includes(mode) ? 'warning' : 'success';
-      return h(
-        NTag,
-        { type, bordered: false, size: 'small', class: 'cursor-pointer', onClick: () => (stateOf.value = row.id) },
-        () => text
-      );
+      return h('span', { class: 'inline-flex items-center gap-4px' }, [
+        h(
+          NTag,
+          { type, bordered: false, size: 'small', class: 'cursor-pointer', onClick: () => (stateOf.value = row.id) },
+          () => text
+        ),
+        h(AskField, {
+          topic: 'list',
+          moduleId: row.id,
+          moduleName: row.name,
+          label: t('page.forecast.modules.colDecision'),
+          value: text
+        })
+      ]);
     }
   },
   module_class: {
@@ -1327,14 +1349,24 @@ const columnMap: Record<string, any> = {
     key: 'cpu',
     width: 130,
     align: 'center',
-    render: (row: Api.Forecast.Module) => formatResource('cpu', row.summary?.cpu_milli)
+    render: (row: Api.Forecast.Module) =>
+      h(
+        'span',
+        { title: formatResource('cpu', row.summary?.cpu_milli) },
+        roundedResource('cpu', row.summary?.cpu_milli)
+      )
   },
   memory: {
     title: () => helpTitle(t('page.forecast.modules.colMemory'), t('page.forecast.modules.currentConfigHelp')),
     key: 'memory',
     width: 130,
     align: 'center',
-    render: (row: Api.Forecast.Module) => formatResource('memory', row.summary?.memory_bytes)
+    render: (row: Api.Forecast.Module) =>
+      h(
+        'span',
+        { title: formatResource('memory', row.summary?.memory_bytes) },
+        roundedResource('memory', row.summary?.memory_bytes)
+      )
   },
   gpu: {
     title: () => helpTitle(t('page.forecast.modules.colGpu'), t('page.forecast.modules.currentConfigHelp')),
@@ -1504,7 +1536,12 @@ onMounted(() => {
       <template #header-extra>
         <AssistantEntry topic="edit" class="mr-8px" :module-id="editing?.id" :module-name="editing?.name" />
       </template>
-      <div class="max-h-70vh overflow-y-auto pr-8px">
+      <AskFormLabels
+        class="max-h-70vh overflow-y-auto pr-8px"
+        topic="edit"
+        :module-id="editing?.id"
+        :module-name="editing?.name ?? form.name"
+      >
         <NAlert
           v-if="editing?.auto_registered && editing?.enable_blockers?.length"
           type="warning"
@@ -2604,7 +2641,7 @@ onMounted(() => {
           </div>
           <div class="live-note">{{ t(`page.forecast.modules.nodePoolNote_${form.mode}`) }}</div>
         </section>
-      </div>
+      </AskFormLabels>
       <template #footer>
         <NSpace justify="end">
           <NButton @click="visible = false">{{ t('common.cancel') }}</NButton>

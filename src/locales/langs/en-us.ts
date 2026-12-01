@@ -1656,7 +1656,7 @@ const local = {
       writes: 'Rows'
     },
     assistant: {
-      title: 'AI assistant',
+      title: 'Ask AI',
       statusUnknown: 'The state of the assistant could not be read',
       failedUnknown: 'No answer came back, try again in a moment',
       welcome: 'Ask me how the service is running',
@@ -1924,9 +1924,6 @@ const local = {
         noRuns: 'No runs yet',
         tools: 'Tools used'
       },
-      askAssistant: 'Assistant',
-      savedOnly:
-        'The assistant reads the saved settings; changes in the form that are not saved yet are not seen by it.',
       where_list: 'Module list',
       where_edit: 'Module form',
       where_state: 'Running detail',
@@ -1947,7 +1944,16 @@ const local = {
       ask_listDecision:
         'How do the forecast mode, the recommendation mode and the strategies differ, and which should I choose?',
       tool_get_module_settings: 'Module settings',
-      tool_get_module_state: 'Module state'
+      tool_get_module_state: 'Module state',
+      askAi: 'Ask AI',
+      askItem:
+        'Explain "{label}": it now shows {value}. What does it mean, what does it rest on and what would changing it do?',
+      formSent:
+        'A question carries what the form holds now (unsaved changes included); what the platform has saved is read separately.',
+      where_resources: 'Resource dashboard',
+      ask_resourceVerdict: 'Is this module given too much or too little, and what says so?',
+      ask_resourceRecommended: 'How were the recommended Requests and Limits worked out?',
+      ask_resourceReplicas: 'Is it better to change the replicas or the size of one Pod?'
     },
     moduleState: {
       colon: ': ',
@@ -2116,7 +2122,6 @@ const local = {
       toGrow: 'Now {current} ({ready} ready) → target {target}: {n} to add.',
       toShrink: 'Now {current} ({ready} ready) → target {target}: {n} to remove.',
       same: 'Now {current} ({ready} ready), the same as the target.',
-      worked: 'Worked out: {line}',
       boundTail: '; module range {min}–{max}, target {target}.',
       workedForecast:
         'forecast {resource} peak {peak} ÷ {perPod} per Pod → {alone}, plus {margin} for forecast error = {needed}',
@@ -2136,7 +2141,6 @@ const local = {
       effect_admission:
         'Run mode admission: the CPU, memory and node pool are written when the workload is created or updated; the replicas are not changed.',
       effect_auto: 'Run mode auto: the operator moves the replicas to the target.',
-      noOperator: 'The operator has reported no action on this module.',
       operatorLine: 'Latest operator report: {at} {action} {from} → {to}, {result} ({reason})',
       resourcesTitle: 'Resources and resource class',
       paceNone: 'no step and no cooldown limit it',
@@ -2156,8 +2160,43 @@ const local = {
       condition_rule_no_data: 'No CPU or memory metric is bound, or the queries have no data at all over the window',
       operatorAway:
         'The operator has not asked the platform for over 5 minutes (last: {at}). Decisions are made, but nothing carries them out.',
-      operatorSeen: 'The operator last asked the platform at {at}',
-      never: 'never'
+      never: 'never',
+      caliber: 'Basis',
+      window: 'Statistics window',
+      waysTitle: 'Decision modes',
+      way_algorithm: 'Algorithm forecast',
+      way_recommend: 'Fixed formula (recommendation)',
+      way_fixed: 'Fixed replicas',
+      way_periods: 'Time periods',
+      way_triggers: 'Metric triggers',
+      wayOn: 'On',
+      wayOff: 'Off',
+      noWay:
+        'All five decision modes are off: the module is shown only and nothing adjusts it (admission does not rewrite its Pods, the operator does not change its replicas).',
+      factItem: 'Figure',
+      factValue: 'Value',
+      factBasis: 'Based on',
+      currentReplicas: 'Replicas now',
+      readyReplicas: 'Ready replicas',
+      targetReplicas: 'Target replicas',
+      currentSource_inventory: 'the workload in Kubernetes, reported by the Operator at {at}',
+      currentSource_execution: 'reported by the Operator with its last action at {at}',
+      currentSource_none: 'not read: the Operator has not reported this workload and there is no action of it',
+      readyUnknown: 'the ready count was not read',
+      unknown: 'unknown',
+      keepCount: 'unchanged',
+      noRecommendationYet: 'no recommendation has been made yet',
+      operatorNotUsed:
+        'In fact: the run mode is "{mode}", so the Operator does not change the replicas of this module.',
+      operatorNever: 'In fact: the platform has never heard from an Operator; nothing is carried out.',
+      operatorGone:
+        'In fact: the Operator has not been heard from for more than 5 minutes (last {at}); nothing carries the decision out now.',
+      operatorQuiet: 'In fact: the Operator is there (last heard {at}) and has not reported an action on this module.',
+      runMode_observe: 'observe',
+      runMode_recommend: 'shown only',
+      runMode_admission: 'admission',
+      runMode_auto: 'auto',
+      from_module_default: 'module default'
     },
     resourceClass: {
       cpu: 'CPU-intensive',
@@ -2166,10 +2205,10 @@ const local = {
       balanced: 'Balanced',
       unknown: 'Not evaluated',
       measuredUse:
-        'Use of one Pod at {caliber} over {period}: CPU {cpu}, memory {memory}, {ratio} GiB per core (CPU-intensive below {low}, memory-intensive from {high}, balanced between)',
+        '{caliber} ({period}): memory {memory} ÷ CPU {cpu} = {ratio} GiB per core; CPU-intensive < {low} ≤ balanced < {high} ≤ memory-intensive',
       measuredNeed:
-        'Need of one Pod at MAX over {period} (use over the target share, the largest of the three percentiles): CPU {cpu} ({cpuAt}), memory {memory} ({memoryAt}), {ratio} GiB per core (CPU-intensive below {low}, memory-intensive from {high}, balanced between)',
-      gpuUse: 'One Pod uses {cards} GPU(s) (GPU-intensive from {from})',
+        'MAX ({period}): memory {memory} ({memoryAt} need) ÷ CPU {cpu} ({cpuAt} need) = {ratio} GiB per core; CPU-intensive < {low} ≤ balanced < {high} ≤ memory-intensive',
+      gpuUse: 'GPU {cards} cards (GPU-intensive from {from})',
       join: '; ',
       set: 'Set on the module',
       setAndMeasured: 'Set on the module; {measured}',
@@ -2195,11 +2234,7 @@ const local = {
         'The module is enabled and has not been calculated yet; the next run of the background task does (task center, forecast.rule).',
       stateHelp_disabled: 'The module is disabled: the background task does not calculate it.',
       caliber: 'Basis',
-      window: 'Window',
-      caliberWindow: 'Basis · window',
-      result: 'Recommended',
-      resultReplicas: '{n} replicas',
-      resultReplicasNow: '{n} replicas (now {now})',
+      window: 'Statistics window',
       memory: 'Memory',
       lastRun: 'Last calculated',
       emptyNone:
@@ -2245,7 +2280,7 @@ const local = {
       short: 'Short',
       allModules: 'All modules',
       evaluations: 'Evaluations',
-      coverRate: 'Fitted share',
+      coverRate: 'Share enough',
       cpuFitted: 'CPU fitted',
       memoryFitted: 'Memory fitted',
       leftMode: 'Left the mode',
@@ -2258,8 +2293,6 @@ const local = {
       results: 'Results',
       resultsTitle: 'Newest results of {name}',
       resultsAt: 'Calculated at {at}, window {window}',
-      cpuRequestsLimits: 'CPU Requests (now → new / Limits)',
-      memoryRequestsLimits: 'Memory Requests (now → new / Limits)',
       verdictCertain: 'Usable for decisions',
       certain: 'Usable',
       recommendedCpu: 'Recommended CPU',
@@ -2273,7 +2306,25 @@ const local = {
       resource_memory: 'Memory',
       resource_jvm: 'JVM heap',
       resource_gpu: 'GPU',
-      peak: 'peak'
+      peak: 'peak',
+      viewDetail: 'View report',
+      detailTitle: 'Recommendation effect: {name}',
+      item: 'Figure',
+      now: 'Now',
+      recommended: 'Recommended',
+      recommendedLimit: 'Recommended Limits',
+      chosen: 'chosen',
+      dataWindow: 'Data from – to',
+      recommendedConfig: 'Recommended configuration (chosen basis)',
+      everyCaliber: 'Newest result at every basis',
+      againstUse: 'Every basis against the use that came (period searched)',
+      rank: 'Rank',
+      evaluationCount: 'Evaluations',
+      coveredCount: 'Enough',
+      cpuNow: 'CPU now',
+      memoryNow: 'Memory now',
+      cpuLimits: 'CPU Limits',
+      memoryLimits: 'Memory Limits'
     },
     nodePool: {
       title: 'Node pools',
@@ -3469,7 +3520,8 @@ const local = {
         combine_weighted: 'weighted mean',
         combine_max: 'largest',
         combine_sum: 'sum',
-        combine_primary: 'primary source'
+        combine_primary: 'primary source',
+        replicasAsked: '{now} running now, {target} in the newest recommendation'
       },
       history: {
         title: 'History data',
@@ -3593,7 +3645,26 @@ const local = {
         kind_no_data: 'No usage data',
         kind_stale: 'Calculation overdue',
         kind_unreadable: 'Unreadable',
-        kind_shown: 'Shown only'
+        kind_shown: 'Shown only',
+        from: 'Comes from',
+        fromHelp:
+          'The way this result was reached: an algorithm forecast, the fixed formula (recommendation mode), one of the strategies, or no decision mode at all (shown only). A figure that did not come that way (fallback default, original kept, OOM floor) says so beside it.',
+        from_algorithm: 'Forecast',
+        from_recommend: 'Fixed formula',
+        from_periods: 'Time periods',
+        from_triggers: 'Metric triggers',
+        from_fixed: 'Fixed replicas',
+        from_none: 'No decision mode',
+        caliber: 'Basis',
+        window: 'Time window',
+        caliberForecast: 'algorithm {algorithm}',
+        caliberNoForecast: 'no usable forecast',
+        caliberStrategy: 'set by the strategy',
+        caliberNone: 'shown only, nothing decides',
+        windowForecast: '{horizon} min ahead, {lookback} h of history',
+        source_module_default: 'module default',
+        moduleDefaultWhy:
+          'Not degraded: no way of deciding that is on works this figure out, so the default set on the module is used.'
       },
       snapshots: {
         name: '{module} recommendation {version}',
@@ -3732,7 +3803,7 @@ const local = {
         fromPrometheus: 'From Prometheus',
         onlyMappings: 'Only mappings can be deleted in a batch; templates and platform exports are read-only.',
         curvesHelp:
-          'The real history curve of one metric of the dataset of a module: the range is queried from Prometheus when the page opens (the data from before the module existed included), and each candle is the open, high, low and close of one time bucket. Zoom and drag it, hover for the values; the list below is the same data and can be checked and exported.',
+          'The real history curve of one metric of the dataset of a module: the range is queried from Prometheus when the page opens (data from before the module existed included); each point sums up a stretch of time, and the list gives its mean, largest and smallest value and the number of samples. Zoom and drag, hover for the values; the list below is the same data and can be ticked and exported.',
         keywordPlaceholder: 'Search by name, PromQL or meaning'
       },
       models: {
@@ -4320,7 +4391,7 @@ const local = {
         pressure: 'Pressure {pressure}, largest ratio {max}',
         borrowed: 'The {source} forecast was taken from {from}',
         precedence:
-          'Order: bypass > fixed period > what the way of deciding gives (forecast or formula) > fallback default > keep the original value. CPU, memory and replicas are decided one by one, and the source tag of a card is the one that applied. A fixed period is still held to the bounds of the module and the memory floor (OOM), which the reason says when it happens.',
+          'Order: bypass > fixed period > what the way of deciding gives (forecast or formula) > module default (the fallback default where degraded) > keep the original value. CPU, memory and replicas are decided one by one, and the source tag of a card is the one that applied. A fixed period is still held to the bounds of the module and the memory floor (OOM), which the reason says when it happens.',
         period_active: 'Applied',
         period_idle: 'Not applied',
         period_disabled: 'Disabled',
@@ -4339,7 +4410,13 @@ const local = {
         replicasFirst:
           'This decision changes the replicas only and leaves the CPU and memory of a Pod as they are: either way covers the difference, and doing both would count it twice.',
         twoWays:
-          'The replicas and the CPU and memory of a Pod are two ways, each worked out with the other as it runs now: take one of them, since doing both counts the same difference twice.'
+          'The replicas and the CPU and memory of a Pod are two ways, each worked out with the other as it runs now: take one of them, since doing both counts the same difference twice.',
+        degradedWhy: 'Why it is degraded',
+        degradedItem: 'Figure',
+        degradedReason: 'Reason',
+        degradedCondition: 'Condition that triggers it',
+        degradedEvidence: 'What was seen',
+        degradedUsing: 'In use now'
       },
       sources: {
         title: 'Metric sources',
@@ -4889,10 +4966,8 @@ const local = {
         predictedAt: 'predicted at',
         predictedReplicas: 'predicted replicas',
         replicas: 'Replicas',
-        open: 'open',
-        close: 'close',
-        low: 'low',
-        high: 'high',
+        low: 'min',
+        high: 'max',
         empty: 'No data in the range: Prometheus has no such metric for it and no algorithm made a forecast for it.',
         actualMissing: 'Prometheus has no data of this metric in the chosen range (history missing)',
         gapLegend:
@@ -4915,7 +4990,6 @@ const local = {
         forecastsError: 'The forecasts could not be read; the actual values are drawn: {error}',
         forecastsFailed: 'The forecasts could not be read',
         forecastsRetry: 'Ask for the forecasts again',
-        candle: 'Candles',
         line: 'Line',
         algorithms: 'Algorithms',
         allAlgorithms: 'All algorithms with forecasts',
@@ -4925,7 +4999,7 @@ const local = {
         time: 'Time',
         actualValue: 'Actual',
         replicasNow: 'Actual replicas',
-        bucket: 'One candle = {seconds} s',
+        bucket: 'One point sums up {seconds} s',
         toolZoom: 'Zoom area',
         toolZoomBack: 'Undo zoom',
         toolRestore: 'Reset chart',
@@ -4951,15 +5025,16 @@ const local = {
         showThatTime: 'Show that time',
         lineType_line: 'Line',
         lineType_step: 'Step line',
-        lineType_candle: 'Candles',
         chartTitle: 'History',
         chartHelp:
-          'Three kinds of figures of one metric in one chart. Actual: the use read from Prometheus; as candles each bucket shows its open, close, lowest and highest value, red for a rise and green for a fall, and a bucket of one sample is drawn from the value before it (the line type can be a line or a step line). Forecasts: what each algorithm forecast for the metric. Recommendation mode: what every cycle gave at P90, P95, P99 and MAX, as steps from one calculation to the next, dashed for what ran then; a metric of all replicas together is read against the recommended value of a Pod times the replicas that ran, a metric of one Pod against the recommended value. The recommended replicas are the other way to cover the difference, worked out with the Pod as it ran, and are not multiplied with it; beside a CPU or memory metric their curves wait in Curves and are drawn on the replica axis once switched on.',
+          'The curves of one metric in one chart, each in a colour of its own. Actual: the use read from Prometheus (a point is the mean of its stretch of time). Forecast: what each algorithm forecast for this metric, shown only where a forecast was really made. Fixed formula: what each calculation cycle recommended at P90, P95, P99 and MAX, a step from one calculation to the next, the dashed line being what ran when it was calculated; on a metric of all replicas together it is the per-Pod recommendation times the replicas that ran then, on a per-Pod metric the recommendation itself. Recommended replicas are the other way to close the gap, worked out with the Pod spec of that moment, and are not multiplied with the per-Pod recommendation; their curve on a CPU or memory metric is off until ticked in "Curves" and is drawn on the replica axis on the right.',
         ruleRunning: 'Running then',
         rule_amount: '{caliber} recommended',
         rule_replicas: '{caliber} replicas',
         ruleLatestAt: 'No result of the recommendation mode in this time range; the newest was calculated at {at}',
-        notFollowing: 'The module is not in the recommendation mode now: its curves are from when it was'
+        notFollowing: 'The module is not in the recommendation mode now: its curves are from when it was',
+        ruleNone:
+          'The four curves P90, P95, P99 and MAX are what the fixed formula gives at each basis: this module has no such result yet (they start once the module decides by the recommendation mode)'
       },
       ranking: {
         best: 'Best',

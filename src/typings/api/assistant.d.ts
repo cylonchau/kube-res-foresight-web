@@ -184,6 +184,11 @@ declare namespace Api {
       namespace?: string;
       workload?: string;
       pod?: string;
+      /** the one item the question is about, and the value it shows */
+      field?: string;
+      value?: string;
+      /** the lines of the window the question is asked from */
+      facts?: string[];
     }
 
     /** a custom header of the requests to a language model; the value of a stored one is the mask */
