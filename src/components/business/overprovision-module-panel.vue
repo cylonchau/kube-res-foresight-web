@@ -10,7 +10,8 @@ import {
   NSkeleton,
   NSpin,
   NTable,
-  NTag
+  NTag,
+  NAlert
 } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import OverprovisionCardWall, { type WallCard } from '@/components/business/overprovision-card-wall.vue';
@@ -759,6 +760,28 @@ const quantileRows = computed<QRow[]>(() =>
   })
 );
 const step = computed(() => props.detail?.queries.find(query => query.step)?.step ?? '');
+/**
+ * Why a resource has no recommendation although Prometheus answers: the window of the recommendation has too little of the use in it (under the share the platform
+ * asks for), which is said with the numbers, so a "-" in the table is not left to be guessed at.
+ */
+const sparseNotes = computed(() =>
+  recResults.value
+    .filter(({ result }) => result.suggested <= 0 && result.reasons.includes('coverage_low') && result.usage.points > 0)
+    .map(({ resource, result }) => {
+      const days = (result.window_minutes / 1440) * result.coverage;
+      return p('sparseNote', {
+        resource: resName(resource),
+        period: recLabel.value,
+        step: step.value || '-',
+        expected: formatDecimal(result.expected_points, 0),
+        points: formatDecimal(result.usage.points, 0),
+        share: formatPercent(result.coverage, 0),
+        days: formatDecimal(days, 1),
+        need: formatPercent(props.detail?.params?.coverage_mid ?? 0.5, 0),
+        shorter: Math.max(1, Math.floor(days))
+      });
+    })
+);
 /** what a row of the percentiles is read against: the Requests, the Limits and the samples */
 const quantileContext = (row: QRow) => [
   row.request > 0 ? `Requests ${fmt(row.resource, row.request)}` : '',
@@ -1021,6 +1044,10 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
         <NButton size="tiny" quaternary @click="emit('retry')">{{ p('retry') }}</NButton>
       </div>
       <div v-else-if="failed" class="text-12px opacity-80">{{ p('queriesFailed', { n: failed }) }}</div>
+
+      <NAlert v-for="note in sparseNotes" :key="note" type="warning" :show-icon="false" data-sparse-note>
+        {{ note }}
+      </NAlert>
 
       <div v-if="!results.length" class="text-13px opacity-70">{{ p('noData') }}</div>
 

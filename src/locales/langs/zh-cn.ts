@@ -1489,7 +1489,9 @@ const local = {
       aiAgain: '重新分析',
       clusterNoAnswer: '数据源没有给出这个数，原因在下面的查询里',
       aiStart: 'AI 分析',
-      statPeak: '峰值'
+      statPeak: '峰值',
+      sparseNote:
+        '{resource}：推荐用的 {period} 窗口按 {step} 一个点应有 {expected} 个点，Prometheus 只读到 {points} 个（{share}，约 {days} 天的数据），不到 {need}，所以 P90、P95、P99 都不给建议。使用量就是从 Prometheus 读到的，数据少说明这个模块在 Prometheus 里的历史不够长（刚上线，或改过名字、标签，或 Prometheus 的保留期更短）。可以等数据积累，或在模块参数里把“统计时间窗口”改短（例如 {shorter} 天）。'
     },
     diagnostics: {
       title: '系统诊断',
