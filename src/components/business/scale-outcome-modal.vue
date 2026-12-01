@@ -7,6 +7,7 @@ import { usePagedList } from '@/hooks/business/use-paged-list';
 import { fetchGetModuleDelayReport, fetchGetScaleOutcomes } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
 import { percentName } from '@/utils/percentile';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'ScaleOutcomeModal' });
 
@@ -143,7 +144,12 @@ const columns = computed<DataTableColumns<Api.Forecast.ScaleOutcome>>(() => [
         </span>
       </div>
       <div class="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-x-16px gap-y-6px">
-        <div v-for="item in report.indicators" :key="item.key" class="text-13px leading-20px" :title="item.note">
+        <div
+          v-for="item in report.indicators"
+          :key="item.key"
+          class="text-13px leading-20px"
+          :title="reasonText(item.note)"
+        >
           <NTag size="tiny" :bordered="false" :type="verdictTag[item.verdict]">
             {{ t(`page.forecast.delay.verdict_${item.verdict}`) }}
           </NTag>

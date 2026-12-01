@@ -346,7 +346,7 @@ onMounted(async () => {
                 value: detail ? memory(detail.limit_memory_bytes) : ''
               },
               { label: 'GPU', value: detail?.gpu },
-              { label: t('page.forecast.admissions.reason'), value: detail?.reason, pre: true }
+              { label: t('page.forecast.admissions.reason'), value: reasonText(detail?.reason), pre: true }
             ]
           : []
       "

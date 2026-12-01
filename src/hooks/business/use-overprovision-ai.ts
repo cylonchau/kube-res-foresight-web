@@ -5,6 +5,7 @@ import {
   fetchAssistantStatus,
   fetchCancelAssistantAsyncTask
 } from '@/service/api';
+import { reasonText as inPageLanguage } from '@/utils/reason';
 
 /**
  * The one-click AI analysis of a module: the question (see utils/overprovision-ai) goes to the assistant as a background task of the user, so it uses
@@ -18,7 +19,7 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 function reasonText(error: unknown): string {
   const response = (error as any)?.response;
   const message = response?.data?.msg || response?.data?.message || (error as any)?.message;
-  return typeof message === 'string' && message ? message : 'failed';
+  return typeof message === 'string' && message ? inPageLanguage(message) : 'failed';
 }
 
 export function useOverprovisionAi() {
@@ -97,7 +98,7 @@ export function useOverprovisionAi() {
             return;
           }
           if (task.status === 'failed') {
-            state.error = task.error || 'failed';
+            state.error = inPageLanguage(task.error) || 'failed';
             return;
           }
           if (task.status === 'cancelled') return;

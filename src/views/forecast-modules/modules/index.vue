@@ -89,6 +89,7 @@ import { operateWidth } from '@/utils/operate-width';
 import { EMPTY_SYSTEM, type SystemParams } from '@/utils/module-params';
 import { operateProps } from '@/utils/operate-button';
 import { versionText } from '@/utils/version-label';
+import { joinClauses, joinList, labelled } from '@/utils/punctuation';
 
 const PAGE_CODE = 'forecast_module_manage';
 const { t } = useI18n();
@@ -800,7 +801,7 @@ function runPreview() {
 
 /** what a registered module still lacks, in words, for a tooltip or the notice of the form */
 function blockersText(codes?: string[] | null) {
-  return (codes ?? []).map(code => t(`page.forecast.modules.blocker_${code}`)).join('；');
+  return joinClauses((codes ?? []).map(code => t(`page.forecast.modules.blocker_${code}`)));
 }
 
 // ---- what a module needs before it can do anything: the person is guided to the few parameters to fill, not to a recommendation of the dashboard (a new module has no analysis to read)
@@ -851,7 +852,7 @@ async function copyFromModule() {
       groups: copyGroups.value
     });
     if (error || !data) return;
-    message.success(t('page.forecast.modules.copyDone', { groups: data.copied.join('、') || '-' }));
+    message.success(t('page.forecast.modules.copyDone', { groups: joinList(data.copied) || '-' }));
     // the form shows what the module has now (what was typed and not saved is replaced), and the list too
     const fresh = await fetchGetForecastModule(target.id);
     if (fresh.data) open(fresh.data);
@@ -1132,7 +1133,11 @@ async function runBatch(action: string) {
   if (error || !data) return;
   if (data.failed.length) {
     message.warning(
-      t('common.batchPartial', { done: data.done, failed: data.failed.length, reason: data.failed[0].error })
+      t('common.batchPartial', {
+        done: data.done,
+        failed: data.failed.length,
+        reason: reasonText(data.failed[0].error)
+      })
     );
   } else {
     message.success(t('common.batchDone', { done: data.done }));
@@ -1165,8 +1170,8 @@ function actionsWidth() {
 
 /** how the running state is judged: the states in their order, each with what it means */
 const stateHelp = () =>
-  `${t('page.moduleState.order')} ${MODULE_STATES.map(
-    state => `${t(`page.moduleState.state_${state}`)}：${t(`page.moduleState.stateShort_${state}`)}`
+  `${t('page.moduleState.order')} ${MODULE_STATES.map(state =>
+    labelled(t(`page.moduleState.state_${state}`), t(`page.moduleState.stateShort_${state}`))
   ).join(' ')}`;
 
 /**
@@ -1546,13 +1551,13 @@ onMounted(() => {
               </NButton>
             </div>
             <div v-if="copyResult" class="text-12px leading-20px">
-              <div>{{ t('page.forecast.modules.copyDone', { groups: copyResult.copied.join('、') || '-' }) }}</div>
+              <div>{{ t('page.forecast.modules.copyDone', { groups: joinList(copyResult.copied) || '-' }) }}</div>
               <div v-if="copyResult.skipped.length" class="font-medium">
                 {{ t('page.forecast.modules.copySkippedTitle') }}
               </div>
               <ul v-if="copyResult.skipped.length" class="m-0 pl-18px">
                 <li v-for="item in copyResult.skipped" :key="item.what">
-                  {{ item.what }}：{{ reasonText(item.reason) }}
+                  {{ labelled(item.what, reasonText(item.reason)) }}
                 </li>
               </ul>
             </div>

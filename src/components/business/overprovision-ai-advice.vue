@@ -7,6 +7,7 @@ import { fetchAssistantStatus, fetchEnableAiAdvice, fetchGetAiAdvice, fetchRunAi
 import { formatDateTime } from '@/utils/date';
 import { renderMiniMarkdown } from '@/utils/mini-markdown';
 import { looksLikeHtml, sanitizeAnswerHtml } from '@/utils/safe-html';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'OverprovisionAiAdvice' });
 
@@ -72,7 +73,7 @@ async function enable() {
   try {
     const { data, error } = await fetchEnableAiAdvice(locale.value === 'en-US' ? 'en' : 'zh');
     if (data) advice.value = data;
-    else window.$message?.error((error as any)?.response?.data?.msg || (error as any)?.message || '');
+    else window.$message?.error(reasonText((error as any)?.response?.data?.msg || (error as any)?.message));
     await runNow();
   } finally {
     busy.value = false;
@@ -83,7 +84,7 @@ async function runNow() {
   busy.value = true;
   try {
     const { error } = await fetchRunAiAdvice();
-    if (error) window.$message?.error((error as any)?.response?.data?.msg || (error as any)?.message || '');
+    if (error) window.$message?.error(reasonText((error as any)?.response?.data?.msg || (error as any)?.message));
     else window.$message?.success(p('adviceQueued'));
     await load(true);
     // the run is queued: until the first poll sees it running, ask again
@@ -144,7 +145,9 @@ onBeforeUnmount(stop);
       {{ ready === false ? problem || p('adviceNotReady') : p('adviceNone') }}
     </div>
     <div v-else-if="failed" class="advice-fail">
-      {{ p('adviceLastFailed', { at: formatDateTime(advice.last?.started_at), reason: advice.last?.error || '' }) }}
+      {{
+        p('adviceLastFailed', { at: formatDateTime(advice.last?.started_at), reason: reasonText(advice.last?.error) })
+      }}
       <template v-if="report">{{ p('adviceShowsBefore') }}</template>
     </div>
     <div v-else-if="!report && !running" class="advice-note">{{ p('adviceNoReport') }}</div>

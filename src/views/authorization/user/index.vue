@@ -48,6 +48,7 @@ import { onMounted } from 'vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateWidth } from '@/utils/operate-width';
+import { roleName } from '@/utils/seeded-text';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -263,7 +264,11 @@ const columnMap: Record<string, Partial<DataTableColumns<Api.System.User>[number
         {
           default: () =>
             row.roles?.map(r =>
-              h(NButton, { size: 'small', tertiary: true, type: 'primary', round: true }, { default: () => r.name })
+              h(
+                NButton,
+                { size: 'small', tertiary: true, type: 'primary', round: true },
+                { default: () => roleName(r) }
+              )
             )
         }
       );
@@ -758,7 +763,7 @@ onMounted(() => {
             <NCheckboxGroup v-model:value="userForm.role_ids">
               <NGrid :cols="2" :y-gap="8">
                 <NGi v-for="role in allRoles" :key="role.id">
-                  <NCheckbox :value="role.id" :label="role.name" />
+                  <NCheckbox :value="role.id" :label="roleName(role)" />
                 </NGi>
               </NGrid>
             </NCheckboxGroup>

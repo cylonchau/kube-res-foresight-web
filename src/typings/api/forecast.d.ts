@@ -740,6 +740,8 @@ declare namespace Api {
       enum?: string[];
       unit?: string;
       description: string;
+      /** the description in English of a built-in algorithm's parameter */
+      description_en?: string;
     }
 
     interface AlgorithmDefinition {
@@ -753,6 +755,11 @@ declare namespace Api {
       method?: string;
       complexity: string;
       min_history: string;
+      /** the same words in the other language, for the built-in algorithms */
+      description_en?: string;
+      method_en?: string;
+      complexity_zh?: string;
+      min_history_zh?: string;
       /** whether the algorithm reads the other sources it takes part in as covariates */
       covariates: boolean;
       params: ParamSpec[];

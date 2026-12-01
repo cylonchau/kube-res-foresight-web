@@ -21,6 +21,7 @@ import {
   requestSettings,
   shouldRetry
 } from './settings';
+import { reasonText } from '@/utils/reason';
 
 const isHttpProxy = import.meta.env.DEV && import.meta.env.VITE_HTTP_PROXY === 'Y';
 const { baseURL, otherBaseURL } = getServiceBaseURL(import.meta.env, isHttpProxy);
@@ -147,7 +148,7 @@ export const request = createFlatRequest(requestConfig, {
 
       window.$dialog?.error({
         title: $t('common.error'),
-        content: response.data.msg,
+        content: reasonText(response.data.msg),
         positiveText: $t('common.confirm'),
         maskClosable: false,
         closeOnEsc: false,
@@ -211,7 +212,7 @@ export const request = createFlatRequest(requestConfig, {
       // The backend's standard response envelope (pkg/app/query.Response) only ever
       // sends `msg`, never `message` — see pkg/app/query/code.go.
       const message = error.response?.data?.msg;
-      if (message) showErrorMsg(request.state, message);
+      if (message) showErrorMsg(request.state, reasonText(message));
       await authStore.resetStore();
       return;
     }
@@ -268,7 +269,7 @@ export const request = createFlatRequest(requestConfig, {
     if (!['50102', '50124'].includes(backendErrorCode)) {
       // a failure of the server carries its request id, so it can be looked up in the log
       const suffix = status && status >= 500 && requestId ? ` (${$t('common.requestId', { id: requestId })})` : '';
-      showErrorMsg(request.state, `${message}${suffix}`);
+      showErrorMsg(request.state, `${reasonText(message)}${suffix}`);
     }
   }
 });

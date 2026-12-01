@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { formatBytes, formatCores, formatPercent } from '@/utils/format';
 import { LOAD_COLORS, barPercent, capacityParts, loadColor } from '@/utils/load-profile';
+import { joinList } from '@/utils/punctuation';
 
 defineOptions({ name: 'OverprovisionLoadProfile' });
 
@@ -40,7 +41,7 @@ const peakRanges = computed(() => {
     }
   }
   close();
-  return out.join('、');
+  return joinList(out);
 });
 const busy = computed(() => props.profile.peak_hours.length > 0 && props.profile.peak > props.profile.normal);
 const worth = computed(() => busy.value && props.profile.saved >= 0.05);

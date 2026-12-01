@@ -8,6 +8,7 @@ import { renderMiniMarkdown } from '@/utils/mini-markdown';
 import { mailTitle } from '@/utils/mail-identity';
 import { hasComparisonTable, mailTables } from '@/utils/overprovision-ai';
 import { looksLikeHtml, sanitizeAnswerHtml } from '@/utils/safe-html';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'OverprovisionAiAssistant' });
 
@@ -122,7 +123,7 @@ async function sendMail() {
     if (data) window.$message?.success(p('aiMailSent', { to: (data.to ?? []).join(', ') }));
     else
       window.$message?.error(
-        p('aiMailFailed', { reason: (error as any)?.response?.data?.msg || (error as any)?.message || '' })
+        p('aiMailFailed', { reason: reasonText((error as any)?.response?.data?.msg || (error as any)?.message) })
       );
   } finally {
     sending.value = false;

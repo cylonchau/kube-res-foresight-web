@@ -29,6 +29,8 @@ import {
   fetchGetFormulaHelp,
   fetchUpdateAlgorithm
 } from '@/service/api';
+import { algorithmDescription, paramDescription } from '@/utils/algorithm-text';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'CustomAlgorithmForm' });
 
@@ -151,7 +153,7 @@ watch(show, async visible => {
     Object.assign(form, {
       id: row.id,
       category: row.category,
-      description: row.note || row.description,
+      description: row.note || algorithmDescription(row),
       formula: row.formula || '',
       min_samples: row.min_samples || 12,
       recursive: Boolean(row.recursive),
@@ -165,7 +167,7 @@ watch(show, async visible => {
       min: spec.min,
       max: spec.max,
       unit: spec.unit,
-      description: spec.description
+      description: paramDescription(spec)
     }));
     values.value = { ...row.values };
     await runCheck(true);
@@ -412,7 +414,7 @@ async function save() {
             {{ t('page.forecast.algorithms.formula.check') }}
           </NButton>
         </div>
-        <NAlert v-if="check && !check.ok" type="error" :show-icon="false">{{ check.error }}</NAlert>
+        <NAlert v-if="check && !check.ok" type="error" :show-icon="false">{{ reasonText(check.error) }}</NAlert>
         <div v-else-if="check?.ok" class="preview-ok">
           <NAlert type="success" :show-icon="false" class="mb-6px">
             {{ t('page.forecast.algorithms.formula.checkOk') }}

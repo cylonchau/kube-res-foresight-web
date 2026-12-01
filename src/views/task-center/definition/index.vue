@@ -27,6 +27,7 @@ import TableHeaderOperation from '@/components/advanced/table-header-operation.v
 import ExpandableDataTable from '@/components/advanced/expandable-data-table.vue';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { operateWidth } from '@/utils/operate-width';
+import { taskText } from '@/utils/seeded-text';
 
 const message = useMessage();
 const { t } = useI18n();
@@ -162,7 +163,7 @@ const columnMap: Record<string, any> = {
     resizable: true,
     ellipsis: { tooltip: true },
     render(row: any) {
-      return row.description || '-';
+      return taskText(row.description) || '-';
     }
   },
   params: {

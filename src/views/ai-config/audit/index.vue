@@ -27,6 +27,7 @@ import { renderMiniMarkdown } from '@/utils/mini-markdown';
 import { formatDateTime } from '@/utils/date';
 import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'AiConfigAudit' });
 
@@ -36,7 +37,7 @@ defineOptions({ name: 'AiConfigAudit' });
  * to read the whole conversation: the question, the answer, and the steps with what each tool returned.
  */
 const PAGE_CODE = 'ai_config_audit';
-const { t } = useI18n();
+const { t, te } = useI18n();
 const loading = ref(false);
 const rows = ref<Api.Assistant.AuditRow[]>([]);
 
@@ -131,6 +132,10 @@ function resetSearch() {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
 
+/** the page a question was asked from, named as the side menu names it */
+const pageName = (page?: string) =>
+  page && te(`route.${page}`) ? t(`route.${page}` as App.I18n.I18nKey) : page || '-';
+
 const columnMap: Record<string, any> = {
   id: { title: t('common.id'), key: 'id', width: 80, align: 'center' },
   created_at: {
@@ -159,7 +164,7 @@ const columnMap: Record<string, any> = {
     key: 'page',
     width: 200,
     ellipsis: { tooltip: true },
-    render: (row: Api.Assistant.AuditRow) => row.page || '-'
+    render: (row: Api.Assistant.AuditRow) => pageName(row.page)
   },
   model: { title: t('page.assistant.model'), key: 'model', width: 170, ellipsis: { tooltip: true } },
   tool_mode: {
@@ -253,7 +258,7 @@ const columnMap: Record<string, any> = {
     key: 'error',
     width: 260,
     ellipsis: { tooltip: true },
-    render: (row: Api.Assistant.AuditRow) => row.error || '-'
+    render: (row: Api.Assistant.AuditRow) => reasonText(row.error) || '-'
   }
 };
 
@@ -394,12 +399,12 @@ onMounted(() => {
         <div v-if="opened" class="audit-conversation">
           <div class="audit-meta">
             {{ opened.user_name || '-' }} · {{ formatDateTime(opened.created_at) }} · {{ opened.model }} ·
-            {{ opened.page || '-' }}
+            {{ pageName(opened.page) }}
           </div>
           <div class="audit-label">{{ t('page.assistant.audit.question') }}</div>
           <div class="audit-question">{{ opened.question || '-' }}</div>
           <div class="audit-label">{{ t('page.assistant.audit.answer') }}</div>
-          <div v-if="opened.error" class="audit-error">{{ opened.error }}</div>
+          <div v-if="opened.error" class="audit-error">{{ reasonText(opened.error) }}</div>
           <!-- eslint-disable-next-line vue/no-v-html -- escaped first: see utils/mini-markdown -->
           <div v-else-if="opened.answer" class="assistant-md" v-html="renderMiniMarkdown(opened.answer)"></div>
           <div v-else class="opacity-60">-</div>

@@ -44,6 +44,15 @@ import MetricLabel from '@/components/business/metric-label.vue';
 import { formatDecimal, formatPercent } from '@/utils/format';
 import { copyCell } from '@/utils/copy-cell';
 import { operateWidth } from '@/utils/operate-width';
+import {
+  algorithmComplexity,
+  algorithmDescription,
+  algorithmMethod,
+  algorithmMinHistory,
+  paramDescription,
+  unitWord
+} from '@/utils/algorithm-text';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'AlgorithmCenter' });
 
@@ -99,7 +108,11 @@ async function runBatch(action: string) {
   if (error || !data) return;
   if (data.failed.length) {
     message.warning(
-      t('common.batchPartial', { done: data.done, failed: data.failed.length, reason: data.failed[0].error })
+      t('common.batchPartial', {
+        done: data.done,
+        failed: data.failed.length,
+        reason: reasonText(data.failed[0].error)
+      })
     );
   } else {
     message.success(t('common.batchDone', { done: data.done }));
@@ -151,7 +164,7 @@ const columnMap: Record<string, any> = {
     key: 'minSamples',
     width: 110,
     align: 'center',
-    render: (row: Api.Forecast.Algorithm) => (row.custom ? String(row.min_samples ?? '-') : row.min_history)
+    render: (row: Api.Forecast.Algorithm) => (row.custom ? String(row.min_samples ?? '-') : algorithmMinHistory(row))
   },
   category: {
     // the tag says baseline for the two reference algorithms: the help says what that means
@@ -193,7 +206,7 @@ const columnMap: Record<string, any> = {
         disabled: 'default'
       } as const;
       const lines = [
-        rt.reason,
+        reasonText(rt.reason),
         rt.last_run_at
           ? t('page.forecast.algorithms.runtime.lastRun', { time: formatDateTime(rt.last_run_at), runs: rt.runs })
           : ''
@@ -246,21 +259,24 @@ const columnMap: Record<string, any> = {
     title: t('page.forecast.algorithms.columns.description'),
     key: 'description',
     minWidth: 320,
-    ellipsis: { tooltip: true }
+    ellipsis: { tooltip: true },
+    render: (row: Api.Forecast.Algorithm) => algorithmDescription(row)
   },
   complexity: {
     title: t('page.forecast.algorithms.columns.complexity'),
     key: 'complexity',
     width: 260,
     resizable: true,
-    ellipsis: { tooltip: true }
+    ellipsis: { tooltip: true },
+    render: (row: Api.Forecast.Algorithm) => algorithmComplexity(row)
   },
   min_history: {
     title: t('page.forecast.algorithms.columns.minHistory'),
     key: 'min_history',
     width: 260,
     resizable: true,
-    ellipsis: { tooltip: true }
+    ellipsis: { tooltip: true },
+    render: (row: Api.Forecast.Algorithm) => algorithmMinHistory(row)
   },
   updated_at: {
     title: t('common.updateTime'),
@@ -521,7 +537,7 @@ onMounted(() => {
       @update:show="value => !value && (editing = null)"
     >
       <div v-if="editing" class="max-h-70vh overflow-y-auto pr-8px">
-        <div class="mb-8px text-13px opacity-80">{{ editing.description }}</div>
+        <div class="mb-8px text-13px opacity-80">{{ algorithmDescription(editing) }}</div>
         <div class="mb-8px font-medium">{{ t('page.forecast.algorithms.sectionBasic') }}</div>
         <NForm :model="form" label-placement="top">
           <NFormItem>
@@ -648,19 +664,19 @@ onMounted(() => {
       <div v-if="detail" class="max-h-70vh overflow-y-auto pr-8px">
         <NDescriptions :column="1" label-placement="left" size="small" bordered>
           <NDescriptionsItem :label="t('page.forecast.algorithms.columns.description')">
-            {{ detail.description }}
+            {{ algorithmDescription(detail) }}
           </NDescriptionsItem>
           <NDescriptionsItem :label="t('page.forecast.algorithms.columns.complexity')">
-            {{ detail.complexity }}
+            {{ algorithmComplexity(detail) }}
           </NDescriptionsItem>
           <NDescriptionsItem :label="t('page.forecast.algorithms.columns.minHistory')">
-            {{ detail.min_history }}
+            {{ algorithmMinHistory(detail) }}
           </NDescriptionsItem>
           <NDescriptionsItem v-if="detail.base" :label="t('page.forecast.algorithms.impl.base')">
             {{ detail.base }}
           </NDescriptionsItem>
           <NDescriptionsItem v-if="detail.method" :label="t('page.forecast.algorithms.method')">
-            <div class="whitespace-pre-line leading-22px">{{ detail.method }}</div>
+            <div class="whitespace-pre-line leading-22px">{{ algorithmMethod(detail) }}</div>
           </NDescriptionsItem>
           <NDescriptionsItem v-if="detail.custom" :label="t('page.forecast.algorithms.formula.sectionFormula')">
             <code class="whitespace-pre-wrap break-all">{{ detail.formula }}</code>
@@ -674,7 +690,7 @@ onMounted(() => {
           <div v-for="spec in detail.params" :key="spec.name" class="card">
             <div class="card__head">
               <span class="font-medium">{{ spec.name }}</span>
-              <span v-if="spec.unit" class="text-12px opacity-60">({{ spec.unit }})</span>
+              <span v-if="spec.unit" class="text-12px opacity-60">({{ unitWord(spec.unit) }})</span>
               <NTag size="small" :bordered="false" :type="isDefault(spec) ? 'default' : 'info'">
                 {{
                   t(
@@ -698,7 +714,7 @@ onMounted(() => {
                     : `${spec.min ?? '-'} ~ ${spec.max ?? '-'}`
               }}
             </div>
-            <div class="card__meta">{{ spec.description }}</div>
+            <div class="card__meta">{{ paramDescription(spec) }}</div>
           </div>
         </div>
         <div v-else class="text-13px opacity-70">{{ t('page.forecast.algorithms.noParams') }}</div>
@@ -728,7 +744,7 @@ onMounted(() => {
                 <NTooltip v-for="d in item.dataset" :key="d.key">
                   <template #trigger>
                     <NTag size="small" :bordered="false" :type="d.enabled ? 'info' : 'default'">
-                      {{ d.name }} · {{ d.unit }} · {{ d.step_seconds }} s
+                      {{ d.name }} · {{ unitWord(d.unit) }} · {{ d.step_seconds }} {{ unitWord('s') }}
                     </NTag>
                   </template>
                   <div class="max-w-420px break-all font-mono text-12px">{{ d.mapping }}: {{ d.query }}</div>
@@ -797,7 +813,7 @@ onMounted(() => {
             trace.backtest
               ? `${formatDateTime(trace.backtest.at)} · ${t(trace.backtest.promoted ? 'page.forecast.evaluation.promoted' : 'page.forecast.algorithms.notPromoted')}${
                   trace.backtest.params_current ? '' : ' · ' + t('page.forecast.algorithms.backtestStale')
-                } · ${trace.backtest.reason}`
+                } · ${reasonText(trace.backtest.reason)}`
               : t('page.forecast.algorithms.traceNoBacktest')
           "
         />

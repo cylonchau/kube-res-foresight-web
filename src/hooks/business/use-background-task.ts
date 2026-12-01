@@ -5,6 +5,7 @@ import {
   fetchRetryAssistantAsyncTask
 } from '@/service/api/assistant';
 import { isOpenTask, watchAsyncTask } from '@/service/api/async-step';
+import { reasonText } from '@/utils/reason';
 
 export interface BackgroundState<R> {
   /** the last state of the task that was read */
@@ -22,7 +23,7 @@ type Submit<R> = () => Promise<{ data: Api.Assistant.AsyncTask<R> | null; error:
 /** the reason in a failed answer of the platform, else the message of the error */
 export function reasonOf(error: unknown) {
   const e = error as { response?: { data?: { msg?: string } }; message?: string } | null;
-  return e?.response?.data?.msg || e?.message || '';
+  return reasonText(e?.response?.data?.msg || e?.message);
 }
 
 /**

@@ -40,6 +40,7 @@ import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
 import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'AiConfigLlm' });
 
@@ -301,7 +302,10 @@ async function runTest() {
           : t('page.assistant.testOk', { ms: data.latency_ms })
       );
     } else {
-      message.error(`${t('page.assistant.testFailed')}: ${data.message}`, { duration: 8000, closable: true });
+      message.error(`${t('page.assistant.testFailed')}: ${reasonText(data.message)}`, {
+        duration: 8000,
+        closable: true
+      });
     }
   } finally {
     testing.value = false;

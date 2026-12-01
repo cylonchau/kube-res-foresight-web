@@ -5,6 +5,7 @@ type Step = 'collect' | 'predict' | 'run' | 'backtest' | 'evaluate' | 'score';
 
 import { isOpenState, watchTask } from '@/utils/task-watch';
 import type { WatchOptions, WatchResult } from '@/utils/task-watch';
+import { reasonText } from '@/utils/reason';
 
 export type { WatchOptions, WatchResult };
 
@@ -45,7 +46,7 @@ export async function runModuleStep<T>(
   if (!submitted.data) return { data: null, error: submitted.error };
   const { data, error } = await watchAsyncTask<T>(submitted.data.id, { signal, cancelOnAbort: true, onUpdate });
   if (error && (error as { code?: string }).code !== 'ERR_CANCELED' && (error as { task?: unknown }).task) {
-    window.$message?.error((error as Error).message);
+    window.$message?.error(reasonText((error as Error).message));
   }
   return { data, error };
 }

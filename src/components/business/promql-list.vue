@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'PromqlList' });
 
@@ -40,7 +41,7 @@ const sourceType = (source?: string) =>
         <span v-if="item.value" class="promql-value">= {{ item.value }}</span>
       </div>
       <pre class="promql-code">{{ item.query }}</pre>
-      <div v-if="item.error" class="promql-error">{{ item.error }}</div>
+      <div v-if="item.error" class="promql-error">{{ reasonText(item.error) }}</div>
     </div>
   </div>
 </template>

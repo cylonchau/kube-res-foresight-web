@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NFormItem, NInput, NInputNumber, NSelect, NSwitch } from 'naive-ui';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
+import { paramDescription, unitWord } from '@/utils/algorithm-text';
 
 defineOptions({ name: 'AlgorithmParamsEditor' });
 
@@ -40,13 +41,13 @@ const enumOptions = computed(() =>
       <template #label>
         <span class="inline-flex items-center gap-4px">
           <span :class="spec.required ? 'font-medium' : ''">{{ spec.name }}</span>
-          <span v-if="spec.unit" class="text-12px opacity-60">({{ spec.unit }})</span>
+          <span v-if="spec.unit" class="text-12px opacity-60">({{ unitWord(spec.unit) }})</span>
           <span v-if="spec.required" class="text-error">*</span>
           <IconTooltip icon="mdi-help-circle" placement="top">
             <div class="max-w-380px leading-22px">
               <div>
                 <span class="font-medium">{{ t('page.forecast.algorithms.paramMeaning') }}</span>
-                {{ spec.description }}
+                {{ paramDescription(spec) }}
               </div>
               <div v-if="te(`page.forecast.algorithms.paramHelp.${spec.name}.effect`)" class="mt-4px">
                 <span class="font-medium">{{ t('page.forecast.algorithms.paramEffect') }}</span>

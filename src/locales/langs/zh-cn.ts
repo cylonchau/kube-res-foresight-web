@@ -7,6 +7,10 @@ const local = {
     updateCancel: '稍后再说'
   },
   common: {
+    listSep: '、',
+    semicolon: '；',
+    colon: '：',
+    inParens: '（{text}）',
     requestTimeout:
       '请求等了 {seconds} 秒还没有完成，已停止等待（请求号 {id}）。数据量大的页面可以缩小时间范围，或稍后再试。',
     requestNetwork: '网络连接中断，没有连上平台（请求号 {id}）。请检查网络后重试。',
@@ -4726,7 +4730,7 @@ const local = {
         evaluation: '评估时间',
         evaluationLatest: '最新一次',
         allMetrics: '综合（全部资源）',
-        allResources: 'All resources',
+        allResources: '全部资源',
         historyCompare: '历史排名对比'
       },
       algorithmRuns: {
@@ -5582,6 +5586,8 @@ const local = {
       editValue: '修改参数值',
       categories: {
         auth: '登录与日志',
+        cluster: '集群与清单',
+        query: '资源查询与 Grafana',
         ui: '界面设置',
         notify: '通知推送',
         ldap: 'LDAP 认证',

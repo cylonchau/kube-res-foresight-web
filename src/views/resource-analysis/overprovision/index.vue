@@ -14,6 +14,7 @@ import { formatBytes, formatCores } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateProps } from '@/utils/operate-button';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'ForecastResultsOverprovision' });
 
@@ -56,7 +57,7 @@ async function loadModules() {
 
 function reasonOf(error: unknown) {
   const response = (error as any)?.response;
-  return response?.data?.msg || response?.data?.message || (error as any)?.message || '';
+  return reasonText(response?.data?.msg || response?.data?.message || (error as any)?.message);
 }
 
 /**
@@ -169,7 +170,7 @@ const figure = (row: Api.Forecast.Module, field: Field) => {
     : why.includes('has no k8s_')
       ? 'figureNoMetric'
       : 'figureFailed';
-  return h('span', { class: 'opacity-60', title: why }, p(kind));
+  return h('span', { class: 'opacity-60', title: reasonText(why) }, p(kind));
 };
 
 const figureColumn = (key: Field, title: string) => ({

@@ -46,6 +46,8 @@ import { formatDateTime } from '@/utils/date';
 import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateProps } from '@/utils/operate-button';
+import { reasonText } from '@/utils/reason';
+import { taskText } from '@/utils/seeded-text';
 
 defineOptions({ name: 'AiConfigTask' });
 
@@ -289,7 +291,15 @@ const when = (value: string | null) => (value ? formatDateTime(value) : '-');
 const columnMap: Record<string, any> = {
   __selection__: { type: 'selection', width: 42, minWidth: 42 },
   id: { title: t('common.id'), key: 'id', width: 70, align: 'center' },
-  name: { title: t('page.assistant.name'), key: 'name', width: 190, resizable: true, ellipsis: { tooltip: true } },
+  name: {
+    title: t('page.assistant.name'),
+    key: 'name',
+    width: 190,
+    resizable: true,
+    ellipsis: { tooltip: true },
+    // a task the platform made itself is named in the language of the page
+    render: (row: Api.Assistant.TaskRow) => taskText(row.name)
+  },
   owner_name: { title: t('page.assistant.task.owner'), key: 'owner_name', width: 120, resizable: true },
   schedule: {
     title: t('page.assistant.task.schedule'),
@@ -550,7 +560,7 @@ onMounted(() => {
             <div class="w-full">
               <NInput v-model:value="form.schedule" :placeholder="t('page.assistant.task.schedulePlaceholder')" />
               <div v-if="preview" class="mt-6px text-12px leading-20px">
-                <span v-if="preview.error" class="text-error">{{ preview.error }}</span>
+                <span v-if="preview.error" class="text-error">{{ reasonText(preview.error) }}</span>
                 <span v-else class="opacity-70">
                   {{ t('page.assistant.task.nextTimes') }} ({{ preview.time_zone }}):
                   {{ preview.next.map(item => formatDateTime(item)).join(' · ') }}
@@ -638,7 +648,7 @@ onMounted(() => {
                 </NSpace>
               </template>
               <div class="run-detail">
-                <div v-if="run.error" class="text-error mb-8px">{{ run.error }}</div>
+                <div v-if="run.error" class="text-error mb-8px">{{ reasonText(run.error) }}</div>
                 <div class="mb-8px opacity-70">
                   {{ t('page.assistant.task.finishedAt') }}: {{ when(run.finished_at) }}
                   <template v-if="run.delivered.length">

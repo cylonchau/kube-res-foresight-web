@@ -28,6 +28,8 @@ import ExpandableDataTable from '@/components/advanced/expandable-data-table.vue
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { useTableSort } from '@/hooks/business/use-table-sort';
 import { operateWidth } from '@/utils/operate-width';
+import { reasonText } from '@/utils/reason';
+import { taskText } from '@/utils/seeded-text';
 
 const { t } = useI18n();
 const { loading, startLoading, endLoading } = useLoading(false);
@@ -157,7 +159,9 @@ const columnMap: Record<string, any> = {
     width: 150,
     align: 'center',
     resizable: true,
-    sorter: true
+    sorter: true,
+    // the name of a scheduled run is the description of its task, that of a step says the step and what it works on
+    render: (row: Api.System.Job) => reasonText(taskText(row.target_name)) || '-'
   },
   status: {
     title: t('page.job.columns.status'),
@@ -222,7 +226,7 @@ const columnMap: Record<string, any> = {
     align: 'left',
     resizable: true,
     render(row: Api.System.Job) {
-      const result = row.result || '-';
+      const result = reasonText(row.result) || '-';
       return h(
         NButton,
         {

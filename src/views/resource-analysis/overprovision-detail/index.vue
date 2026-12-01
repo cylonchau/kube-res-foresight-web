@@ -19,6 +19,7 @@ import { type ApplyCaliber, type ApplyScheme } from '@/utils/overprovision-apply
 import { progressParams } from '@/utils/pending-text';
 import { DEFAULT_WINDOW_LABEL, rangeOfLabel, windowOf } from '@/utils/overprovision-window';
 import { grafanaUrl } from '@/utils/resource-links';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'ForecastResultsOverprovisionDetail' });
 
@@ -59,7 +60,7 @@ const basisOptions = computed(() => [
 
 function reasonOf(error: unknown) {
   const response = (error as any)?.response;
-  return response?.data?.msg || response?.data?.message || (error as any)?.message || '';
+  return reasonText(response?.data?.msg || response?.data?.message || (error as any)?.message);
 }
 
 /** the recommendations put in the module (its parameters change, so the analysis is read again) */

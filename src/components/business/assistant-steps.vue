@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { NSpin } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'AssistantSteps' });
 
@@ -51,7 +52,7 @@ function pretty(result?: string) {
         <span class="assistant-step-args">{{ summary(step.arguments) }}</span>
       </summary>
       <div class="assistant-step-body">
-        <div v-if="step.error" class="assistant-step-error">{{ step.error }}</div>
+        <div v-if="step.error" class="assistant-step-error">{{ reasonText(step.error) }}</div>
         <pre v-if="step.result" class="assistant-step-result">{{ pretty(step.result) }}</pre>
         <div v-else-if="!step.running && !step.error" class="opacity-60">{{ t('page.assistant.stepNoResult') }}</div>
       </div>

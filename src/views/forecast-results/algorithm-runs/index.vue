@@ -14,6 +14,7 @@ import { formatPercent } from '@/utils/format';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'ForecastAlgorithmRuns' });
 
@@ -170,10 +171,10 @@ const cfg = useTableColumnConfig({
                       h(NTag, { size: 'tiny', bordered: false, type: statusType(item.status) }, () =>
                         t(`page.forecast.runs.status_${item.status}`)
                       ),
-                      h('span', { class: 'reason-line__text' }, item.reason),
+                      h('span', { class: 'reason-line__text' }, reasonText(item.reason)),
                       h('span', { class: 'reason-line__count' }, t('page.forecast.runs.times', { count: item.count }))
                     ]),
-                  default: () => item.reason
+                  default: () => reasonText(item.reason)
                 })
               )
             )

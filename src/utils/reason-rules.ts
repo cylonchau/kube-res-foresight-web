@@ -4,6 +4,8 @@
  */
 import { formatDateTime } from './date.ts';
 import { formatBytes, formatCpuMilli, formatMemoryBytes } from './format.ts';
+import { templateTranslator } from './message-match.ts';
+import { MESSAGE_TEMPLATES } from './message-templates.ts';
 
 const CONSTRAINT: Record<string, string> = {
   throughput: '请求量',
@@ -152,7 +154,7 @@ const RULES: Rule[] = [
   [/^no recommendation has been made yet$/, () => '还没有生成推荐'],
   // why a calculation of the recommendation mode is not certain, or did not come (see ruleRowOf and RuleStatusOf in the backend)
   [/^(.*?); the last cycle failed: (.*)$/, m => `${translateReason(m[1])}；最近一个周期失败：${translateReason(m[2])}`],
-  [/^the data source did not answer the usage metrics: (.*)$/, m => `数据源没有返回用量指标：${m[1]}`],
+  [/^the data source did not answer the usage metrics: (.*)$/, m => `数据源没有返回用量指标：${translateReason(m[1])}`],
   [
     /^the metrics gave no use of the CPU or the memory to calculate from: (.*)$/,
     m => `指标没有给出可用于计算的 CPU、内存用量：${translateReason(m[1])}`
@@ -424,8 +426,8 @@ const RULES: Rule[] = [
     /^the module is (CPU-intensive|memory-intensive|GPU-intensive|balanced): the node pool "(.+)" is of that type(?: and (\d+) node\(s\) of the cluster carry its labels)?$/,
     m => `模块是${CLASS[m[1]]}：节点池「${m[2]}」同类型${m[3] ? `，本集群有 ${m[3]} 个节点带它的标签` : ''}`
   ],
-  [/^the resource class could not be read: (.*)$/, m => `资源类型读取失败：${m[1]}`],
-  [/^the node pools could not be read: (.*)$/, m => `节点池读取失败：${m[1]}`],
+  [/^the resource class could not be read: (.*)$/, m => `资源类型读取失败：${translateReason(m[1])}`],
+  [/^the node pools could not be read: (.*)$/, m => `节点池读取失败：${translateReason(m[1])}`],
   // ---- looking ahead
   [/^(\S+) of (\d+) measured ready times$/, m => `${m[2]} 次就绪耗时的 ${m[1]}`],
   [
@@ -495,7 +497,7 @@ const RULES: Rule[] = [
   ],
   // ---- choosing an algorithm
   [/^eligible$/, () => '可用'],
-  [/^invalid instance: (.*)$/, m => `算法配置无效：${m[1]}`],
+  [/^invalid instance: (.*)$/, m => `算法配置无效：${translateReason(m[1])}`],
   [/^stale prediction made (\S+) ago \(ttl (\S+)\)$/, m => `预测已过期：${m[1]} 前生成（有效期 ${m[2]}）`],
   [/^no collected history$/, () => '没有已采集的历史'],
   [/^no samples in the last (\d+) hours$/, m => `最近 ${m[1]} 小时没有样本`],
@@ -535,7 +537,7 @@ const RULES: Rule[] = [
     m => `推荐模式：${translateReason(m[1])}；保持工作负载原值`
   ],
   [/^the calculation gave no figure for it$/, () => '计算没有给出这一项'],
-  [/^the calculation could not be read: (.*)$/, m => `计算结果读取失败：${m[1]}`],
+  [/^the calculation could not be read: (.*)$/, m => `计算结果读取失败：${translateReason(m[1])}`],
   [/^no calculation of the fixed formula has been made for the module yet$/, () => '还没有为这个模块计算过'],
   [
     /^the newest calculation of the fixed formula is (\S+) old, older than (\S+)$/,
@@ -753,12 +755,15 @@ const RULES: Rule[] = [
   [/^(cpu|memory): (.*)$/, m => `${METRIC[m[1]]}：${translateReason(m[2])}`]
 ];
 
+// what stood in a message is itself translated when it is a message (a wrapped error); a short one ("%s: %w") is left to the rules above
+const fromTemplates = templateTranslator(MESSAGE_TEMPLATES, captured => translateReason(captured));
+
 function translateWhole(text: string): string | null {
   for (const [pattern, translate] of RULES) {
     const match = text.match(pattern);
     if (match) return translate(match);
   }
-  return null;
+  return fromTemplates(text);
 }
 
 export function translateReason(text: string | null | undefined): string {

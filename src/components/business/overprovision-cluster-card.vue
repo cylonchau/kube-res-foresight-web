@@ -9,6 +9,7 @@ import HelpLabel from '@/components/common/help-label.vue';
 import { fetchGetOverprovisionCluster } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
 import { formatBytes, formatCores, formatPercent } from '@/utils/format';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'OverprovisionClusterCard' });
 
@@ -52,7 +53,7 @@ async function load(force = false) {
     cluster.value = null;
     const response = (error as any)?.response;
     failure.value =
-      response?.data?.msg || response?.data?.message || (error as any)?.message || p('clusterUnavailable');
+      reasonText(response?.data?.msg || response?.data?.message || (error as any)?.message) || p('clusterUnavailable');
   }
 }
 
@@ -66,7 +67,7 @@ watch(
 );
 
 /** a reason the cluster is not read: the message of the platform, and the way to the page where it is set up */
-const unreadable = computed(() => cluster.value?.reason || failure.value);
+const unreadable = computed(() => reasonText(cluster.value?.reason) || failure.value);
 const goSetup = () => router.push({ path: '/datasource/metric-mappings' });
 
 interface Meter {
@@ -139,7 +140,7 @@ const queryItems = computed<PromqlItem[]>(() =>
       query: q.query,
       source: q.source,
       mapping: q.mapping,
-      error: q.error,
+      error: reasonText(q.error) || undefined,
       value:
         q.value === undefined || q.value === null
           ? undefined

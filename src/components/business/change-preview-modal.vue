@@ -379,7 +379,7 @@ watch(() => t('page.forecast.preview.seriesNeed'), draw);
       <div class="mt-4px flex flex-wrap items-center gap-8px text-12px opacity-75">
         <span v-if="waitingToRetry">
           {{ t('page.forecast.preview.waitingRetry', { n: task.attempts, max: task.max_attempts }) }}
-          <template v-if="task.error">: {{ task.error }}</template>
+          <template v-if="task.error">: {{ reasonText(task.error) }}</template>
         </span>
         <span v-else-if="task.status === 'queued'">{{ t('page.forecast.preview.queued') }}</span>
         <span v-else>{{ stageLabel(task.stage) || t('page.forecast.preview.running') }}</span>

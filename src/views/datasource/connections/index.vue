@@ -39,6 +39,7 @@ import {
 import { formatDateTime } from '@/utils/date';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateWidth } from '@/utils/operate-width';
+import { reasonText } from '@/utils/reason';
 
 const PAGE_CODE = 'datasource_manage';
 const { t } = useI18n();
@@ -235,7 +236,7 @@ async function runTest(row: Api.Datasource.Datasource) {
     if (data.status === 'ok') {
       message.success(t('page.datasource.connections.testOk', { ms: data.latency_ms }));
     } else {
-      message.error(`${t('page.datasource.connections.testFailed')}: ${data.error}`);
+      message.error(`${t('page.datasource.connections.testFailed')}: ${reasonText(data.error)}`);
     }
     await load();
   } finally {
@@ -250,7 +251,7 @@ function renderStatus(row: Api.Datasource.Datasource) {
     { default: () => t(`page.datasource.connections.status_${row.status}`) }
   );
   if (row.status !== 'error' || !row.last_error) return tag;
-  return h(NTooltip, null, { trigger: () => tag, default: () => row.last_error });
+  return h(NTooltip, null, { trigger: () => tag, default: () => reasonText(row.last_error) });
 }
 
 const columnMap: Record<string, any> = {

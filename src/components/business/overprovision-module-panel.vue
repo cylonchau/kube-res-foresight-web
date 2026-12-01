@@ -30,6 +30,7 @@ import { type FormulaLine, recommendationLines } from '@/utils/formula';
 import { formatBytes, formatCores, formatDecimal, formatPercent } from '@/utils/format';
 import { type Level, directionLevel, replicaDeltaParts, replicaView } from '@/utils/overprovision-replicas';
 import { adjustmentOf, adjustmentText, shareText } from '@/utils/overprovision-verdict';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'OverprovisionModulePanel' });
 
@@ -112,7 +113,7 @@ const oomWorkingSet = computed(() => {
 function whyMissing(kind: string) {
   const query = props.detail?.queries.find(item => item.kind === kind);
   if (!query) return p('metricNotSetUp', { kind });
-  return query.error || undefined;
+  return reasonText(query.error) || undefined;
 }
 
 /** the share of the request that is used, as a figure that stays readable: above 200% it says so instead of a number of thousands */
@@ -159,7 +160,7 @@ const wall = computed<WallCard[]>(() => {
     label: p('oomCount'),
     help: p('oomCountHelp'),
     value: oomKills.value === null ? '-' : formatDecimal(oomKills.value, 0),
-    sub: oomKills.value === null ? oomSource.value?.error || p('oomNoSource') : undefined,
+    sub: oomKills.value === null ? reasonText(oomSource.value?.error) || p('oomNoSource') : undefined,
     level: oomKills.value === null ? 'neutral' : oomKills.value > 0 ? 'danger' : 'good'
   });
   const oom = d.oom;
@@ -930,11 +931,11 @@ const promItems = computed<PromqlItem[]>(() =>
       value:
         [
           q.points ? `${p('queryPoints', { step: q.step, n: q.points })}${q.per ? ` · ${p(`per_${q.per}`)}` : ''}` : '',
-          q.note ? `⚠ ${q.note}` : ''
+          q.note ? `⚠ ${reasonText(q.note)}` : ''
         ]
           .filter(Boolean)
           .join(' · ') || undefined,
-      error: q.error
+      error: reasonText(q.error) || undefined
     }))
 );
 const skipped = computed(() => props.detail?.skipped ?? 0);

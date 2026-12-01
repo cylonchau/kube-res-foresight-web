@@ -16,6 +16,7 @@ import { axisTimeLabel, formatDateTime } from '@/utils/date';
 import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { reasonText } from '@/utils/reason';
+import { inParens } from '@/utils/punctuation';
 
 defineOptions({ name: 'Dashboard' });
 
@@ -242,7 +243,9 @@ const columnMap = {
     minWidth: 200,
     ellipsis: { tooltip: true },
     render: (row: Api.Forecast.DashboardModule) =>
-      row.last_error ? `${reasonText(row.last_error)}（${p('failuresInRow', { n: row.consecutive_failures })}）` : '-'
+      row.last_error
+        ? `${reasonText(row.last_error)}${inParens(p('failuresInRow', { n: row.consecutive_failures }))}`
+        : '-'
   },
   operate: {
     title: t('common.operate'),

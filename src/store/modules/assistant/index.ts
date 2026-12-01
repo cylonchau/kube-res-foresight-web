@@ -18,6 +18,7 @@ import { router } from '@/router';
 import { $t } from '@/locales';
 import { pageContextOf } from '@/utils/assistant-context';
 import { useAppStore } from '../app';
+import { reasonText } from '@/utils/reason';
 
 /** one message of the conversation as it is shown */
 export interface ChatMessage {
@@ -102,8 +103,8 @@ export function skillTitle(skill: Api.Assistant.Skill) {
 /** the hint of what is typed after a command: " <module>", " [module]", " <text>" ... */
 export function argHint(skill: Api.Assistant.Skill) {
   if (!skill.arg) return '';
-  const word =
-    skill.arg_hint || $t(skill.arg.startsWith('module') ? 'page.assistant.argModule' : 'page.assistant.argText');
+  const own = skill.builtin ? '' : skill.arg_hint;
+  const word = own || $t(skill.arg.startsWith('module') ? 'page.assistant.argModule' : 'page.assistant.argText');
   return skill.arg.endsWith('?') ? ` [${word}]` : ` <${word}>`;
 }
 
@@ -192,7 +193,9 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
 
   /** the failure of a request, in the words of the server when it gave some */
   function reasonOf(error: unknown) {
-    return (error as any)?.response?.data?.msg || (error as any)?.message || $t('page.assistant.failedUnknown');
+    return (
+      reasonText((error as any)?.response?.data?.msg || (error as any)?.message) || $t('page.assistant.failedUnknown')
+    );
   }
 
   /** the stored conversation the question is asked in: the open one, or a new one made now; 0 with the reason when it could not be made */

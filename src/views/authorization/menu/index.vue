@@ -26,8 +26,9 @@ import TableHeaderOperation from '@/components/advanced/table-header-operation.v
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetMenus, fetchCreateMenu, fetchUpdateMenu, fetchDeleteMenu } from '@/service/api/menu';
 import { operateWidth } from '@/utils/operate-width';
+import { permissionName } from '@/utils/permission-name';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const message = useMessage();
 
 const loading = ref(false);
@@ -172,7 +173,7 @@ const parentOptions = computed(() => {
       .map(n => {
         const filteredChildren = n.children ? filterTree(n.children) : [];
         return {
-          label: n.name,
+          label: permissionName(n, n.name, { t, te }),
           key: n.id,
           children: filteredChildren.length > 0 ? filteredChildren : undefined
         };
@@ -207,7 +208,7 @@ const columns = computed(() => [
       if (row.icon) {
         items.push(h(SvgIcon, { icon: row.icon, class: 'mr-2 text-16px inline-block align-middle' }));
       }
-      items.push(h('span', { class: 'align-middle' }, row.name));
+      items.push(h('span', { class: 'align-middle' }, permissionName(row, row.name, { t, te })));
       return h('div', { class: 'inline-flex items-center' }, items);
     }
   },

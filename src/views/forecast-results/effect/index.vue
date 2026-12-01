@@ -14,6 +14,7 @@ import { fetchGetModuleEffectReport } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
 import { decisionModeOf } from '@/utils/decision-mode';
 import { formatDecimal, formatPercent } from '@/utils/format';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'ForecastEffect' });
 
@@ -83,10 +84,10 @@ async function loadPart(part: Part) {
     state[part] = 'done';
   } else {
     state[part] = 'failed';
-    failure[part] =
+    failure[part] = reasonText(
       (error as { response?: { data?: { msg?: string } }; message?: string } | null)?.response?.data?.msg ||
-      (error as Error | null)?.message ||
-      '';
+        (error as Error | null)?.message
+    );
   }
 }
 
@@ -213,7 +214,7 @@ const sections = computed<Section[]>(() => {
           cells: r.delay.indicators.map(item => ({
             key: item.key,
             label: t(`page.forecast.delay.indicator_${item.key}`, { p: percentName(item.percentile) }),
-            help: item.note,
+            help: reasonText(item.note),
             value:
               item.verdict === 'insufficient'
                 ? t('page.forecast.delay.insufficient', { n: item.samples })
@@ -541,7 +542,7 @@ function indicatorFigure(item: Api.Forecast.DelayIndicator, value: number) {
             <div v-for="group in section.groups" :key="group.key" class="mb-6px">
               <div v-if="group.title || group.note" class="mb-4px text-12px opacity-70">
                 <span v-if="group.title" class="mr-8px font-medium">{{ group.title }}</span>
-                <span v-if="group.note">{{ group.note }}</span>
+                <span v-if="group.note">{{ reasonText(group.note) }}</span>
               </div>
               <div class="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-16px gap-y-8px">
                 <div v-for="cell in group.cells" :key="cell.key" class="effect-cell">

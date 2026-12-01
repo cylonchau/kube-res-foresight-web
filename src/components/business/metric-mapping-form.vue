@@ -14,6 +14,8 @@ import {
   fetchGetMetricPresets,
   fetchUpdateMetricMapping
 } from '@/service/api/datasource';
+import { unitWord } from '@/utils/algorithm-text';
+import { inParens } from '@/utils/punctuation';
 
 defineOptions({ name: 'MetricTemplateForm' });
 
@@ -78,7 +80,7 @@ const metricOptions = computed(() =>
   catalog.value.metrics
     .filter(item => item.scope === form.scope)
     .map(item => ({
-      label: `${t(`page.datasource.mappings.metric_${item.metric}`)} (${item.unit})`,
+      label: `${t(`page.datasource.mappings.metric_${item.metric}`)}${inParens(unitWord(item.unit))}`,
       value: item.metric
     }))
 );
@@ -249,7 +251,7 @@ watch(show, async visible => {
             v-model:value="form.unit"
             :placeholder="t('page.monitoring.datasets.unitPlaceholder')"
           />
-          <NInput v-else :value="kindUnit" readonly />
+          <NInput v-else :value="unitWord(kindUnit)" readonly />
         </NFormItem>
         <NFormItem>
           <template #label>

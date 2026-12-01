@@ -13,6 +13,7 @@ import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
 import { reasonText } from '@/utils/reason';
 import { versionText } from '@/utils/version-label';
+import { joinClauses } from '@/utils/punctuation';
 
 defineOptions({ name: 'SnapshotHistoryModal' });
 
@@ -97,7 +98,7 @@ function outcomeText(item: Api.Forecast.Snapshot) {
   if (o.Held && item.state === 'pending') parts.push(t('page.forecast.snapshots.outcomeHeld', { held: o.Held }));
   if (!parts.length)
     parts.push(t(`page.forecast.snapshots.outcome${item.state[0].toUpperCase()}${item.state.slice(1)}`));
-  return parts.join('；');
+  return joinClauses(parts);
 }
 
 const valueOrOriginal = (set: boolean, text: string) => (set ? text : t('page.forecast.recommendations.keepOriginal'));

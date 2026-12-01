@@ -192,6 +192,8 @@ declare namespace Api {
       target_type: string;
       /** target id */
       target_id: number;
+      /** the target named as it was when the run was queued */
+      target_name?: string;
       /** status: pending | running | success | failed */
       status: string;
       /** scheduled time */

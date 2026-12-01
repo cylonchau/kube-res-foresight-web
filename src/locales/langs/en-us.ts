@@ -7,6 +7,10 @@ const local = {
     updateCancel: 'Later'
   },
   common: {
+    listSep: ', ',
+    semicolon: '; ',
+    colon: ': ',
+    inParens: ' ({text})',
     requestTimeout:
       'The request did not finish in {seconds} seconds and is no longer waited for (request {id}). For a page with a lot of data, narrow the time range, or try again later.',
     requestNetwork:
@@ -5883,6 +5887,8 @@ const local = {
       editValue: 'Edit Parameter Value',
       categories: {
         auth: 'Sign-in and logs',
+        cluster: 'Cluster and inventory',
+        query: 'Resource queries and Grafana',
         ui: 'Interface',
         notify: 'Notifications',
         ldap: 'LDAP sign-in',

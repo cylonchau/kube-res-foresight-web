@@ -5,6 +5,7 @@ import { NCheckbox, NCheckboxGroup, NDescriptions, NDescriptionsItem, NModal, NS
 import { useI18n } from 'vue-i18n';
 import { formatDecimal, formatMetric, formatPercent } from '@/utils/format';
 import { formatDateTime } from '@/utils/date';
+import { unitWord } from '@/utils/algorithm-text';
 
 defineOptions({ name: 'EvaluationDetail' });
 
@@ -58,7 +59,7 @@ const results = computed(() => {
           {{ formatDateTime(evaluation.prediction_time) }}
         </NDescriptionsItem>
         <NDescriptionsItem :label="t('page.forecast.evaluation.points')">{{ evaluation.points }}</NDescriptionsItem>
-        <NDescriptionsItem :label="t('page.forecast.evalMetric.unit')">{{ unit || '-' }}</NDescriptionsItem>
+        <NDescriptionsItem :label="t('page.forecast.evalMetric.unit')">{{ unitWord(unit) || '-' }}</NDescriptionsItem>
       </NDescriptions>
       <div class="mb-6px mt-12px font-medium">{{ t('page.forecast.evalMetric.choose') }}</div>
       <NCheckboxGroup v-model:value="picked">

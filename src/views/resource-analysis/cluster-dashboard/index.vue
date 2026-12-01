@@ -11,6 +11,8 @@ import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetGrafanaSettings, fetchGetOverprovisionClusters } from '@/service/api';
 import { operateWidth } from '@/utils/operate-width';
 import { grafanaUrl } from '@/utils/resource-links';
+import { joinList } from '@/utils/punctuation';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'ForecastResultsClusterDashboard' });
 
@@ -35,7 +37,7 @@ const grafana = ref<Api.Grafana.Settings | null>(null);
 
 function reasonOf(error: unknown) {
   const response = (error as any)?.response;
-  return response?.data?.msg || response?.data?.message || (error as any)?.message || '';
+  return reasonText(response?.data?.msg || response?.data?.message || (error as any)?.message);
 }
 
 async function load() {
@@ -98,7 +100,7 @@ const columnMap: Record<string, any> = {
     minWidth: 260,
     ellipsis: { tooltip: true },
     render: (row: Api.Overprovision.ClusterEntry) =>
-      row.missing.length ? row.missing.map(kind => t(`page.datasource.mappings.metric_${kind}`)).join('、') : '-'
+      row.missing.length ? joinList(row.missing.map(kind => t(`page.datasource.mappings.metric_${kind}`))) : '-'
   },
   operate: {
     title: t('common.operate'),

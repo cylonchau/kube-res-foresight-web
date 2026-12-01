@@ -28,6 +28,7 @@ import TableHeaderOperation from '@/components/advanced/table-header-operation.v
 import ExpandableDataTable from '@/components/advanced/expandable-data-table.vue';
 import { refreshDefaultVisibleColumnCount, useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { operateWidth } from '@/utils/operate-width';
+import { roleName } from '@/utils/seeded-text';
 
 const message = useMessage();
 const { t, locale } = useI18n();
@@ -338,7 +339,9 @@ const LDAP_MAPPINGS = 'ldap.group_role_mappings';
 const roles = ref<Api.System.Role[]>([]);
 const roleOptions = computed(() => [
   { label: t('page.ldap.noDefaultRole'), value: '' },
-  ...roles.value.filter(role => role.status).map(role => ({ label: `${role.name} (${role.code})`, value: role.code }))
+  ...roles.value
+    .filter(role => role.status)
+    .map(role => ({ label: `${roleName(role)} (${role.code})`, value: role.code }))
 ]);
 const roleCodes = computed(() =>
   roleOptions.value

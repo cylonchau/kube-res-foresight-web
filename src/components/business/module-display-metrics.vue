@@ -11,6 +11,7 @@ import {
   fetchGetModuleSources,
   fetchUpdateModuleSource
 } from '@/service/api';
+import { inParens } from '@/utils/punctuation';
 
 /**
  * The display metrics of a module: the Requests and the Limits of its Pods. They are only shown (the resource dashboard, the history data and the charts), so a
@@ -226,7 +227,7 @@ defineExpose({ load, save, problem, bind });
     <div v-for="role in roles" :key="role.kind" class="display-grid display-row">
       <span class="font-medium">
         {{ role.label }}
-        <span class="font-normal opacity-60">（{{ role.tag }}）</span>
+        <span class="font-normal opacity-60">{{ inParens(role.tag) }}</span>
       </span>
       <NSelect
         v-model:value="role.mappingId"

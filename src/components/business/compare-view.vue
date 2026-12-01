@@ -34,6 +34,7 @@ import { formatMetric, formatPercent } from '@/utils/format';
 import { decisionModeOf } from '@/utils/decision-mode';
 import { ruleCurves } from '@/utils/recommendation-mode';
 import { reasonText } from '@/utils/reason';
+import { joinClauses } from '@/utils/punctuation';
 
 defineOptions({ name: 'CompareView' });
 
@@ -120,7 +121,7 @@ let asked: Asked | null = null;
 
 function failureOf(error: unknown) {
   const e = error as { response?: { data?: { msg?: string } }; message?: string } | null;
-  return e?.response?.data?.msg || e?.message || '';
+  return reasonText(e?.response?.data?.msg || e?.message);
 }
 
 /**
@@ -301,7 +302,7 @@ const replicasNote = computed(() => {
   const hasForecast = c.algorithms.some(a => a.points.length);
   const hasPredicted = c.algorithms.some(a => a.points.some(p => p.replicas !== null && p.replicas !== undefined));
   if (hasForecast && !hasPredicted && c.replica_basis) notes.push(reasonText(c.replica_basis));
-  return notes.filter(Boolean).join('；');
+  return joinClauses(notes.filter(Boolean));
 });
 
 // ---- every enabled algorithm with its state: the ones without a forecast in the range say why
@@ -341,7 +342,7 @@ const errorRows = computed<ErrorRow[]>(() => {
         mae: null,
         wape: null,
         bias: null,
-        reason: hasForecast ? t('page.forecast.compare.noActualYet') : item.reason
+        reason: hasForecast ? t('page.forecast.compare.noActualYet') : reasonText(item.reason)
       };
     }
     const abs = list.reduce((sum, r) => sum + Math.abs(r.error!), 0);

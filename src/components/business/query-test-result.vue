@@ -9,6 +9,7 @@ import { fetchTestMetricQuery } from '@/service/api';
 import { valueAxisFor } from '@/utils/chart-axis';
 import { formatMetric } from '@/utils/format';
 import { gapPairs, withBreaks } from '@/utils/series-gaps';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'QueryTestResult' });
 
@@ -208,7 +209,7 @@ defineExpose({ run });
       :show-icon="false"
       class="mb-8px"
     >
-      <div class="whitespace-pre-wrap break-all">{{ result.error }}</div>
+      <div class="whitespace-pre-wrap break-all">{{ reasonText(result.error) }}</div>
     </NAlert>
     <div v-if="result?.rendered" class="mb-8px break-all font-mono text-12px opacity-70">{{ result.rendered }}</div>
     <div v-show="result?.ok" ref="domRef" :style="{ height: `${height}px` }" class="w-full"></div>

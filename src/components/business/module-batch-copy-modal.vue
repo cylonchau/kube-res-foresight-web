@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { NAlert, NButton, NCheckbox, NCheckboxGroup, NModal, NSelect, NSpace, useMessage } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { fetchBatchCopyModuleConfig, fetchGetForecastModules } from '@/service/api';
+import { joinList } from '@/utils/punctuation';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'ModuleBatchCopyModal' });
 
@@ -85,18 +87,18 @@ function groupText(name: string) {
 
 /** what a row says: the groups that were taken and what was left, or the reason the module was refused (why each was left is in the hover) */
 function resultText(row: Api.Forecast.BatchCopyRow) {
-  if (!row.ok) return row.error || '-';
+  if (!row.ok) return reasonText(row.error) || '-';
   const taken = (row.result?.copied ?? []).map(groupText);
   const left = row.result?.skipped ?? [];
-  const parts = [t('page.forecast.modules.batchCopyOk', { groups: taken.join('、') || '-' })];
+  const parts = [t('page.forecast.modules.batchCopyOk', { groups: joinList(taken) || '-' })];
   if (left.length) {
-    parts.push(t('page.forecast.modules.batchCopySkipped', { items: left.map(item => item.what).join('、') }));
+    parts.push(t('page.forecast.modules.batchCopySkipped', { items: joinList(left.map(item => item.what)) }));
   }
   return parts.join(' ');
 }
 
 function resultHover(row: Api.Forecast.BatchCopyRow) {
-  return (row.result?.skipped ?? []).map(item => `${item.what}: ${item.reason}`).join('\n');
+  return (row.result?.skipped ?? []).map(item => `${item.what}: ${reasonText(item.reason)}`).join('\n');
 }
 </script>
 

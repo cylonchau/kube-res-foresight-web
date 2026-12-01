@@ -57,3 +57,29 @@ test('why a forecast step did not run is said in Chinese, with the algorithm and
   );
   assert.equal(translateReason('no balanced node pool is switched on'), '没有启用的均衡型节点池');
 });
+
+test('a message of the API is said in Chinese, with what stood in its format', () => {
+  assert.equal(translateReason('Invalid username or password'), '用户名或密码错误');
+  assert.equal(
+    translateReason(
+      'mode "auto" is disabled: an administrator must set forecast.allow_auto_mode=true after verifying it in the target cluster'
+    ),
+    '模式 "auto" 未开放：管理员需要在目标集群验证后把 forecast.allow_auto_mode 设为 true'
+  );
+  assert.equal(
+    translateReason('the metric template 7 is used by 3 module metric(s): remove it from those modules first'),
+    '指标模板 7 正被 3 个模块指标使用：请先从这些模块里移除'
+  );
+});
+
+test('a wrapped error is translated inside the message that wraps it', () => {
+  assert.equal(
+    translateReason('the directory check failed, LDAP was not enabled: ldap: invalid credentials'),
+    '目录检查失败，LDAP 没有启用：LDAP：用户名或密码错误'
+  );
+  // what the platform did not write stays as it is
+  assert.equal(
+    translateReason('invalid cron expression: expected 5 to 6 fields'),
+    'Cron 表达式无效：expected 5 to 6 fields'
+  );
+});
