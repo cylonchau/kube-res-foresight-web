@@ -289,8 +289,8 @@ declare namespace Api {
       scale_min_step: number;
       /** the statistics window of the recommendation mode in minutes; 0 follows the system */
       rec_window_minutes: number;
-      /** CPU- or memory-intensive; '' is judged from the recommended Pod */
-      resource_class: '' | 'cpu' | 'memory';
+      /** the resource class set on the module; '' leaves it to the calculation */
+      resource_class: '' | ResourceClassName;
       /** how many of the newest steps an algorithm trains on; 0 = the whole history range */
       window_steps: number;
       /** how often the scheduler collects and forecasts the module; 0 = at every cycle of the task */
@@ -360,19 +360,31 @@ declare namespace Api {
       recover_cycles: number;
       /** what the module is connected to; only on the list */
       summary?: ModuleSummary;
-      /** the resource class of the module, the one every page shows */
+      /** the resource class of the module at its basis, the one every page shows, and the same at each of the four bases */
       class?: ModuleClass;
+      classes?: Record<ClassCaliber, ModuleClass>;
     }
+
+    type ResourceClassName = 'cpu' | 'memory' | 'gpu' | 'balanced';
+    /** the basis a resource class is worked out at */
+    type ClassCaliber = 'P90' | 'P95' | 'P99' | 'MAX';
 
     /** the resource class of a module with what it comes from: see forecastsvc.ModuleClass */
     interface ModuleClass {
-      class: '' | 'cpu' | 'memory';
-      from?: 'module' | 'usage';
-      /** the use of one Pod at P95 it was worked out of, the memory per core, and the ratio from which a module is memory-intensive */
+      class: '' | ResourceClassName;
+      from?: 'module' | 'usage' | 'gpu_request';
+      caliber: ClassCaliber;
+      /** the figures of one Pod it was worked out of: the use at the percentile; for MAX the largest need of the three, from cpu_at and memory_at */
       cpu_cores?: number;
       memory_bytes?: number;
+      gpu_cards?: number;
+      cpu_at?: string;
+      memory_at?: string;
+      /** memory per core (GiB), and the thresholds: CPU-intensive below cpu_below, memory-intensive from memory_from, GPU-intensive from gpu_from cards */
       gib_per_core?: number;
-      threshold: number;
+      cpu_below: number;
+      memory_from: number;
+      gpu_from: number;
       period?: string;
       at?: string;
     }
@@ -386,8 +398,8 @@ declare namespace Api {
         node_selector: Record<string, string>;
         matched_nodes?: number;
       };
-      code: 'picked' | 'no_class' | 'gpu' | 'no_pool' | 'no_node' | 'unread';
-      class?: '' | 'cpu' | 'memory';
+      code: 'picked' | 'no_class' | 'no_pool' | 'no_node' | 'unread';
+      class?: '' | ResourceClassName;
       reason: string;
     }
 
@@ -1022,7 +1034,14 @@ declare namespace Api {
       not_collected?: boolean;
     }
 
-    type RecordKind = 'scores' | 'backtests' | 'evaluations' | 'trainings' | 'executions' | 'admissions';
+    type RecordKind =
+      | 'scores'
+      | 'backtests'
+      | 'evaluations'
+      | 'trainings'
+      | 'executions'
+      | 'admissions'
+      | 'recommendation_evaluations';
 
     interface BatchResult {
       done: number;
@@ -1059,6 +1078,8 @@ declare namespace Api {
     }
 
     interface Compare {
+      /** when the newest stored forecast of the metric was made, so a range without forecasts can say where they are */
+      latest_forecast_at?: string;
       metric: string;
       unit: string;
       actual: LiveSeries | null;
@@ -1171,7 +1192,7 @@ declare namespace Api {
       reason: string;
     }
 
-    type AlgorithmState = 'ready' | 'skipped' | 'failed' | 'not_run' | 'no_result';
+    type AlgorithmState = 'ready' | 'skipped' | 'failed' | 'not_run' | 'no_result' | 'inactive';
 
     /** the state of an enabled algorithm for a module metric, taken from the recorded runs */
     interface AlgorithmStatus {
@@ -1184,6 +1205,8 @@ declare namespace Api {
     }
 
     interface LeaderboardEntry {
+      /** when the newest evaluated forecast of the algorithm on the source was made, whatever the range */
+      evaluated_at?: string;
       status: AlgorithmState;
       reason: string;
       metric: string;
@@ -1301,7 +1324,9 @@ declare namespace Api {
       | 'low_score'
       | 'short_history'
       | 'predict_timeout'
-      | 'oom_floor';
+      | 'oom_floor'
+      | 'rule_unavailable'
+      | 'rule_uncertain';
 
     type FallbackKind = 'degrade' | 'rollback';
 
@@ -1322,6 +1347,8 @@ declare namespace Api {
 
     /** a degradation episode (a safe preset ran because the forecast, data or decision was not usable) or a rollback (a decided change was not applied) */
     interface FallbackRecord {
+      /** what decided the recommendation the record is about ('' when none that is kept) */
+      decision_mode?: string;
       id: string;
       kind: FallbackKind;
       at: string;
@@ -1340,6 +1367,8 @@ declare namespace Api {
     }
 
     interface Execution {
+      /** what decided the recommendation the record acted on ('' when none that is kept) */
+      decision_mode?: string;
       id: number;
       created_at: string;
       module_id: number;
@@ -1641,6 +1670,8 @@ declare namespace Api {
     }
 
     interface Admission {
+      /** what decided the recommendation the record answered with ('' when none that is kept) */
+      decision_mode?: string;
       id: number;
       created_at: string;
       module_id: number;

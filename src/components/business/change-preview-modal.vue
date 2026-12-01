@@ -22,6 +22,7 @@ import { fetchGetAlgorithms } from '@/service/api';
 import { submitModulePreview } from '@/service/api/async-step';
 import { axisTimeLabel, axisTooltip, formatDateTime } from '@/utils/date';
 import { formatDecimal, formatPercent } from '@/utils/format';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'ChangePreviewModal' });
 
@@ -390,7 +391,7 @@ watch(() => t('page.forecast.preview.seriesNeed'), draw);
     </div>
 
     <NAlert v-if="failure" type="error" :title="t('page.forecast.preview.failed')" class="mb-12px">
-      {{ failure }}
+      {{ reasonText(failure) }}
       <div v-if="task?.trace_id" class="mt-4px text-12px opacity-70">
         {{ t('page.forecast.preview.trace') }}: {{ task.trace_id }}
       </div>

@@ -1,14 +1,18 @@
 declare namespace Api {
-  /** What the recommendation mode keeps of its own: the results of its cycles and their records. */
+  /** What the recommendation mode keeps of its own: the results of its cycles, their records and the actual evaluations. */
   namespace RecommendationMode {
     type Caliber = 'P90' | 'P95' | 'P99' | 'MAX';
 
-    /** the result of one cycle at the basis the module had chosen */
+    /** one result of a cycle at one basis */
     interface Result {
       id: number;
       computed_at: string;
+      module_id: number;
       caliber: Caliber;
+      adopted: boolean;
       period: string;
+      window_from: string;
+      window_to: string;
       cpu_set: boolean;
       cpu_current_milli: number;
       cpu_milli: number;
@@ -20,8 +24,97 @@ declare namespace Api {
       replicas_set: boolean;
       current_replicas: number;
       replicas: number;
+      resource_class: '' | Api.Forecast.ResourceClassName;
       certain: boolean;
       caution: string;
+    }
+
+    interface HistoryPoint {
+      /** unix seconds */
+      at: number;
+      cpu_milli: number | null;
+      memory_bytes: number | null;
+      replicas: number | null;
+      certain: boolean;
+      adopted: boolean;
+    }
+
+    interface History {
+      module_id: number;
+      from: string;
+      to: string;
+      series: Record<Caliber, HistoryPoint[]>;
+      current: HistoryPoint[];
+      /** when the newest stored result of the module was calculated */
+      latest_at?: string;
+    }
+
+    interface Score {
+      module_id: number;
+      caliber: Caliber;
+      evaluations: number;
+      covered: number;
+      cpu_checked: number;
+      cpu_covered: number;
+      cpu_spare: number;
+      memory_checked: number;
+      memory_covered: number;
+      memory_spare: number;
+      rank: number;
+      cover_rate: number;
+    }
+
+    interface Effect {
+      module_id: number;
+      name: string;
+      namespace: string;
+      workload: string;
+      mode: string;
+      enabled: boolean;
+      /** in the recommendation mode now; one that left it is listed for what it made while it was */
+      following: boolean;
+      caliber: Caliber;
+      latest: Result | null;
+      computed: number;
+      uncertain: number;
+      failed: number;
+      actual: Score | null;
+      best: Score | null;
+    }
+
+    interface Evaluation {
+      id: number;
+      evaluated_at: string;
+      module_id: number;
+      module: string;
+      computed_at: string;
+      caliber: Caliber;
+      adopted: boolean;
+      from: string;
+      to: string;
+      cpu_milli: number;
+      memory_bytes: number;
+      memory_limit_bytes: number;
+      replicas: number;
+      cpu_p90: number;
+      cpu_p95: number;
+      cpu_p99: number;
+      cpu_max: number;
+      memory_p90: number;
+      memory_p95: number;
+      memory_p99: number;
+      memory_max: number;
+      actual_replicas: number;
+      cpu_total_p99: number;
+      cpu_checked: boolean;
+      cpu_covered: boolean;
+      cpu_used: number;
+      cpu_spare: number;
+      memory_checked: boolean;
+      memory_covered: boolean;
+      memory_used: number;
+      memory_spare: number;
+      covered: boolean;
     }
 
     type RunStatus = 'computed' | 'uncertain' | 'failed';
@@ -54,6 +147,8 @@ declare namespace Api {
       state: ModuleState;
       run?: Run;
       result?: Result;
+      /** what the newest cycle gave at every basis */
+      results?: Result[];
     }
 
     interface ModulePage {
@@ -64,10 +159,13 @@ declare namespace Api {
       modules: number;
     }
 
-    interface RunPage {
-      list: Run[];
+    interface Page<T> {
+      list: T[];
       total: number;
       total_capped?: boolean;
+    }
+
+    interface RunPage extends Page<Run> {
       counts: Record<RunStatus, number>;
     }
 
@@ -75,6 +173,9 @@ declare namespace Api {
       keyword?: string;
       state?: string;
       module_id?: number;
+      caliber?: string;
+      covered?: string;
+      adopted?: boolean;
       status?: string;
       from?: string;
       to?: string;

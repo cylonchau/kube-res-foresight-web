@@ -8,6 +8,8 @@ import { reactive } from 'vue';
 const state = reactive({
   namespace: null as string | null,
   keyword: '',
+  /** the basis the resource classes of the list are shown at ('' = the basis of each module) */
+  classCaliber: '' as '' | Api.Forecast.ClassCaliber,
   /** the page of the list and how many rows a page has */
   page: 1,
   pageSize: 0

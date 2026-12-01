@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CompareView from '@/components/business/compare-view.vue';
 
-defineOptions({ name: 'ForecastResultsHistory' });
+defineOptions({ name: 'ForecastActionsHistory' });
 </script>
 
 <template>

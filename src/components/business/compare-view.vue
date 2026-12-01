@@ -17,23 +17,31 @@ import type { DataTableColumns } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import CompareChart, { type LineType, type PickedPoint } from '@/components/business/compare-chart.vue';
 import ListSearchCard from '@/components/business/list-search-card.vue';
+import RecommendationHistory from '@/components/business/recommendation-history.vue';
 import TimeRangeField from '@/components/business/time-range-field.vue';
-import { lastHours, rangeParams, relativeRange, useForecastModules } from '@/hooks/business/use-forecast-modules';
+import {
+  lastHours,
+  rangeParams,
+  relativeRange,
+  firstForecasting,
+  useForecastModules
+} from '@/hooks/business/use-forecast-modules';
 import type { RangeValue } from '@/hooks/business/use-forecast-modules';
 import { fetchCompareModule, fetchGetAlgorithms } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
 import { localStg } from '@/utils/storage';
 import { formatMetric, formatPercent } from '@/utils/format';
+import { decisionModeOf } from '@/utils/decision-mode';
+import { figureOfKind } from '@/utils/recommendation-mode';
 import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'CompareView' });
 
 /**
- * One page, no tabs: the actual values of a module metric from Prometheus next to the forecasts of every enabled algorithm,
- * as one chart that is the whole page: the lines are chosen in a list of curves that never moves the plot, the chart goes
- * full screen, and a click on a point opens what that moment holds (the forecast, the actual value, the error, and every
- * algorithm at that time). The window reaches one forecast horizon ahead so the newest
- * forecasts, which have not come true yet, are visible. An algorithm without a forecast in the range says why.
+ * The history of a module, one page over one search: first the forecasts of the algorithms (the actual values of a module metric from Prometheus next to the forecasts, the lines
+ * chosen in a list of curves that never moves the plot, a click on a point opening what that moment holds), then what the fixed formula of the recommendation mode gave. The window
+ * reaches one forecast horizon ahead so the newest forecasts, which have not come true yet, are visible. An algorithm without a forecast in the range says why, and a range without
+ * any says where the newest are. Charts only: no list of the data.
  */
 const { t } = useI18n();
 const message = useMessage();
@@ -50,6 +58,13 @@ const lineTypeOptions = computed(() =>
 );
 
 const selected = computed(() => modules.value.find(item => item.id === search.moduleId));
+/** what decides the module now: the history of the way it does not use now is the history of when it did */
+const decidedBy = computed(() => (selected.value ? decisionModeOf(selected.value) : 'none'));
+const metricKind = computed(
+  () => (selected.value?.sources || []).find(source => source.key === search.metric)?.kind || ''
+);
+/** counts the searches, so the chart of the fixed formula is read again with each */
+const searches = ref(0);
 
 /** the window reaches into the future by the forecast horizon so the newest forecasts are visible */
 function defaultRange(): [number, number] {
@@ -96,6 +111,7 @@ async function load() {
     compare.value = null;
     return;
   }
+  searches.value += 1;
   const seq = ++loadSeq;
   const algorithms = search.algorithms.join(',') || undefined;
   asked = { moduleId: search.moduleId, params: { metric: search.metric, ...rangeParams(search.range), algorithms } };
@@ -133,6 +149,7 @@ async function loadForecasts(seq = loadSeq) {
       ...current,
       algorithms: data.algorithms,
       statuses: data.statuses,
+      latest_forecast_at: data.latest_forecast_at,
       replica_basis: data.replica_basis,
       bucket_seconds: current.bucket_seconds || data.bucket_seconds
     };
@@ -152,12 +169,26 @@ watch(
 );
 
 function resetSearch() {
-  search.moduleId = modules.value[0]?.id ?? null;
+  search.moduleId = firstForecasting(modules.value)?.id ?? null;
   search.algorithms = [];
   chartHidden.value = null;
   search.lineType = 'line';
   search.metric = metricOptions.value[0]?.value ?? null;
   search.range = defaultRange();
+  load();
+}
+
+/** a range with no forecast in it says when the newest was made */
+const outside = computed(() => {
+  const c = compare.value;
+  if (!c || forecastsLoading.value || c.algorithms.some(item => item.points.length)) return null;
+  return c.latest_forecast_at || null;
+});
+/** shows the three hours up to a moment, and the horizon after it */
+function showAround(at: string) {
+  const moment = new Date(at).getTime();
+  const horizon = (selected.value?.horizon_minutes || 60) * 60 * 1000;
+  search.range = [moment - 3 * 3600 * 1000, moment + horizon];
   load();
 }
 
@@ -426,7 +457,7 @@ onMounted(async () => {
   }
   const saved = localStg.get('compareView');
   const savedModule = modules.value.find(item => item.id === saved?.moduleId);
-  search.moduleId = savedModule?.id ?? modules.value[0]?.id ?? null;
+  search.moduleId = savedModule?.id ?? firstForecasting(modules.value)?.id ?? null;
   // the metric, the line type and the window come back only where they still apply to what is there now
   search.metric = metricOptions.value.some(item => item.value === saved?.metric)
     ? (saved?.metric ?? null)
@@ -448,7 +479,8 @@ onActivated(async () => {
   } catch {
     return;
   }
-  if (!modules.value.some(item => item.id === search.moduleId)) search.moduleId = modules.value[0]?.id ?? null;
+  if (!modules.value.some(item => item.id === search.moduleId))
+    search.moduleId = firstForecasting(modules.value)?.id ?? null;
   if (!metricOptions.value.some(item => item.value === search.metric)) {
     search.metric = metricOptions.value[0]?.value ?? null;
   }
@@ -457,7 +489,7 @@ onActivated(async () => {
 </script>
 
 <template>
-  <div class="h-full flex-col gap-12px overflow-hidden">
+  <div class="h-full flex-col gap-12px overflow-y-auto">
     <ListSearchCard :model="search" :action-span="6" @search="load" @reset="resetSearch">
       <NFormItemGi class="list-search-select-field" :span="6" :label="t('page.forecast.modules.name')">
         <NSelect
@@ -500,13 +532,30 @@ onActivated(async () => {
       {{ t('page.forecast.compare.forecastsLoading') }}
     </div>
 
-    <!-- the chart is the page: it takes all the height that is left -->
+    <!-- two charts, one above the other: the forecasts of the algorithms, then the fixed formula -->
     <NCard
       :bordered="false"
       size="small"
-      class="min-h-0 flex-1 rounded-16px shadow-sm"
-      :content-style="{ height: '100%', minHeight: 0 }"
+      class="flex-shrink-0 rounded-16px shadow-sm"
+      content-class="h-520px min-h-0"
+      data-forecast-history
     >
+      <template #header>
+        <div class="flex flex-wrap items-center gap-8px">
+          <span>{{ t('page.forecast.compare.forecastTitle') }}</span>
+          <NTag v-if="selected && decidedBy !== 'algorithm'" size="small" :bordered="false">
+            {{ t('page.forecast.compare.notForecasting') }}
+          </NTag>
+        </div>
+      </template>
+      <template v-if="outside" #header-extra>
+        <span class="inline-flex flex-wrap items-center gap-8px text-12px">
+          <span class="opacity-75">{{ t('page.forecast.compare.latestAt', { at: formatDateTime(outside) }) }}</span>
+          <NButton size="tiny" type="primary" secondary @click="showAround(outside!)">
+            {{ t('page.forecast.compare.showThatTime') }}
+          </NButton>
+        </span>
+      </template>
       <CompareChart
         v-model:hidden="chartHidden"
         fill
@@ -525,6 +574,15 @@ onActivated(async () => {
         @pick="point => (picked = point)"
       />
     </NCard>
+
+    <RecommendationHistory
+      :module-id="search.moduleId"
+      :figure="figureOfKind(metricKind)"
+      :range="search.range"
+      :following="decidedBy === 'recommend'"
+      :version="searches"
+      @jump="showAround"
+    />
 
     <NModal
       :show="Boolean(picked)"

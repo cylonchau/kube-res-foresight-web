@@ -44,6 +44,7 @@ declare module "@elegant-router/types" {
     "forecast-actions_admissions": "/forecast-actions/admissions";
     "forecast-actions_executions": "/forecast-actions/executions";
     "forecast-actions_fallbacks": "/forecast-actions/fallbacks";
+    "forecast-actions_history": "/forecast-actions/history";
     "forecast-actions_recommendations": "/forecast-actions/recommendations";
     "forecast-modules": "/forecast-modules";
     "forecast-modules_modules": "/forecast-modules/modules";
@@ -51,7 +52,6 @@ declare module "@elegant-router/types" {
     "forecast-results_algorithm-runs": "/forecast-results/algorithm-runs";
     "forecast-results_effect": "/forecast-results/effect";
     "forecast-results_evaluations": "/forecast-results/evaluations";
-    "forecast-results_history": "/forecast-results/history";
     "forecast-results_leaderboard": "/forecast-results/leaderboard";
     "iframe-page": "/iframe-page/:url";
     "login": "/login/:module(pwd-login|code-login|register|reset-pwd|bind-wechat|otp-login)?";
@@ -59,7 +59,12 @@ declare module "@elegant-router/types" {
     "monitoring_curves": "/monitoring/curves";
     "monitoring_datasets": "/monitoring/datasets";
     "node-pool": "/node-pool";
+    "node-pool_pools": "/node-pool/pools";
     "recommendation-mode": "/recommendation-mode";
+    "recommendation-mode_effect": "/recommendation-mode/effect";
+    "recommendation-mode_evaluations": "/recommendation-mode/evaluations";
+    "recommendation-mode_leaderboard": "/recommendation-mode/leaderboard";
+    "recommendation-mode_runs": "/recommendation-mode/runs";
     "resource-analysis": "/resource-analysis";
     "resource-analysis_cluster-dashboard": "/resource-analysis/cluster-dashboard";
     "resource-analysis_overprovision": "/resource-analysis/overprovision";
@@ -161,12 +166,12 @@ declare module "@elegant-router/types" {
     | "forecast-actions_admissions"
     | "forecast-actions_executions"
     | "forecast-actions_fallbacks"
+    | "forecast-actions_history"
     | "forecast-actions_recommendations"
     | "forecast-modules_modules"
     | "forecast-results_algorithm-runs"
     | "forecast-results_effect"
     | "forecast-results_evaluations"
-    | "forecast-results_history"
     | "forecast-results_leaderboard"
     | "forecast_algorithms"
     | "forecast_models"
@@ -174,8 +179,11 @@ declare module "@elegant-router/types" {
     | "forecast_score-records"
     | "monitoring_curves"
     | "monitoring_datasets"
-    | "node-pool"
-    | "recommendation-mode"
+    | "node-pool_pools"
+    | "recommendation-mode_effect"
+    | "recommendation-mode_evaluations"
+    | "recommendation-mode_leaderboard"
+    | "recommendation-mode_runs"
     | "resource-analysis_cluster-dashboard"
     | "resource-analysis_overprovision-detail"
     | "resource-analysis_overprovision"

@@ -8,7 +8,7 @@ import ChangePreviewModal from '@/components/business/change-preview-modal.vue';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import TimeRangeField from '@/components/business/time-range-field.vue';
 import HelpLabel from '@/components/common/help-label.vue';
-import { lastHours, resolveRange, useForecastModules } from '@/hooks/business/use-forecast-modules';
+import { lastHours, resolveRange, firstForecasting, useForecastModules } from '@/hooks/business/use-forecast-modules';
 import type { RangeValue } from '@/hooks/business/use-forecast-modules';
 import { fetchGetModuleEffectReport } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
@@ -99,7 +99,7 @@ async function load() {
 }
 
 function resetSearch() {
-  search.moduleId = modules.value[0]?.id ?? null;
+  search.moduleId = firstForecasting(modules.value)?.id ?? null;
   search.range = lastHours(24);
 }
 
@@ -107,7 +107,7 @@ onMounted(async () => {
   await loadModules();
   // the home page links here with the module it flagged
   const asked = Number(route.query.module);
-  search.moduleId = modules.value.find(item => item.id === asked)?.id ?? modules.value[0]?.id ?? null;
+  search.moduleId = modules.value.find(item => item.id === asked)?.id ?? firstForecasting(modules.value)?.id ?? null;
   // the search is submitted by the list-search plugin when the filters above change
 });
 
@@ -381,7 +381,11 @@ const sections = computed<Section[]>(() => {
                   value: t(e('degradedOf'), { n: s.degraded, total: s.recommendations })
                 },
                 ...(reasons.length
-                  ? reasons.map(([code, n]) => ({ key: code, label: code, value: String(n) }))
+                  ? reasons.map(([code, n]) => ({
+                      key: code,
+                      label: t(`page.forecast.fallbacks.reason_${code}`, code),
+                      value: String(n)
+                    }))
                   : [{ key: 'noReasons', label: t(e('reasons')), value: t(e('noReasons')) }])
               ]
             : [

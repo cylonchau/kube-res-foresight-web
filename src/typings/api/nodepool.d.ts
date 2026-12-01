@@ -1,8 +1,8 @@
 declare namespace Api {
   /** the node pools a workload can be steered to: see model.NodePool */
   namespace NodePool {
-    /** CPU-intensive or memory-intensive; a pool made by an earlier release may still say another, until a type is chosen for it */
-    type Kind = 'cpu' | 'memory';
+    /** the resource classes: a module is recommended a pool of the type of its class */
+    type Kind = Api.Forecast.ResourceClassName;
 
     interface Pool {
       id: number;
@@ -30,6 +30,27 @@ declare namespace Api {
       keyword?: string;
       kind?: Kind;
       enabled?: boolean;
+    }
+
+    /** a module with its resource class and the node pool recommended for it, worked out now */
+    interface ModulePool {
+      module_id: number;
+      name: string;
+      cluster: string;
+      namespace: string;
+      workload: string;
+      enabled: boolean;
+      run_mode: Api.Forecast.Mode;
+      decision_mode: string;
+      /** node pool recommendation is on: only then is the pool part of the recommendation */
+      pool_enabled: boolean;
+      class: Api.Forecast.ModuleClass;
+      choice: Api.Forecast.NodePoolChoice | null;
+    }
+
+    interface ModulePoolList {
+      list: ModulePool[];
+      total: number;
     }
 
     type Payload = Partial<Omit<Pool, 'id' | 'created_at' | 'updated_at'>>;

@@ -114,6 +114,22 @@ const cfg = useTableColumnConfig({
             )
           : h(NTag, { size: 'small', bordered: false }, () => t('page.forecast.ranking.state_not_run'))
     },
+    counts: {
+      title: ['ok', 'skipped', 'failed'].map(status => t(`page.forecast.runs.status_${status}`)).join(' / '),
+      key: 'counts',
+      width: 200,
+      align: 'center',
+      render: (row: Row) =>
+        h(
+          'div',
+          { class: 'flex-center gap-4px' },
+          (['ok', 'skipped', 'failed'] as const).map(status =>
+            h(NTag, { size: 'small', bordered: false, type: row[status] ? statusType(status) : 'default' }, () =>
+              String(row[status])
+            )
+          )
+        )
+    },
     total: { title: t('page.forecast.runs.total'), key: 'total', width: 100, align: 'center' },
     ok: { title: t('page.forecast.runs.status_ok'), key: 'ok', width: 90, align: 'center' },
     skipped: { title: t('page.forecast.runs.status_skipped'), key: 'skipped', width: 90, align: 'center' },
@@ -177,19 +193,7 @@ const cfg = useTableColumnConfig({
         )
     }
   },
-  defaultKeys: [
-    'algorithm',
-    'status',
-    'total',
-    'ok',
-    'skipped',
-    'failed',
-    'hitRate',
-    'avg',
-    'lastAt',
-    'reasons',
-    'operate'
-  ]
+  defaultKeys: ['algorithm', 'status', 'counts', 'reasons', 'lastAt', 'operate']
 });
 
 function resetSearch() {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NFormItemGi, NSelect } from 'naive-ui';
+import { NButton, NFormItemGi, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import EvaluationDetail from '@/components/business/evaluation-detail.vue';
@@ -91,9 +91,14 @@ const columnMap: Record<string, any> = {
   module: {
     title: t('page.forecast.modules.name'),
     key: 'module',
-    width: 150,
+    width: 190,
     resizable: true,
-    render: (row: Api.Forecast.Evaluation) => moduleName(row.module_id)
+    // an algorithm is evaluated on each metric of a module: the metric tells two such rows apart
+    render: (row: Api.Forecast.Evaluation) =>
+      h('div', { class: 'flex-y-center gap-6px' }, [
+        h('span', moduleName(row.module_id)),
+        h(NTag, { size: 'tiny', bordered: false }, () => t(`page.datasource.mappings.metric_${row.metric}`))
+      ])
   },
   metric: {
     title: t('page.datasource.mappings.metric'),

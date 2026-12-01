@@ -730,11 +730,22 @@ const paceLeast: Partial<Record<(typeof paceFields)[number], number>> = {
   scaleMinStep: 1
 };
 const resourceClassOptions = computed(() =>
-  (['', 'cpu', 'memory'] as const).map(value => ({
+  (['', 'cpu', 'memory', 'gpu', 'balanced'] as const).map(value => ({
     label: t(`page.forecast.modules.resourceClass_${value || 'auto'}`),
     value
   }))
 );
+/**
+ * The resource class of the module being edited as the form now has it: at the basis chosen, with the class set in the form. When a class that was set is taken away, what the use
+ * says is known only after saving.
+ */
+const classShown = computed<Api.Forecast.ModuleClass | null>(() => {
+  const measured = editing.value?.classes?.[form.rec_caliber || 'MAX'] ?? null;
+  if (form.resource_class) {
+    return measured ? { ...measured, class: form.resource_class, from: 'module' } : null;
+  }
+  return editing.value?.resource_class ? null : measured;
+});
 const recWindowOptions = computed(() =>
   ([0, 1440, 10080, 21600, 43200] as const).map(value => ({
     label: t(`page.forecast.modules.recWindow_${value}`),
@@ -2589,6 +2600,17 @@ onMounted(() => {
               </template>
               <NSelect v-model:value="form.resource_class" :options="resourceClassOptions" />
             </NFormItem>
+            <NFormItem v-if="modeKey !== 'recommend'">
+              <template #label>
+                <span class="inline-flex items-center gap-4px">
+                  {{ t('page.forecast.modules.classCaliber') }}
+                  <IconTooltip icon="mdi-help-circle" placement="top">
+                    <div class="max-w-420px leading-22px">{{ t('page.forecast.modules.classCaliberHint') }}</div>
+                  </IconTooltip>
+                </span>
+              </template>
+              <NSelect v-model:value="form.rec_caliber" :options="caliberOptions" />
+            </NFormItem>
             <NFormItem>
               <template #label>
                 <span class="inline-flex items-center gap-4px">
@@ -2601,9 +2623,10 @@ onMounted(() => {
               <StatusSelect v-model:value="form.node_pool_enabled" />
             </NFormItem>
           </NForm>
-          <div v-if="editing?.class" class="live-note">
-            <span>{{ t('page.forecast.modules.classNow') }}</span>
-            <ResourceClassTag :value="editing.class" explain />
+          <div v-if="editing" class="live-note">
+            <span>{{ t('page.forecast.modules.classNow', { caliber: form.rec_caliber || 'MAX' }) }}</span>
+            <ResourceClassTag v-if="classShown" :value="classShown" explain />
+            <span v-else class="opacity-75">{{ t('page.forecast.modules.classAfterSave') }}</span>
           </div>
           <div class="live-note">{{ t(`page.forecast.modules.nodePoolNote_${form.mode}`) }}</div>
         </section>

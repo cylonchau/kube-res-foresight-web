@@ -146,6 +146,12 @@ function open(row: Api.Forecast.Module) {
 
 // ---- the table: the requests and limits of one Pod, from Prometheus
 
+/** the resource class of every row at one basis, or each at the basis of its module */
+const classOptions = computed(() => [
+  { label: p('classCaliberOwn'), value: '' },
+  ...(['P90', 'P95', 'P99', 'MAX'] as const).map(value => ({ label: p('classCaliberAt', { c: value }), value }))
+]);
+
 type Field = 'cpu_request' | 'cpu_limit' | 'memory_request' | 'memory_limit';
 const figure = (row: Api.Forecast.Module, field: Field) => {
   const got = resources.value.get(row.id);
@@ -194,7 +200,7 @@ const columnMap: Record<string, any> = {
     render: (row: Api.Forecast.Module) => {
       const got = resources.value.get(row.id);
       if (!got) return '-';
-      return h(ResourceClassTag, { value: got.class });
+      return h(ResourceClassTag, { value: keep.classCaliber ? got.classes?.[keep.classCaliber] : got.class });
     }
   },
   namespace: { title: p('namespace'), key: 'namespace', minWidth: 130, ellipsis: { tooltip: true } },
@@ -258,6 +264,13 @@ onMounted(() => {
         <span class="w-260px">
           <NInput v-model:value="keep.keyword" clearable size="small" :placeholder="p('keyword')" />
         </span>
+        <NSelect
+          v-model:value="keep.classCaliber"
+          size="small"
+          class="w-220px"
+          :consistent-menu-width="false"
+          :options="classOptions"
+        />
         <div class="filter-actions">
           <NTag v-if="resourcesError" size="small" :bordered="false" type="warning" :title="resourcesError">
             {{ p('resourcesFailed') }}

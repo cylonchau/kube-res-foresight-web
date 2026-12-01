@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
-import { NFormItemGi, NSelect, NTag } from 'naive-ui';
+import { NAlert, NButton, NFormItemGi, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import BatchActions from '@/components/business/batch-actions.vue';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import TimeRangeField from '@/components/business/time-range-field.vue';
-import { lastHours, rangeParams, useForecastModules } from '@/hooks/business/use-forecast-modules';
+import { lastHours, rangeParams, firstForecasting, useForecastModules } from '@/hooks/business/use-forecast-modules';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetLeaderboard } from '@/service/api';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
+import { formatDateTime } from '@/utils/date';
 import { formatDecimal, formatPercent } from '@/utils/format';
 import { copyCell } from '@/utils/copy-cell';
 import { reasonText } from '@/utils/reason';
@@ -48,12 +49,30 @@ const metricOptions = computed(() => {
   return kinds.map(value => ({ label: t(`page.datasource.mappings.metric_${value}`), value }));
 });
 
-const ranked = (row: Api.Forecast.LeaderboardEntry) => row.status === 'ready';
+/** a row with measured figures: one that runs, or one that does not run now and has evaluations from when it did */
+const measured = (row: Api.Forecast.LeaderboardEntry) =>
+  row.status === 'ready' || (row.status === 'inactive' && row.points > 0);
+/** no row has figures in the range, and there are evaluations outside it: when the newest was made */
+const outside = computed(() => {
+  if (loading.value || !rows.value.length || rows.value.some(measured)) return '';
+  return (
+    rows.value
+      .map(row => row.evaluated_at || '')
+      .sort()
+      .pop() || ''
+  );
+});
+/** shows the week that ends with the newest evaluated forecast */
+function showAround(at: string) {
+  const end = new Date(at).getTime() + 3600 * 1000;
+  search.range = [end - 7 * 24 * 3600 * 1000, end];
+  load();
+}
 const percent = (value: number) => formatPercent(value);
 const number = (value: number) => formatDecimal(value);
-/** an enabled algorithm without a measured result has no figures; its status and reason are shown instead */
+/** an algorithm without a measured result has no figures; its status and reason are shown instead */
 const figure = (row: Api.Forecast.LeaderboardEntry, text: (value: number) => string, value: number) =>
-  ranked(row) ? text(value) : '-';
+  measured(row) ? text(value) : '-';
 const yesNo = (value: boolean | undefined) =>
   value === undefined
     ? '-'
@@ -75,7 +94,11 @@ async function load() {
 }
 
 function resetSearch() {
-  Object.assign(search, { moduleId: modules.value[0]?.id ?? null, metric: null, range: lastHours(24 * 7) });
+  Object.assign(search, {
+    moduleId: firstForecasting(modules.value)?.id ?? null,
+    metric: null,
+    range: lastHours(24 * 7)
+  });
   load();
 }
 
@@ -94,7 +117,7 @@ function exportChecked() {
   const keys = new Set(checkedRowKeys.value);
   const lines = ['rank,algorithm,wape,risk_wape,mae,bias,peak_under,coverage,runs,points'];
   rows.value.forEach(r => {
-    if (keys.has(`${r.algorithm_id}/${r.metric}`) && ranked(r))
+    if (keys.has(`${r.algorithm_id}/${r.metric}`) && measured(r))
       lines.push(
         [
           r.rank,
@@ -125,7 +148,7 @@ const columnMap: Record<string, any> = {
     key: 'rank',
     width: 76,
     align: 'center',
-    render: (row: Api.Forecast.LeaderboardEntry) => (ranked(row) ? row.rank : '-')
+    render: (row: Api.Forecast.LeaderboardEntry) => (row.rank > 0 ? row.rank : '-')
   },
   algorithm_id: {
     title: t('page.forecast.modules.algorithm'),
@@ -145,7 +168,14 @@ const columnMap: Record<string, any> = {
         {
           size: 'small',
           bordered: false,
-          type: row.status === 'failed' ? 'error' : ranked(row) ? 'success' : 'warning'
+          type:
+            row.status === 'failed'
+              ? 'error'
+              : row.status === 'ready'
+                ? 'success'
+                : row.status === 'inactive'
+                  ? 'default'
+                  : 'warning'
         },
         () => t(`page.forecast.ranking.state_${row.status}`)
       )
@@ -255,7 +285,7 @@ const cfg = useTableColumnConfig({
 onMounted(async () => {
   cfg.initColumnConfig();
   await loadModules();
-  search.moduleId = modules.value[0]?.id ?? null;
+  search.moduleId = firstForecasting(modules.value)?.id ?? null;
   search.metric = metricOptions.value[0]?.value ?? null;
   // the search is submitted by the list-search plugin when the filters above change
 });
@@ -287,6 +317,14 @@ onMounted(async () => {
         <TimeRangeField v-model="search.range" />
       </NFormItemGi>
     </ListSearchCard>
+    <NAlert v-if="outside" type="info" :show-icon="false" class="rounded-12px">
+      <span class="inline-flex flex-wrap items-center gap-10px">
+        {{ t('page.forecast.ranking.outside', { at: formatDateTime(outside) }) }}
+        <NButton size="tiny" type="primary" secondary @click="showAround(outside)">
+          {{ t('page.forecast.compare.showThatTime') }}
+        </NButton>
+      </span>
+    </NAlert>
     <ListTablePanel
       v-model:checked-row-keys="checkedRowKeys"
       :title="t('page.forecast.evaluation.leaderboard')"

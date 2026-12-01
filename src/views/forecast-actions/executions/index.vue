@@ -14,6 +14,7 @@ import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { useTableSort } from '@/hooks/business/use-table-sort';
 import { fetchGetExecutions, fetchBatchDeleteRecords } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
+import { decisionLabel } from '@/utils/decision-mode';
 import { copyCell } from '@/utils/copy-cell';
 import { reasonText, scalingActionText } from '@/utils/reason';
 import { operateWidth } from '@/utils/operate-width';
@@ -170,6 +171,13 @@ const columnMap: Record<string, any> = {
       );
     }
   },
+  decision_mode: {
+    title: t('page.forecast.modules.decision'),
+    key: 'decision_mode',
+    width: 130,
+    align: 'center',
+    render: (row: Api.Forecast.Execution) => decisionLabel(row.decision_mode, t)
+  },
   decision_source: {
     title: t('page.forecast.executions.source'),
     key: 'decision_source',
@@ -216,6 +224,7 @@ const cfg = useTableColumnConfig({
     'created_at',
     'module',
     'target',
+    'decision_mode',
     'current',
     'desired',
     'action',

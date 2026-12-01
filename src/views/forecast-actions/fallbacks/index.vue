@@ -12,6 +12,7 @@ import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { useTableSort } from '@/hooks/business/use-table-sort';
 import { fetchGetFallbacks, fetchGetSnapshot } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
+import { decisionLabel } from '@/utils/decision-mode';
 import { formatResource } from '@/utils/format';
 import { helpTitle } from '@/utils/help-title';
 import { operateWidth } from '@/utils/operate-width';
@@ -35,6 +36,8 @@ const REASONS: Api.Forecast.DegradeReason[] = [
   'stale_prediction',
   'no_eligible_model',
   'no_forecast_metric',
+  'rule_unavailable',
+  'rule_uncertain',
   'recovering',
   'held_last',
   'low_score',
@@ -163,6 +166,13 @@ const columnMap: Record<string, any> = {
     resizable: true,
     render: (row: FallbackRow) => moduleName(row.record.module_id)
   },
+  decision_mode: {
+    title: t('page.forecast.modules.decision'),
+    key: 'decision_mode',
+    width: 120,
+    align: 'center',
+    render: (row: FallbackRow) => decisionLabel(row.record.decision_mode, t)
+  },
   kind: {
     title: () => helpTitle(t('page.forecast.fallbacks.kind'), t('page.forecast.fallbacks.kindHelp')),
     key: 'kind',
@@ -256,7 +266,18 @@ const columnMap: Record<string, any> = {
 const cfg = useTableColumnConfig({
   pageCode: 'forecast_fallback',
   columnMap,
-  defaultKeys: ['created_at', 'module', 'kind', 'resource', 'trigger', 'original', 'target', 'result', 'operate']
+  defaultKeys: [
+    'created_at',
+    'module',
+    'decision_mode',
+    'kind',
+    'resource',
+    'trigger',
+    'original',
+    'target',
+    'result',
+    'operate'
+  ]
 });
 
 onMounted(async () => {

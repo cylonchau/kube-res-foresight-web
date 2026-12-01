@@ -54,3 +54,17 @@ export function modeBlocking(current: DecisionMode, target: DecisionMode): Decis
   if (current === 'none' || current === target) return null;
   return current;
 }
+
+/** the mode of the name the platform gives a decision mode ("strategy:periods", "recommend", ...) */
+export function decisionModeOfName(name: string | null | undefined): DecisionMode {
+  if (name === 'strategy:fixed_replicas') return 'fixed';
+  if (name === 'strategy:periods') return 'periods';
+  if (name === 'strategy:triggers') return 'triggers';
+  if (name === 'recommend' || name === 'algorithm') return name;
+  return 'none';
+}
+
+/** the name of the platform's decision mode in words; "-" when none is known */
+export function decisionLabel(name: string | null | undefined, t: (key: string) => string) {
+  return name ? t(`page.forecast.modules.decision_${decisionModeOfName(name)}`) : '-';
+}

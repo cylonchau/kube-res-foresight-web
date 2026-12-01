@@ -34,3 +34,26 @@ test('a sentence that is not known is shown as it is', () => {
 test('the CPU figures of a translated formula are written in Chinese', () => {
   assert.match(translateReason('limit = max(recommended, P99 1.200 cores x 1.20) = 1.500 cores'), /1\.500 核$/);
 });
+
+test('why a forecast step did not run is said in Chinese, with the algorithm and the data it lacked', () => {
+  assert.match(
+    translateReason(
+      'stored history is stale: no new cpu data: the newest sample is from 2026-11-03T13:35:00Z, 28 days ago; the last cycle could not read it: dial tcp 127.0.0.1:9090: connect: connection refused'
+    ),
+    /^没有新的CPU数据：最新样本是 .*（28 天前）；最近一个周期读取失败：dial tcp 127\.0\.0\.1:9090: connect: connection refused$/
+  );
+  assert.equal(
+    translateReason(
+      'nothing to score: the module is not in the forecast mode (it is decided by the recommendation mode), so no algorithm runs on it; the results it already has stay readable'
+    ),
+    '没有可评分的结果：模块不是预测模式（现在由推荐模式决定），没有算法在它上面运行；已有的结果仍可查看'
+  );
+  assert.equal(translateReason('nothing to score: no algorithm is enabled'), '没有可评分的结果：没有启用任何算法');
+  assert.match(
+    translateReason(
+      'nothing to score: naive, ewma: no source has usable history (stored history is stale: no new cpu data: the newest sample is from 2026-11-03T13:35:00Z, 3 hours ago)'
+    ),
+    /^没有可评分的结果：naive, ewma：没有可用的历史数据（没有新的CPU数据：最新样本是 .*（3 小时前））$/
+  );
+  assert.equal(translateReason('no balanced node pool is switched on'), '没有启用的均衡型节点池');
+});

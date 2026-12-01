@@ -13,6 +13,7 @@ import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { useTableSort } from '@/hooks/business/use-table-sort';
 import { fetchGetAdmissions, fetchBatchDeleteRecords } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
+import { decisionLabel } from '@/utils/decision-mode';
 import { formatBytes, formatMilli } from '@/utils/format';
 import { copyCell } from '@/utils/copy-cell';
 import { reasonText } from '@/utils/reason';
@@ -122,6 +123,13 @@ const columnMap: Record<string, any> = {
     width: 250,
     render: (row: Api.Forecast.Admission) => copyCell(row.request_uid, true)
   },
+  decision_mode: {
+    title: t('page.forecast.modules.decision'),
+    key: 'decision_mode',
+    width: 130,
+    align: 'center',
+    render: (row: Api.Forecast.Admission) => decisionLabel(row.decision_mode, t)
+  },
   applied: {
     title: t('page.forecast.admissions.result'),
     key: 'applied',
@@ -215,6 +223,7 @@ const cfg = useTableColumnConfig({
     'created_at',
     'target',
     'origin',
+    'decision_mode',
     'applied',
     'cpu',
     'memory',

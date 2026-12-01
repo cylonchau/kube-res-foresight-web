@@ -18,6 +18,7 @@ import {
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
+import NodePoolModulesModal from '@/components/business/node-pool-modules-modal.vue';
 import StatusSelect from '@/components/business/status-select.vue';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { usePagedList } from '@/hooks/business/use-paged-list';
@@ -31,18 +32,21 @@ import {
 } from '@/service/api/nodepool';
 import { formatDateTime } from '@/utils/date';
 import { operateWidth } from '@/utils/operate-width';
+import { CLASS_TAG_TYPE, RESOURCE_CLASSES } from '@/utils/resource-class';
 
-defineOptions({ name: 'NodePool' });
+defineOptions({ name: 'NodePoolPools' });
 
 /**
- * The node pools: groups of Kubernetes nodes, each with its type (CPU-intensive or memory-intensive), the Node Selector put on a Pod that goes there and the labels its nodes
+ * The node pools: groups of Kubernetes nodes, each with its type (one of the four resource classes), the Node Selector put on a Pod that goes there and the labels its nodes
  * carry. A module is recommended a pool of the type its resource class is; whether it is moved there is decided by its run mode (admission puts the Node Selector on a new Pod,
  * auto lets the operator write it on the workload).
  */
 const { t } = useI18n();
 const message = useMessage();
 const dialog = useDialog();
-const KINDS = ['cpu', 'memory'] as const;
+const KINDS = RESOURCE_CLASSES;
+/** which pool each module is recommended, opened over the page */
+const modulesShown = ref(false);
 
 const checkedRowKeys = ref<number[]>([]);
 const search = reactive<{ keyword: string; kind: Api.NodePool.Kind | null; enabled: 'true' | 'false' | null }>({
@@ -56,7 +60,7 @@ const enabledOptions = computed(() => [
   { label: t('common.enable'), value: 'true' },
   { label: t('common.disable'), value: 'false' }
 ]);
-const isKind = (kind: string): kind is Api.NodePool.Kind => (KINDS as readonly string[]).includes(kind);
+const isKind = (kind: string): kind is Api.NodePool.Kind => (KINDS as string[]).includes(kind);
 
 const list = usePagedList<Api.NodePool.Pool>(async (page, pageSize) => {
   const { data } = await fetchGetNodePools({
@@ -190,7 +194,7 @@ const columnMap: Record<string, any> = {
     align: 'center',
     render: (row: Api.NodePool.Pool) =>
       isKind(row.kind)
-        ? h(NTag, { size: 'small', bordered: false, type: row.kind === 'memory' ? 'warning' : 'info' }, () =>
+        ? h(NTag, { size: 'small', bordered: false, type: CLASS_TAG_TYPE[row.kind] }, () =>
             t(`page.nodePool.kind_${row.kind}`)
           )
         : h(NTag, { size: 'small', bordered: false, type: 'error', title: t('page.nodePool.kindMissingHelp') }, () =>
@@ -313,7 +317,14 @@ onMounted(() => {
       @add="open()"
       @delete="batchRemove"
       @refresh="reload"
-    />
+    >
+      <template #suffix>
+        <NButton size="small" type="primary" secondary @click="modulesShown = true">
+          {{ t('page.nodePool.modules') }}
+        </NButton>
+      </template>
+    </ListTablePanel>
+    <NodePoolModulesModal v-model:show="modulesShown" />
 
     <NModal
       v-model:show="visible"

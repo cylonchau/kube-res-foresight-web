@@ -302,9 +302,14 @@ declare namespace Api {
     }
 
     /** the resource class of the module and the node pool recommended for it */
-    interface NodeAdvice extends Api.Forecast.ModuleClass {
-      /** the pool recommended among the configured ones; absent when no pool is switched on */
+    /** the resource class at one basis and the pool recommended for it (absent when no pool is switched on) */
+    interface ClassAdvice extends Api.Forecast.ModuleClass {
       pools?: Api.Forecast.NodePoolChoice;
+    }
+
+    /** the advice at the basis of the module, and at each of the four bases */
+    interface NodeAdvice extends ClassAdvice {
+      by_caliber: Record<Api.Forecast.ClassCaliber, ClassAdvice>;
     }
 
     interface Detail {
@@ -509,8 +514,9 @@ declare namespace Api {
       errors: Record<string, string>;
       /** where each figure was read: "kubernetes" (the Pod template) or "prometheus" */
       sources: Record<string, 'kubernetes' | 'prometheus'>;
-      /** the resource class of the module, the one every page shows */
+      /** the resource class of the module at its basis, the one every page shows, and the same at each of the four bases */
       class: Api.Forecast.ModuleClass;
+      classes?: Record<Api.Forecast.ClassCaliber, Api.Forecast.ModuleClass>;
       /** the module is still being read and nothing of it is known yet */
       pending?: boolean;
       /** when the figures were read */

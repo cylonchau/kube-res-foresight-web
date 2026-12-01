@@ -4,17 +4,19 @@ import { NButton, NFormItemGi, NInput, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
+import RecommendationResultsModal from '@/components/business/recommendation-results-modal.vue';
 import RecommendationRunsModal from '@/components/business/recommendation-runs-modal.vue';
+import { useAuth } from '@/hooks/business/auth';
 import { usePagedList } from '@/hooks/business/use-paged-list';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
-import { fetchGetRecommendationModules } from '@/service/api';
+import { fetchGetRecommendationModules, fetchRunRuleDecision } from '@/service/api';
 import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
 import { formatBytes, formatMilli } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
 import { reasonText } from '@/utils/reason';
 
-defineOptions({ name: 'RecommendationMode' });
+defineOptions({ name: 'RecommendationModeRuns' });
 
 /** The modules of the recommendation mode, one row each: how the newest calculation went and what it gave; the cycles before it are opened per module. */
 type Row = Api.RecommendationMode.Module;
@@ -34,6 +36,7 @@ const counts = ref<Api.RecommendationMode.ModulePage['counts'] | null>(null);
 /** how many modules follow the mode at all, to tell "none matches" from "none uses the mode" */
 const using = ref<number | null>(null);
 const opened = ref<Row | null>(null);
+const results = ref<Row | null>(null);
 const stateOptions = computed(() =>
   STATES.map(value => ({ label: t(`page.recommendationMode.state_${value}`), value }))
 );
@@ -50,6 +53,21 @@ const list = usePagedList<Row>(async (page, pageSize) => {
   return data;
 });
 
+/** calculating now is a button of its own */
+const canCalculate = useAuth().hasAuth('recommendation-mode:runs:calculate');
+const calculating = ref(0);
+async function calculate(row: Row) {
+  calculating.value = row.module_id;
+  const { error } = await fetchRunRuleDecision(row.module_id);
+  calculating.value = 0;
+  if (!error) window.$message?.success(t('page.recommendationMode.calculated', { name: row.name }));
+  await list.reload();
+}
+const buttons = () => [
+  t('page.recommendationMode.results'),
+  t('page.recommendationMode.runs'),
+  ...(canCalculate ? [t('page.recommendationMode.calculateNow')] : [])
+];
 function resetSearch() {
   Object.assign(search, { keyword: '', state: null });
   list.search();
@@ -133,17 +151,39 @@ const columnMap: Record<string, any> = {
   actions: {
     title: t('common.operate'),
     key: 'actions',
-    width: operateWidth([t('page.recommendationMode.runs')]),
+    width: operateWidth(buttons()),
+    minWidth: operateWidth(buttons()),
     fixed: 'right',
     align: 'center',
     render: (row: Row) =>
-      h(NButton, { size: 'tiny', type: 'primary', onClick: () => (opened.value = row) }, () =>
-        t('page.recommendationMode.runs')
-      )
+      h('span', { class: 'inline-flex items-center justify-center gap-6px whitespace-nowrap' }, [
+        h(
+          NButton,
+          { size: 'tiny', type: 'primary', disabled: !row.results?.length, onClick: () => (results.value = row) },
+          () => t('page.recommendationMode.results')
+        ),
+        h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => (opened.value = row) }, () =>
+          t('page.recommendationMode.runs')
+        ),
+        canCalculate
+          ? h(
+              NButton,
+              {
+                size: 'tiny',
+                type: 'info',
+                secondary: true,
+                disabled: !row.enabled,
+                loading: calculating.value === row.module_id,
+                onClick: () => calculate(row)
+              },
+              () => t('page.recommendationMode.calculateNow')
+            )
+          : null
+      ])
   }
 };
 const cfg = useTableColumnConfig({
-  pageCode: 'recommendation_modules',
+  pageCode: 'recommendation_task_modules',
   columnMap,
   defaultKeys: ['name', 'state', 'caliber', 'result', 'computed_at', 'actions', 'namespace', 'workload']
 });
@@ -200,5 +240,6 @@ onMounted(() => {
       </template>
     </ListTablePanel>
     <RecommendationRunsModal :module="opened" @close="opened = null" />
+    <RecommendationResultsModal :module="results" @close="results = null" />
   </div>
 </template>

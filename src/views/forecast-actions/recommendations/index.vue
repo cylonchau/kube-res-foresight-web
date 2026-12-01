@@ -14,6 +14,7 @@ import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { useTableSort } from '@/hooks/business/use-table-sort';
 import { fetchGetRecommendations } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
+import { decisionLabel, decisionModeOf, decisionModeOfName } from '@/utils/decision-mode';
 import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
 import { helpTitle } from '@/utils/help-title';
 import { operateWidth } from '@/utils/operate-width';
@@ -23,7 +24,7 @@ import { reasonText } from '@/utils/reason';
 defineOptions({ name: 'ForecastActionsRecommendations' });
 
 const { t } = useI18n();
-const { moduleOptions, moduleName, loadModules } = useForecastModules();
+const { modules, moduleOptions, moduleName, loadModules } = useForecastModules();
 const route = useRoute();
 
 /** the module whose snapshot history is open over the page */
@@ -114,17 +115,12 @@ function source(value: string, set: boolean, text: string) {
     : h(NTag, { size: 'small', bordered: false }, { default: () => t('page.forecast.recommendations.keepOriginal') });
 }
 
-/** what decided a recommendation, in words: the modes of the module form */
-function decisionName(mode: string) {
-  const names: Record<string, string> = {
-    algorithm: 'algorithm',
-    recommend: 'recommend',
-    'strategy:periods': 'periods',
-    'strategy:triggers': 'triggers',
-    'strategy:fixed_replicas': 'fixed',
-    none: 'none'
-  };
-  return t(`page.forecast.modules.decision_${names[mode] ?? 'none'}`);
+/** what the module is decided by now, when the recommendation shown was made by another way: the next calculation uses it */
+function changedTo(row: Api.Forecast.Recommendation) {
+  const module = modules.value.find(item => item.id === row.module_id);
+  if (!module || !row.decision_mode) return '';
+  const now = decisionModeOf(module);
+  return now === decisionModeOfName(row.decision_mode) ? '' : t(`page.forecast.modules.decision_${now}`);
 }
 const dispatchModule = ref(0);
 
@@ -142,7 +138,19 @@ const columnMap: Record<string, any> = {
           ? h(
               NTag,
               { size: 'small', bordered: false, type: row.decision_mode === 'recommend' ? 'success' : 'info' },
-              () => decisionName(row.decision_mode)
+              () => decisionLabel(row.decision_mode, t)
+            )
+          : null,
+        changedTo(row)
+          ? h(
+              NTag,
+              {
+                size: 'small',
+                bordered: false,
+                type: 'warning',
+                title: t('page.forecast.recommendations.changedHelp', { now: changedTo(row) })
+              },
+              () => t('page.forecast.recommendations.changed')
             )
           : null,
         row.advisory

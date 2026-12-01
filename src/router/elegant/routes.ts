@@ -264,6 +264,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'forecast-actions_history',
+        path: '/forecast-actions/history',
+        component: 'view.forecast-actions_history',
+        meta: {
+          title: 'forecast-actions_history',
+          i18nKey: 'route.forecast-actions_history'
+        }
+      },
+      {
         name: 'forecast-actions_recommendations',
         path: '/forecast-actions/recommendations',
         component: 'view.forecast-actions_recommendations',
@@ -328,15 +337,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'forecast-results_evaluations',
           i18nKey: 'route.forecast-results_evaluations'
-        }
-      },
-      {
-        name: 'forecast-results_history',
-        path: '/forecast-results/history',
-        component: 'view.forecast-results_history',
-        meta: {
-          title: 'forecast-results_history',
-          i18nKey: 'route.forecast-results_history'
         }
       },
       {
@@ -407,20 +407,69 @@ export const generatedRoutes: GeneratedRoute[] = [
   {
     name: 'node-pool',
     path: '/node-pool',
-    component: 'layout.base$view.node-pool',
+    component: 'layout.base',
     meta: {
       title: 'node-pool',
       i18nKey: 'route.node-pool'
-    }
+    },
+    children: [
+      {
+        name: 'node-pool_pools',
+        path: '/node-pool/pools',
+        component: 'view.node-pool_pools',
+        meta: {
+          title: 'node-pool_pools',
+          i18nKey: 'route.node-pool_pools'
+        }
+      }
+    ]
   },
   {
     name: 'recommendation-mode',
     path: '/recommendation-mode',
-    component: 'layout.base$view.recommendation-mode',
+    component: 'layout.base',
     meta: {
       title: 'recommendation-mode',
       i18nKey: 'route.recommendation-mode'
-    }
+    },
+    children: [
+      {
+        name: 'recommendation-mode_effect',
+        path: '/recommendation-mode/effect',
+        component: 'view.recommendation-mode_effect',
+        meta: {
+          title: 'recommendation-mode_effect',
+          i18nKey: 'route.recommendation-mode_effect'
+        }
+      },
+      {
+        name: 'recommendation-mode_evaluations',
+        path: '/recommendation-mode/evaluations',
+        component: 'view.recommendation-mode_evaluations',
+        meta: {
+          title: 'recommendation-mode_evaluations',
+          i18nKey: 'route.recommendation-mode_evaluations'
+        }
+      },
+      {
+        name: 'recommendation-mode_leaderboard',
+        path: '/recommendation-mode/leaderboard',
+        component: 'view.recommendation-mode_leaderboard',
+        meta: {
+          title: 'recommendation-mode_leaderboard',
+          i18nKey: 'route.recommendation-mode_leaderboard'
+        }
+      },
+      {
+        name: 'recommendation-mode_runs',
+        path: '/recommendation-mode/runs',
+        component: 'view.recommendation-mode_runs',
+        meta: {
+          title: 'recommendation-mode_runs',
+          i18nKey: 'route.recommendation-mode_runs'
+        }
+      }
+    ]
   },
   {
     name: 'resource-analysis',

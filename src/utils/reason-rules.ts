@@ -17,6 +17,29 @@ const bytes = (value: string) => formatBytes(Number(value), 2);
 const MODE: Record<string, string> = { observe: '仅观察', recommend: '仅展示', admission: '准入', auto: '自动' };
 const METRIC: Record<string, string> = { cpu: 'CPU', memory: '内存', gpu: 'GPU', replicas: '副本数', rps: '请求量' };
 
+const CLASS: Record<string, string> = {
+  'CPU-intensive': 'CPU 密集型',
+  'memory-intensive': '内存密集型',
+  'GPU-intensive': 'GPU 密集型',
+  balanced: '均衡型'
+};
+
+const DECIDED_BY: Record<string, string> = {
+  'the time period strategy': '时间周期策略',
+  'the metric trigger strategy': '指标触发策略',
+  'the fixed replicas strategy': '固定副本数策略',
+  'the recommendation mode': '推荐模式',
+  'the forecast mode': '预测模式'
+};
+
+/** "3 days", "5 hours" as the platform writes an age */
+const ageText = (age: string) =>
+  age.replace(
+    /^(\d+) (days|hours|minutes|seconds)$/,
+    (_, n, unit) =>
+      `${n} ${({ days: '天', hours: '小时', minutes: '分钟', seconds: '秒' } as Record<string, string>)[unit]}`
+  );
+
 type Rule = [RegExp, (m: RegExpMatchArray) => string];
 
 const RULES: Rule[] = [
@@ -356,23 +379,21 @@ const RULES: Rule[] = [
   [/^no JVM heap samples in the last (\d+) minutes$/, m => `最近 ${m[1]} 分钟没有 JVM 堆样本`],
   [/^the heap maximum is not positive$/, () => '堆上限不是正数'],
   // ---- node pools
-  [/^the Pod asks for GPUs: .*$/, () => 'Pod 需要 GPU：节点池只分 CPU 密集型和内存密集型，不做调整'],
   [
     /^the resource class of the module is not evaluated yet, so no node pool is recommended$/,
     () => '资源类型还没有评估，暂不推荐节点池'
   ],
   [
-    /^no (CPU|memory)-intensive node pool is switched on$/,
-    m => `没有启用的${m[1] === 'CPU' ? 'CPU' : '内存'}密集型节点池`
+    /^no (CPU-intensive|memory-intensive|GPU-intensive|balanced) node pool is switched on$/,
+    m => `没有启用的${CLASS[m[1]]}节点池`
   ],
   [
-    /^no node of the cluster carries the labels of a (CPU|memory)-intensive node pool$/,
-    m => `本集群没有节点带${m[1] === 'CPU' ? 'CPU' : '内存'}密集型节点池的标签`
+    /^no node of the cluster carries the labels of a (CPU-intensive|memory-intensive|GPU-intensive|balanced) node pool$/,
+    m => `本集群没有节点带${CLASS[m[1]]}节点池的标签`
   ],
   [
-    /^the module is (CPU|memory)-intensive: the node pool "(.+)" is of that type(?: and (\d+) node\(s\) of the cluster carry its labels)?$/,
-    m =>
-      `模块是${m[1] === 'CPU' ? 'CPU' : '内存'}密集型：节点池「${m[2]}」同类型${m[3] ? `，本集群有 ${m[3]} 个节点带它的标签` : ''}`
+    /^the module is (CPU-intensive|memory-intensive|GPU-intensive|balanced): the node pool "(.+)" is of that type(?: and (\d+) node\(s\) of the cluster carry its labels)?$/,
+    m => `模块是${CLASS[m[1]]}：节点池「${m[2]}」同类型${m[3] ? `，本集群有 ${m[3]} 个节点带它的标签` : ''}`
   ],
   [/^the resource class could not be read: (.*)$/, m => `资源类型读取失败：${m[1]}`],
   [/^the node pools could not be read: (.*)$/, m => `节点池读取失败：${m[1]}`],
@@ -535,6 +556,34 @@ const RULES: Rule[] = [
     m => `最近 30 分钟堆使用达上限的 ${m[1]}%（阈值 ${m[2]}%）`
   ],
   // ---- data
+  [
+    /^stored history is stale: no new (\S+) data: the newest sample is from (\S+), (\d+ \w+) ago(?:; the last cycle could not read it: (.*))?$/,
+    m =>
+      `没有新的${METRIC[m[1]] || m[1]}数据：最新样本是 ${formatDateTime(m[2])} 的（${ageText(m[3])}前）${m[4] ? `；最近一个周期读取失败：${m[4]}` : ''}`
+  ],
+  // ---- why a step of the forecast could not run
+  [/^nothing to score: (.*)$/, m => `没有可评分的结果：${translateReason(m[1])}`],
+  [
+    /^the module is not in the forecast mode \((?:it is decided by (.+?)|no decision mode is switched on)\), so no algorithm runs on it; the results it already has stay readable$/,
+    m =>
+      `模块不是预测模式（${m[1] ? `现在由${DECIDED_BY[m[1]] || m[1]}决定` : '现在没有启用任何决策方式'}），没有算法在它上面运行；已有的结果仍可查看`
+  ],
+  [/^no algorithm is enabled$/, () => '没有启用任何算法'],
+  [/^no source has usable history \((.*)\)$/, m => `没有可用的历史数据（${translateReason(m[1])}）`],
+  [
+    /^no evaluation in this range; the newest is of a forecast made at (\S+)$/,
+    m => `所选时间内没有评估，最近一次评估的预测生成于 ${formatDateTime(m[1])}`
+  ],
+  [/^it is switched off: these are its evaluations from when it ran$/, () => '该算法现在没有启用：这是它运行时的评估'],
+  [
+    /^((?:[\w-]+, )*[\w-]+): ((?:stored history|insufficient|not configured|no window|no source|nothing).*?)(?: \| (.*))?$/,
+    m => `${m[1]}：${translateReason(m[2])}${m[3] ? ` | ${translateReason(m[3])}` : ''}`
+  ],
+  [/^and (\d+) more reason\(s\)$/, m => `另有 ${m[1]} 种原因`],
+  [
+    /^no window of the recent history could be replayed with (\S+)$/,
+    m => `最近的历史里没有一个时间窗口能用 ${m[1]} 回放`
+  ],
   [
     /^stored history is stale: newest (\S+) sample is (\S+) old$/,
     m => `历史数据过旧：最新的 ${METRIC[m[1]] || m[1]} 样本是 ${m[2]} 前的`

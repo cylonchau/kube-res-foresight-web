@@ -474,9 +474,15 @@ watch(
   },
   { immediate: true }
 );
+/** the resource class and the pool at the basis the page is switched to ("all" is MAX) */
+const nodeShown = computed(() => {
+  const node = props.detail?.node;
+  if (!node) return null;
+  return node.by_caliber?.[caliber.value === 'all' ? 'MAX' : caliber.value] ?? node;
+});
 /** the resource class of the module and the node pool recommended for it, in the words of the page */
 const poolLine = computed(() => {
-  const choice = props.detail?.node?.pools;
+  const choice = nodeShown.value?.pools;
   if (!choice) return p('nodePool_none');
   const pool = choice.pool;
   if (!pool) return p(`nodePool_${choice.code}`, { kind: choice.class ? t(`page.resourceClass.${choice.class}`) : '' });
@@ -1099,7 +1105,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                     </td>
                     <td :colspan="COLUMNS.length + 2">
                       <span class="inline-flex flex-wrap items-center gap-8px">
-                        <ResourceClassTag :value="detail.node" explain />
+                        <ResourceClassTag :value="nodeShown" explain />
                         <span class="opacity-75">{{ poolLine }}</span>
                       </span>
                     </td>

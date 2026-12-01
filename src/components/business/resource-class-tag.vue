@@ -2,13 +2,13 @@
 import { computed } from 'vue';
 import { NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
-import { classBasis } from '@/utils/resource-class';
+import { CLASS_TAG_TYPE, classBasis } from '@/utils/resource-class';
 
 defineOptions({ name: 'ResourceClassTag' });
 
 /**
- * The resource class of a module, the one every page shows: CPU-intensive or memory-intensive, with what it comes from on hover; "not evaluated" while nothing says. With
- * `explain` the basis is written beside the tag.
+ * The resource class of a module, the one every page shows: CPU-intensive, memory-intensive, GPU-intensive or balanced, with what it comes from on hover; "not evaluated" while
+ * nothing says. With `explain` the basis is written beside the tag.
  */
 const props = withDefaults(defineProps<{ value?: Api.Forecast.ModuleClass | null; explain?: boolean }>(), {
   value: null,
@@ -20,11 +20,7 @@ const basis = computed(() => classBasis(props.value, (key, named) => t(`page.res
 
 <template>
   <span class="inline-flex flex-wrap items-center gap-8px" :title="explain ? undefined : basis">
-    <NTag
-      size="small"
-      :bordered="false"
-      :type="value?.class === 'memory' ? 'warning' : value?.class === 'cpu' ? 'info' : 'default'"
-    >
+    <NTag size="small" :bordered="false" :type="value?.class ? CLASS_TAG_TYPE[value.class] : 'default'">
       {{ t(`page.resourceClass.${value?.class || 'unknown'}`) }}
     </NTag>
     <span v-if="explain" class="opacity-75">{{ basis }}</span>

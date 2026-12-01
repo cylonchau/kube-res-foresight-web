@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { fetchGetForecastModules } from '@/service/api';
+import { decisionModeOf } from '@/utils/decision-mode';
 
 /** The forecast modules a list page filters by: the options for a select and the name of a module id. */
 export function useForecastModules() {
@@ -11,12 +12,23 @@ export function useForecastModules() {
   const moduleName = (id: number) => modules.value.find(item => item.id === id)?.name || String(id);
 
   async function loadModules() {
-    const { data } = await fetchGetForecastModules({ page: 1, page_size: 200 });
-    modules.value = data?.list || [];
+    const all: Api.Forecast.Module[] = [];
+    // page by page until all of them are read (twenty pages are 4000 modules)
+    for (let page = 1; page <= 20; page += 1) {
+      const { data } = await fetchGetForecastModules({ page, page_size: 200 });
+      all.push(...(data?.list || []));
+      if (!data?.list?.length || all.length >= data.total) break;
+    }
+    modules.value = all;
     return modules.value;
   }
 
   return { modules, moduleOptions, moduleName, loadModules };
+}
+
+/** The module a page about forecasts opens on: the first that forecasts now, else the first. */
+export function firstForecasting(modules: Api.Forecast.Module[]) {
+  return modules.find(item => decisionModeOf(item) === 'algorithm') ?? modules[0];
 }
 
 /** Time windows offered by every list and chart of the forecasting pages, in hours back from now. */

@@ -9,7 +9,7 @@ import RankList from '@/components/business/rank-list.vue';
 import ScoreBreakdown from '@/components/business/score-breakdown.vue';
 import TimeRangeField from '@/components/business/time-range-field.vue';
 import { useBackgroundTask } from '@/hooks/business/use-background-task';
-import { lastHours, rangeParams, useForecastModules } from '@/hooks/business/use-forecast-modules';
+import { lastHours, rangeParams, firstForecasting, useForecastModules } from '@/hooks/business/use-forecast-modules';
 import { fetchGetHistoryRankings, fetchGetMetricScores, fetchGetRanking } from '@/service/api';
 import { submitModuleStep } from '@/service/api/async-step';
 import { formatDateTime } from '@/utils/date';
@@ -104,7 +104,7 @@ async function scoreNow() {
 async function finishScoring() {
   const state = scoreTask.state;
   if (state.error) {
-    message.error(state.error);
+    message.error(reasonText(state.error));
     return;
   }
   if (state.task?.status === 'cancelled') {
@@ -287,14 +287,19 @@ function exportMain() {
 }
 
 function resetSearch() {
-  Object.assign(search, { moduleId: modules.value[0]?.id ?? null, range: lastHours(24 * 7), metric: null });
+  Object.assign(search, {
+    moduleId: firstForecasting(modules.value)?.id ?? null,
+    range: lastHours(24 * 7),
+    metric: null
+  });
   load();
 }
 
 onMounted(async () => {
   await loadModules();
   const fromRoute = Number(route.query.module_id);
-  search.moduleId = modules.value.find(item => item.id === fromRoute)?.id ?? modules.value[0]?.id ?? null;
+  search.moduleId =
+    modules.value.find(item => item.id === fromRoute)?.id ?? firstForecasting(modules.value)?.id ?? null;
   void resumeScoring();
 });
 
