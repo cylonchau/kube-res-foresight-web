@@ -24,7 +24,14 @@ defineOptions({ name: 'MetricTemplateForm' });
  * ({{namespace}}, {{workload}}, ...). Modules choose the templates they are calculated from; the query is rendered with the
  * module's own parameters. The test below renders it for the module picked beside it and runs it, in this same form.
  */
-const props = defineProps<{ editing: Api.Datasource.MetricMapping | null }>();
+const props = withDefaults(
+  defineProps<{
+    editing: Api.Datasource.MetricMapping | null;
+    /** the template a new one is made from: the form starts with its settings under the name "<name>-copy" and saving creates a new template */
+    source?: Api.Datasource.MetricMapping | null;
+  }>(),
+  { source: null }
+);
 const emit = defineEmits<{ saved: [] }>();
 const show = defineModel<boolean>('show', { required: true });
 
@@ -180,10 +187,10 @@ watch(show, async visible => {
   ]);
   datasources.value = options.data || [];
   if (metricCatalog.data) catalog.value = metricCatalog.data;
-  const row = props.editing;
+  const row = props.editing ?? props.source;
   Object.assign(form, {
     datasource_id: row?.datasource_id ?? (datasources.value.length === 1 ? datasources.value[0].id : null),
-    name: row?.name ?? '',
+    name: row ? (props.source ? `${row.name}-copy` : row.name) : '',
     scope: row?.scope ?? 'module',
     metric: row?.metric ?? 'cpu',
     level: row?.level ?? 'workload',
@@ -202,7 +209,13 @@ watch(show, async visible => {
   <NModal
     v-model:show="show"
     preset="card"
-    :title="editing ? t('page.datasource.mappings.editTitle') : t('page.datasource.mappings.addTitle')"
+    :title="
+      editing
+        ? t('page.datasource.mappings.editTitle')
+        : source
+          ? t('page.datasource.mappings.cloneTitle', { name: source.name })
+          : t('page.datasource.mappings.addTitle')
+    "
     class="edit-modal-wide"
   >
     <div class="max-h-72vh overflow-y-auto pr-8px">

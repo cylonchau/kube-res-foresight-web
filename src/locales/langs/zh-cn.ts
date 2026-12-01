@@ -5424,7 +5424,8 @@ const local = {
         metric_custom: '自定义 Prometheus 指标',
         previewModule: '用哪个模块预览',
         sampleValue: '预览用的 {name}',
-        samplePlaceholder: '还没有模块时，填一个真实存在的值来试这条查询'
+        samplePlaceholder: '还没有模块时，填一个真实存在的值来试这条查询',
+        cloneTitle: '克隆指标模板：{name}'
       },
       presets: {
         title: '指标预设',

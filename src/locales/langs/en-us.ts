@@ -5737,7 +5737,8 @@ const local = {
         metric_custom: 'Custom Prometheus metric',
         previewModule: 'Preview with module',
         sampleValue: 'Preview value for {name}',
-        samplePlaceholder: 'With no module yet, enter a real value to try this query'
+        samplePlaceholder: 'With no module yet, enter a real value to try this query',
+        cloneTitle: 'Clone metric template: {name}'
       },
       presets: {
         title: 'Metric presets',

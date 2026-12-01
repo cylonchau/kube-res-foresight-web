@@ -16,6 +16,7 @@ import {
 } from '@/service/api/datasource';
 import { formatDateTime } from '@/utils/date';
 import { operateWidth } from '@/utils/operate-width';
+import { operateProps } from '@/utils/operate-button';
 
 defineOptions({ name: 'DatasourceMetricMappings' });
 
@@ -87,9 +88,18 @@ function resetSearch() {
 // ---- form
 const formVisible = ref(false);
 const editing = ref<Api.Datasource.MetricMapping | null>(null);
+/** the template a clone is made from */
+const cloneOf = ref<Api.Datasource.MetricMapping | null>(null);
 
 function open(row?: Api.Datasource.MetricMapping) {
   editing.value = row ?? null;
+  cloneOf.value = null;
+  formVisible.value = true;
+}
+
+function clone(row: Api.Datasource.MetricMapping) {
+  editing.value = null;
+  cloneOf.value = row;
   formVisible.value = true;
 }
 
@@ -202,12 +212,15 @@ const columnMap: Record<string, any> = {
   actions: {
     title: t('common.operate'),
     key: 'actions',
-    width: operateWidth([t('common.edit'), t('common.delete')]),
+    width: operateWidth([t('common.edit'), t('page.forecast.modules.clone'), t('common.delete')]),
     fixed: 'right',
     align: 'center',
     render: (row: Api.Datasource.MetricMapping) =>
       h(NSpace, { justify: 'center', size: 6, wrap: false }, () => [
         h(NButton, { size: 'tiny', type: 'primary', onClick: () => open(row) }, () => t('common.edit')),
+        h(NButton, { size: 'tiny', ...operateProps('copy'), onClick: () => clone(row) }, () =>
+          t('page.forecast.modules.clone')
+        ),
         h(
           NPopconfirm,
           { onPositiveClick: () => remove(row.id) },
@@ -339,6 +352,6 @@ onMounted(async () => {
       @refresh="reload"
     />
 
-    <MetricMappingForm v-model:show="formVisible" :editing="editing" @saved="reload" />
+    <MetricMappingForm v-model:show="formVisible" :editing="editing" :source="cloneOf" @saved="reload" />
   </div>
 </template>
