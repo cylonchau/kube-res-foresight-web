@@ -6080,7 +6080,11 @@ const local = {
         clusterUse: 'Format used in the cluster',
         accessKey: 'Access Key (AK)',
         kindTitle: 'Cluster access credential: Access Key + Secret Key',
-        kindHelp: 'An AK/SK pair for cluster components calling the platform API.'
+        kindHelp: 'An AK/SK pair for cluster components calling the platform API.',
+        cluster: 'Cluster',
+        clusterNone: 'Not bound (the default cluster only)',
+        clusterHelp:
+          'The cluster whose Operator or Kyverno uses this credential. Once bound it acts for that cluster only; an unbound credential acts for the default cluster only, and the Operator of another cluster that uses it is told "the credential is not bound to this cluster". Register the cluster under Data sources > Clusters first; it can be bound there too.'
       },
       ldapEntry: 'LDAP settings'
     },

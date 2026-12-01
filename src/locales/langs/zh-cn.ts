@@ -5765,7 +5765,11 @@ const local = {
         accessKey: 'Access Key（AK）',
         kindTitle: '集群接入凭据：Access Key + Secret Key',
         kindHelp:
-          '这里的凭据是一对 Access Key / Secret Key（AK/SK）：集群里的扩缩容控制器或 Kyverno 调用平台 API 时，在请求头 Authorization 里带上“kube-res-foresight-AK <Access Key>:<Secret Key>”。它不是 Kubernetes Secret，也不是加密用的盐值。Secret Key 只在创建和重置时显示一次，之后只显示隐藏后的样子。要在集群里使用，请自己把 AK:SK 存进一个 Kubernetes Secret 供组件引用，平台不会读取或创建集群里的 Secret。'
+          '这里的凭据是一对 Access Key / Secret Key（AK/SK）：集群里的扩缩容控制器或 Kyverno 调用平台 API 时，在请求头 Authorization 里带上“kube-res-foresight-AK <Access Key>:<Secret Key>”。它不是 Kubernetes Secret，也不是加密用的盐值。Secret Key 只在创建和重置时显示一次，之后只显示隐藏后的样子。要在集群里使用，请自己把 AK:SK 存进一个 Kubernetes Secret 供组件引用，平台不会读取或创建集群里的 Secret。',
+        cluster: '所属集群',
+        clusterNone: '不绑定（只用于默认集群）',
+        clusterHelp:
+          '这条凭据给哪个集群里的 Operator 或 Kyverno 用。绑定后，它只能代表这个集群；没有绑定的凭据只能用于默认集群，另一个集群的 Operator 用它会得到“凭据没有绑定到这个集群”。集群要先在“数据源 > 集群”里登记，也可以在那里绑定。'
       },
       ldapEntry: 'LDAP 认证配置'
     },

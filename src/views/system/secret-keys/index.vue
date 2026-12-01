@@ -28,6 +28,7 @@ import {
   fetchGetSecretKeys,
   fetchUpdateSecretKey
 } from '@/service/api/system';
+import { fetchGetClusters } from '@/service/api/cluster';
 import { fetchAllPermissions } from '@/service/api/permission';
 import { copyText } from '@/utils/copy';
 import { formatDateTime } from '@/utils/date';
@@ -57,7 +58,20 @@ const purposeOptions = computed(() =>
   PURPOSES.map(item => ({ label: t(`page.system.secretKeys.purpose_${item.key}`), value: item.value }))
 );
 const permissionIds = ref<Record<string, number>>({});
-const form = reactive({ name: '', status: true, remark: '', purposes: [] as string[] });
+const form = reactive({ name: '', status: true, remark: '', purposes: [] as string[], cluster: '' });
+/** the clusters a credential can be bound to: none (the default cluster only), or one that is registered */
+const clusters = ref<Api.Cluster.Cluster[]>([]);
+const clusterOptions = computed(() => [
+  { label: t('page.system.secretKeys.clusterNone'), value: '' },
+  ...clusters.value.map(item => ({
+    label: item.is_default ? `${item.name} (${t('page.datasource.clusters.default')})` : item.name,
+    value: item.name
+  }))
+]);
+async function loadClusters() {
+  const { data } = await fetchGetClusters();
+  clusters.value = data?.list || [];
+}
 
 async function loadPermissionIds() {
   const { data } = await fetchAllPermissions();
@@ -107,6 +121,7 @@ function open(row?: any) {
   form.name = row?.name || '';
   form.status = row?.status ?? true;
   form.remark = row?.remark || '';
+  form.cluster = row?.cluster || '';
   form.purposes = PURPOSES.filter(item => (row?.permission_ids || []).includes(permissionIds.value[item.value])).map(
     item => item.value
   );
@@ -124,7 +139,8 @@ async function save() {
     server_enabled: true,
     permission_ids: form.purposes.map(code => permissionIds.value[code]).filter(Boolean),
     status: form.status,
-    remark: form.remark
+    remark: form.remark,
+    cluster: form.cluster
   };
   const result = editing.value
     ? await fetchUpdateSecretKey(editing.value, payload)
@@ -214,6 +230,15 @@ const columnMap: Record<string, any> = {
         )
       )
   },
+  cluster: {
+    title: t('page.system.secretKeys.cluster'),
+    key: 'cluster',
+    width: 140,
+    render: (row: any) =>
+      row.cluster
+        ? h(NTag, { size: 'small', bordered: false, type: 'success' }, () => row.cluster)
+        : h(NTag, { size: 'small', bordered: false }, () => t('page.system.secretKeys.clusterNone'))
+  },
   masked_value: { title: t('page.system.secretKeys.maskedValue'), key: 'masked_value', width: 180, resizable: true },
   status: {
     title: t('common.status'),
@@ -270,6 +295,7 @@ const defaultColumnKeys = [
   '__selection__',
   'name',
   'purpose',
+  'cluster',
   'access_key',
   'masked_value',
   'status',
@@ -296,6 +322,7 @@ const modalTitle = computed(() =>
 onMounted(async () => {
   initColumnConfig();
   await loadPermissionIds();
+  loadClusters();
   load();
 });
 </script>
@@ -364,6 +391,12 @@ onMounted(async () => {
             </span>
           </template>
           <NSelect v-model:value="form.purposes" multiple :options="purposeOptions" />
+        </NFormItem>
+        <NFormItem>
+          <template #label>
+            <HelpLabel :label="t('page.system.secretKeys.cluster')" :help="t('page.system.secretKeys.clusterHelp')" />
+          </template>
+          <NSelect v-model:value="form.cluster" :options="clusterOptions" />
         </NFormItem>
         <NFormItem>
           <template #label>
