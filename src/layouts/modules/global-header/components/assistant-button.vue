@@ -127,7 +127,7 @@ watch(mayAsk, refresh);
       :aria-label="t('page.assistant.title')"
       @click="store.panelOpen = !store.panelOpen"
     >
-      <AiIcon :size="20" />
+      <AiIcon :size="16" />
       <span v-if="!appStore.isMobile" class="text-13px font-medium">{{ t('page.assistant.title') }}</span>
     </ButtonIcon>
     <AssistantDrawer />
@@ -148,7 +148,7 @@ watch(mayAsk, refresh);
           </template>
           <header class="assistant-panel-header">
             <span class="inline-flex items-center gap-6px font-medium">
-              <AiIcon :size="18" />
+              <AiIcon :size="14" />
               {{ t('page.assistant.title') }}
             </span>
             <span class="inline-flex items-center gap-4px">

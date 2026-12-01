@@ -2,9 +2,9 @@
 defineOptions({ name: 'AiIcon' });
 
 /**
- * The mark of "问 AI": a large and a small four-pointed spark. As an `orb` it sits on a sphere of slowly turning colours, for the entries of a page or a
- * window; as a `spark` it is the two sparks in colour alone, small and still, beside one item, and takes the sphere's movement on hover. The movement stops
- * for a reader who asked the system for less of it.
+ * The mark of "问 AI": a large and a small four-pointed spark. As an `orb` it sits on a sphere of turning colours with a breathing glow, for the entries of
+ * a page or a window; as a `spark` it is the two sparks in colour alone, small, beside one item, moving gently and faster when pointed at. Under the system
+ * setting for less movement the colours stand still and only the small spark fades and the glow breathes.
  */
 withDefaults(defineProps<{ variant?: 'orb' | 'spark'; size?: number }>(), { variant: 'orb', size: 18 });
 </script>
@@ -45,18 +45,18 @@ withDefaults(defineProps<{ variant?: 'orb' | 'spark'; size?: number }>(), { vari
   position: absolute;
   inset: 0;
 }
-/* the sphere: turning colours under a fixed light from the upper left */
+/* the sphere: colours that turn under a fixed light from the upper left, and a glow that breathes */
 .ai-icon-sphere {
   overflow: hidden;
   border-radius: 50%;
-  box-shadow: 0 0 6px rgba(109, 93, 252, 0.55);
+  animation: ai-glow 2s ease-in-out infinite;
 }
 .ai-icon-sphere::before {
   position: absolute;
   inset: -20%;
   content: '';
   background: conic-gradient(from 0deg, #6d5dfc, #2f7bff, #12c2e9, #7c5cff, #d946ef, #6d5dfc);
-  animation: ai-turn 6s linear infinite;
+  animation: ai-turn 2.4s linear infinite;
 }
 .ai-icon-sphere::after {
   position: absolute;
@@ -74,27 +74,38 @@ withDefaults(defineProps<{ variant?: 'orb' | 'spark'; size?: number }>(), { vari
   transform-origin: center;
 }
 .is-orb .ai-spark-small {
-  animation: ai-twinkle 2.4s ease-in-out infinite;
+  animation: ai-twinkle 1.4s ease-in-out infinite;
 }
 .is-orb .ai-spark-large {
-  animation: ai-breathe 3.6s ease-in-out infinite;
+  animation: ai-breathe 2.2s ease-in-out infinite;
 }
-/* beside one item: the two sparks, coloured, still until pointed at */
+/* beside one item: the two sparks in colour, which move all the time (gently) and faster when pointed at */
 .is-spark .ai-spark-large {
   fill: #6d5dfc;
+  animation: ai-breathe 2.6s ease-in-out infinite;
 }
 .is-spark .ai-spark-small {
   fill: #12a8d9;
+  animation: ai-twinkle 1.8s ease-in-out infinite;
 }
 .is-spark:hover .ai-spark-small {
-  animation: ai-twinkle 1.2s ease-in-out infinite;
+  animation-duration: 0.7s;
 }
 .is-spark:hover .ai-spark-large {
-  animation: ai-breathe 1.2s ease-in-out infinite;
+  animation-duration: 0.9s;
 }
 @keyframes ai-turn {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes ai-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 2px rgba(109, 93, 252, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 8px 1px rgba(109, 93, 252, 0.85);
   }
 }
 @keyframes ai-twinkle {
@@ -104,25 +115,39 @@ withDefaults(defineProps<{ variant?: 'orb' | 'spark'; size?: number }>(), { vari
     transform: scale(1);
   }
   50% {
-    opacity: 0.35;
-    transform: scale(0.6);
+    opacity: 0.25;
+    transform: scale(0.55);
   }
 }
 @keyframes ai-breathe {
   0%,
   100% {
-    transform: scale(1);
+    transform: scale(1) rotate(0deg);
   }
   50% {
-    transform: scale(1.08);
+    transform: scale(1.15) rotate(12deg);
   }
 }
+/* a reader who asked the system for less movement gets the sparks to fade and the glow to breathe, with nothing turning or growing */
 @media (prefers-reduced-motion: reduce) {
-  .ai-icon * {
-    animation: none !important;
-  }
   .ai-icon-sphere::before {
     animation: none;
+  }
+  .ai-spark-large {
+    animation: none !important;
+  }
+  .is-orb .ai-spark-small,
+  .is-spark .ai-spark-small {
+    animation: ai-fade 1.8s ease-in-out infinite !important;
+  }
+  @keyframes ai-fade {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
   }
 }
 </style>

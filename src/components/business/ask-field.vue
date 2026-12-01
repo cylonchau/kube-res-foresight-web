@@ -72,7 +72,7 @@ function open(event: Event) {
     @click.stop.prevent="open"
     @keydown.enter.stop="open"
   >
-    <AiIcon variant="spark" :size="14" />
+    <AiIcon variant="spark" :size="12" />
   </span>
 </template>
 

@@ -39,7 +39,7 @@ function open(event: MouseEvent) {
 
 <template>
   <NButton v-if="available" size="small" secondary type="info" data-assistant-entry @click="open">
-    <template #icon><AiIcon :size="16" /></template>
+    <template #icon><AiIcon :size="14" /></template>
     {{ t('page.assistant.askAi') }}
   </NButton>
 </template>

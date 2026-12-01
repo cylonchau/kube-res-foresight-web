@@ -57,7 +57,7 @@ watch(
     <NDrawerContent closable body-content-style="display: flex; flex-direction: column; height: 100%; padding: 0">
       <template #header>
         <span class="inline-flex items-center gap-8px">
-          <AiIcon :size="20" />
+          <AiIcon :size="14" />
           {{ title }}
         </span>
       </template>

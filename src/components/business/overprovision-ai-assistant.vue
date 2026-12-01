@@ -223,7 +223,7 @@ const lacksComparison = computed(
         :title="p('aiTitle')"
         @click="pressButton"
       >
-        <AiIcon :size="52" />
+        <AiIcon :size="44" />
         <span v-if="unread && !open" class="ai-fab-dot" />
       </button>
     </div>

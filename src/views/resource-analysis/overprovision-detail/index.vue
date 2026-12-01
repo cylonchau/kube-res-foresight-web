@@ -210,7 +210,7 @@ onMounted(() => {
             data-analyze
             @click="runAnalysis"
           >
-            <template #icon><AiIcon :size="16" /></template>
+            <template #icon><AiIcon :size="14" /></template>
             {{ p('analyze') }}
           </NButton>
         </div>
