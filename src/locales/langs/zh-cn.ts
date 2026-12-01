@@ -1835,7 +1835,6 @@ const local = {
         noRuns: '还没有运行记录',
         tools: '用到的工具'
       },
-      where_list: '模块列表',
       where_edit: '编辑模块配置',
       where_state: '模块运行详情',
       where_params: '参数说明',
@@ -1847,18 +1846,59 @@ const local = {
       ask_formMeaning: '新增模块时各组参数分别是什么意思？',
       ask_formReplicas: '副本上下限、单次步长和冷却时间应该怎么配置？',
       ask_formDecision: '预测模式、推荐模式和策略有什么区别，该怎么选？',
-      ask_listMeaning: '模块有哪些参数，分别起什么作用？',
-      ask_listUnwell: '现在哪些模块运行状态不正常？原因是什么？',
-      ask_listDecision: '预测模式、推荐模式和策略有什么区别，该怎么选？',
       tool_get_module_settings: '模块参数',
       tool_get_module_state: '模块运行状态',
       askAi: '问 AI',
-      askItem: '解释“{label}”：现在显示的是 {value}。它是什么意思、依据是什么、改它会有什么影响？',
       formSent: '提问时会带上表单里现在填写的内容（含未保存的修改）；平台里已保存的配置助手另外读取。',
       where_resources: '资源大盘',
       ask_resourceVerdict: '这个模块的资源配置现在偏多还是偏少？依据是什么？',
       ask_resourceRecommended: '推荐的 Requests 和 Limits 是怎么算出来的？',
-      ask_resourceReplicas: '调整副本数和调整单 Pod 配置哪种更合适？'
+      ask_resourceReplicas: '调整副本数和调整单 Pod 配置哪种更合适？',
+      q_metric:
+        '“{label}”现在是 {value}。它按什么口径统计（哪段时间、单个 Pod 还是全部副本、取分位还是最大值）？这个结果是怎么从实测数据一步步算出来的？',
+      q_metricMissing: '“{label}”现在没有数值。算出它需要哪些数据？现在缺的是什么，怎样才能让它出结果？',
+      q_metricQuantiles:
+        '“{label}”的实测分位数是 {value}。这几个数各是什么口径、由哪段时间的多少个样本算出？推荐资源时分别用在哪里，P99 和峰值的差距说明什么？',
+      q_metricPlanConfig:
+        '“{label}”这一行是：{value}。P90、P95、P99 和合并那一列分别按什么算出来的？这个调整建议由哪个数决定、为什么？',
+      q_metricPlanReplicas:
+        '“{label}”这一行是：{value}。各分位要求的副本数是怎么算出来的？最终建议由哪个分位、哪种资源决定？',
+      q_metricRatio: '“{label}”现在是 {value}。分子和分母各取的什么数？这个水平算偏高、合适还是偏低，对应什么处理？',
+      q_metricScore:
+        '“{label}”现在是 {value}。它由哪些数据按什么规则打分？这个分数意味着什么，哪项数据让它变高或变低？',
+      q_metricNodeType:
+        '“{label}”现在是：{value}。资源类型是按哪些实测指标和阈值判出来的？节点池为什么这样推荐，什么情况下结果会改变？',
+      q_metricResource:
+        '“{label}”现在生效的值是 {value}。它由哪一种决策方式给出？计算式里的每一项取的是什么数，怎么得到这个结果？',
+      q_strategy: '“{label}”现在的状态是“{value}”。这个状态是什么意思，现在对这个模块实际生效到什么程度？',
+      q_strategyOn:
+        '“{label}”现在是“{value}”。它现在按什么条件起作用、会改副本数还是单 Pod 配置？最近一次结果是否已经执行，其他决策方式此时是否还起作用？',
+      q_strategyOff:
+        '“{label}”现在是“{value}”。未启用意味着什么：它现在会不会影响这个模块的副本数或资源配置？实际生效的是哪一种方式？要启用它需要满足什么条件、启用后会有什么变化？',
+      q_setting:
+        '“{label}”现在配置为 {value}。它控制什么？按现在这个值，对这个模块实际有什么影响？调大和调小分别会怎样？',
+      q_settingMissing:
+        '“{label}”现在没有设置。没有设置时平台按什么处理、实际用什么值？什么情况下需要设置它，设置后会改变什么？',
+      q_settingSystem:
+        '“{label}”现在沿用系统默认值 {value}。这个值控制什么？这个模块有没有理由单独设置它，单独设置会影响哪些结果？',
+      q_settingSwitch: '“{label}”现在是“{value}”。保持这个状态会怎样？切换成另一种状态会改变这个模块的哪些行为？',
+      q_settingChoice: '“{label}”现在选的是“{value}”。选它意味着什么？和其他可选项有什么区别，什么情况下应该改选？',
+      q_runtime:
+        '“{label}”现在显示 {value}。这个数是从哪里读到的、什么时候读的、按什么得出？它说明模块现在处于什么状态？',
+      q_runtimeMissing: '“{label}”现在没有数据（{value}）。是还没有发生、没有上报，还是读取失败？应该检查什么？',
+      q_runtimeReplicaGap:
+        '目标副本是 {target}，就绪副本是 {ready}，两者不一致。这两个数各从哪里来？现在正在发生什么、卡在哪一步，需要处理吗？',
+      q_runtimeDegraded:
+        '“{label}”正在按降级处理：{value}。是什么条件触发的降级、依据是什么？现在用的值从哪里来，什么时候会恢复？',
+      q_runtimeOperator:
+        'Operator 这一项现在是：{value}。副本调整执行到哪一步了？如果没有执行，可能的原因是什么、应该检查什么？',
+      q_context: '同一处的相关信息：{context}。',
+      q_contextJoin: '；',
+      start_noWay: '五种决策方式都没有启用。现在这个模块会做什么、不会做什么？',
+      start_degraded: '{fields} 正在按降级处理。是什么触发的，怎么恢复？',
+      start_replicaGap: '目标副本 {target}、就绪副本 {ready}，为什么不一致？',
+      start_operator: '这个模块没有 Operator 的上报。应该检查什么？',
+      ctx_decision: '现在生效的决策方式是“{way}”'
     },
     moduleState: {
       colon: '：',
@@ -3316,8 +3356,7 @@ const local = {
         combine_weighted: '加权平均',
         combine_max: '取最大',
         combine_sum: '求和',
-        combine_primary: '主指标',
-        replicasAsked: '当前 {now} 个，最新推荐 {target} 个'
+        combine_primary: '主指标'
       },
       history: {
         title: '历史数据',
@@ -4688,7 +4727,6 @@ const local = {
         high: '最大',
         empty: '所选范围内没有数据：Prometheus 在这段时间没有该指标，且没有算法在这段时间做过预测。',
         actualMissing: 'Prometheus 在所选区间没有这个指标的数据（历史数据缺失）',
-        gapLegend: '橙色虚线与底纹：该区间没有实际数据，线只表示数据缺失的位置，未补值',
         curves: '曲线',
         firstOnly: '只看前 {n} 条',
         clickHint: '点击曲线上的点查看该时刻的数据；滚轮缩放，双击还原',
@@ -4742,14 +4780,44 @@ const local = {
         lineType_step: '阶梯线',
         chartTitle: '历史趋势',
         chartHelp:
-          '一张图看同一指标的几类曲线，颜色各不相同。实际值：从 Prometheus 读到的用量（每个时间点是这段时间的平均值）。预测：各算法对这个指标给出过的预测值，只有真实做过预测才有。固定公式推荐：每个计算周期按 P90、P95、P99、MAX 给出的推荐值，阶梯线从一次计算画到下一次，虚线是计算时运行中的值；指标是全部副本合计时按“单 Pod 推荐值 × 当时运行的副本数”换算，单 Pod 指标直接用推荐值。推荐副本是补差额的另一种办法，按当时的单 Pod 配置算出，不和单 Pod 推荐值相乘；CPU、内存指标上的推荐副本曲线默认收起，在“曲线”里勾选后画在右侧副本轴。',
-        ruleRunning: '当时运行值',
-        rule_amount: '{caliber} 推荐',
-        rule_replicas: '{caliber} 推荐副本',
+          '一张图看同一指标的几类曲线。线型表示数据类型：实线是实测值，虚线是固定公式推荐值（P90、P95、P99、MAX），点划线是当时配置值，点线是算法预测值；颜色区分同一类里的不同曲线。图上方的图例列出每条曲线，悬停看含义，点击显示或隐藏。推荐值每个计算周期给出一次，指标是全部副本合计时按“单 Pod 推荐值 × 当时运行的副本数”换算。推荐副本数是补差额的另一种办法，不和单 Pod 推荐值相乘；CPU、内存指标上它默认收起，打开后看右侧副本轴。线在什么情况下断开，见图左上角的问号。',
+        ruleRunning: '当时配置值',
+        rule_amount: '{caliber} 推荐值',
+        rule_replicas: '{caliber} 推荐副本数',
         ruleLatestAt: '所选时间内没有推荐计算结果，最近一次计算于 {at}',
         notFollowing: '模块现在不是推荐模式，推荐曲线是它以前的结果',
         ruleNone:
-          'P90、P95、P99、MAX 四条曲线是固定公式推荐按各口径算出的值：这个模块还没有这样的计算结果（模块的决策方式用推荐模式后开始产生）'
+          'P90、P95、P99、MAX 四条曲线是固定公式推荐按各口径算出的值：这个模块还没有这样的计算结果（模块的决策方式用推荐模式后开始产生）',
+        legendGap: '无实际数据的区间',
+        legendMetric: '指标：{name}',
+        per_total: '全部副本合计',
+        per_pod: '单个 Pod',
+        kind_actual: '实测（实线）',
+        kind_replicas: '实测副本数（实线，右轴）',
+        kind_recommended: '推荐值（虚线）',
+        kind_configured: '当时配置（点划线）',
+        kind_forecast: '预测值（点线）',
+        label_actual: '{metric} 实际值',
+        label_forecast: '{algorithm} · {metric} 预测值',
+        mean_actual: '从 Prometheus 读到的单个 Pod 实际值，每个点是 {seconds} 秒内的平均值。',
+        mean_actualTotal: '从 Prometheus 读到的全部副本合计实际值，每个点是 {seconds} 秒内的平均值。',
+        mean_replicas: '从 Prometheus 读到的实际副本数，看右侧坐标轴。',
+        mean_running: '每次推荐计算时工作负载配置的单 Pod Requests。是配置值，不是用量。',
+        mean_runningTotal: '每次推荐计算时配置的单 Pod Requests × 当时运行的副本数。是配置值，不是用量。',
+        mean_basis: '单 Pod 实际用量的 {caliber}',
+        mean_basisMax: 'P90、P95、P99 三个口径里要求最大的一个',
+        mean_rule: '固定公式推荐的单 Pod Requests，依据是{basis}。',
+        mean_ruleTotal: '固定公式推荐的单 Pod Requests × 当时运行的副本数，依据是{basis}。',
+        mean_ruleReplicas: '固定公式按 {caliber} 口径给出的推荐副本数，按当时的单 Pod 配置计算。',
+        mean_forecast: '算法 {algorithm} 对各时刻给出的预测值，取该时刻之前最新的一次预测。',
+        gapRulesTitle: '断点规则',
+        gapRuleMeasured:
+          '实际值：缺口不超过 {minutes} 分钟（至少 5 分钟，数据间隔较大时为 3 个间隔）时连成一条线；更长的缺口断开，不补值、不连线，用灰色底纹标出，时间范围开头和结尾没有数据的部分同样标出。预测值按同样的时长规则断开。',
+        gapRuleCycle:
+          '推荐值和当时配置值：一次计算的结果沿用到下一次计算，最长 30 分钟（时间范围很长、计算点被抽稀时相应放宽），超过就断开。时间范围开始时仍在沿用的结果从左边缘画起，最后一次结果画到当前时间。',
+        gapHere: '此刻没有实际数据',
+        short_memory: '内存',
+        short_replicas: '副本数'
       },
       ranking: {
         best: '最优',

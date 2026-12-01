@@ -4,6 +4,7 @@ import { useElementSize } from '@vueuse/core';
 import HelpLabel from '@/components/common/help-label.vue';
 import { cardColumns, cardSpans } from '@/utils/card-wall';
 import AskField from '@/components/business/ask-field.vue';
+import type { AskItem } from '@/utils/ask-prompt';
 
 defineOptions({ name: 'OverprovisionCardWall' });
 
@@ -19,12 +20,14 @@ export interface WallCard {
   value: string;
   sub?: string;
   level?: 'danger' | 'warn' | 'good' | 'info' | 'neutral';
+  /** how "问 AI" asks about the figure; a card without it raises no question and gets none */
+  ask?: Omit<AskItem, 'label' | 'value'>;
 }
 const props = withDefaults(
   defineProps<{
     cards: WallCard[];
     minWidth?: number;
-    /** the module the cards are of: each card then has a "问 AI" about its figure */
+    /** the module the cards are of, for the "问 AI" of the cards that have one */
     ask?: { moduleId: number; moduleName: string } | null;
   }>(),
   { minWidth: 168, ask: null }
@@ -51,13 +54,15 @@ const spans = computed(() => cardSpans(props.cards.length, columns.value));
         <HelpLabel v-if="card.help" :label="card.label" :help="card.help" />
         <span v-else>{{ card.label }}</span>
         <AskField
-          v-if="ask"
+          v-if="ask && card.ask"
+          v-bind="card.ask"
           class="ml-4px"
           topic="resources"
           :module-id="ask.moduleId"
           :module-name="ask.moduleName"
           :label="card.label"
-          :value="[card.value, card.sub].filter(Boolean).join(' · ')"
+          :value="card.value"
+          :context="card.ask.context ?? (card.sub ? [card.sub] : [])"
         />
       </div>
       <div class="wall-value">{{ card.value }}</div>

@@ -14,12 +14,14 @@ export function ruleTarget(kind: string): RuleTarget {
 
 export interface RuleCurve {
   name: string;
+  /** a basis of the recommendation, or what the workload was set to when each cycle ran */
   caliber: Api.RecommendationMode.Caliber | 'running';
-  /** [time in ms, value]; a null value leaves a gap */
-  data: Array<[number, number | null]>;
+  /** the amount of the metric, or a replica count */
+  figure: 'amount' | 'replicas';
+  /** [time in ms, value] of the cycles that have the figure, oldest first */
+  data: Array<[number, number]>;
   /** 0 = the axis of the metric, 1 = the replica axis */
   axis: 0 | 1;
-  dashed?: boolean;
   /** drawn only once the user switches it on */
   optIn?: boolean;
 }
@@ -60,12 +62,13 @@ export function ruleCurves(
   const add = (
     caliber: RuleCurve['caliber'],
     figure: 'amount' | 'replicas',
-    data: RuleCurve['data'],
+    all: Array<[number, number | null]>,
     axis: 0 | 1,
     optIn: boolean
   ) => {
-    if (!data.some(point => point[1] !== null)) return;
-    curves.push({ name: label(caliber, figure), caliber, data, axis, dashed: caliber === 'running', optIn });
+    // a cycle without the figure is no point: the one before stands until the next (see heldLine in series-gaps)
+    const data = all.filter((point): point is [number, number] => point[1] !== null);
+    if (data.length) curves.push({ name: label(caliber, figure), caliber, figure, data, axis, optIn });
   };
   if (target === 'cpu' || target === 'memory') {
     for (const [caliber, points] of lines) {

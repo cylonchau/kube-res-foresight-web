@@ -21,6 +21,7 @@ import { DEFAULT_WINDOW_LABEL, rangeOfLabel, windowOf } from '@/utils/overprovis
 import { grafanaUrl } from '@/utils/resource-links';
 import { reasonText } from '@/utils/reason';
 import AssistantEntry from '@/components/business/assistant-entry.vue';
+import AiIcon from '@/components/custom/ai-icon.vue';
 
 defineOptions({ name: 'ForecastResultsOverprovisionDetail' });
 
@@ -209,6 +210,7 @@ onMounted(() => {
             data-analyze
             @click="runAnalysis"
           >
+            <template #icon><AiIcon :size="16" /></template>
             {{ p('analyze') }}
           </NButton>
         </div>

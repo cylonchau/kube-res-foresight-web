@@ -20,6 +20,7 @@ import {
   replicasLine,
   stateBasis
 } from '@/utils/module-report';
+import type { AskItem } from '@/utils/ask-prompt';
 import { MODULE_STATE_TYPE } from '@/utils/module-state';
 import { reasonText, scalingActionText } from '@/utils/reason';
 import AskField from '@/components/business/ask-field.vue';
@@ -66,6 +67,46 @@ const written = computed(() => {
   };
 });
 const decision = computed(() => decisionKey(report.value?.decision_mode ?? ''));
+/** the ways of deciding, the basis and the replica figures each raise their own question (see utils/ask-prompt) */
+const wayInForce = computed(() =>
+  t('page.assistant.ctx_decision', { way: t(`page.forecast.modules.decision_${decision.value}`) })
+);
+const BASIS_KIND: Record<string, AskItem['kind']> = {
+  forecast: 'metric',
+  rule: 'metric',
+  periods: 'strategy',
+  triggers: 'strategy',
+  fixed: 'setting'
+};
+const basisKind = computed(() => BASIS_KIND[report.value?.basis.kind ?? ''] ?? 'runtime');
+/** the replicas asked for and the ready ones, when they differ */
+const replicaGap = computed(() => {
+  const r = report.value?.replicas;
+  if (!r?.applies || !r.set || r.ready === undefined || r.ready === null || r.ready === r.value) return null;
+  return { target: r.value, ready: r.ready };
+});
+function factAsk(fact: { key: string; value: string }) {
+  const gap = fact.key !== 'current' && replicaGap.value;
+  if (gap) return { kind: 'runtime' as const, variant: 'replicaGap' as const, params: gap, missing: false };
+  const kind = fact.key === 'target' ? ('metric' as const) : ('runtime' as const);
+  return { kind, variant: undefined, params: undefined, missing: fact.value === t('page.moduleState.unknown') };
+}
+/** what stands out in this window, as questions to start with */
+function starters() {
+  const r = report.value;
+  const w = written.value;
+  if (!r || !w) return [];
+  const out: string[] = [];
+  if (!w.ways.some(item => item.on)) out.push(t('page.assistant.start_noWay'));
+  if (w.degraded.length) {
+    const fields = w.degraded.map(row => row.field).join(t('page.moduleState.join'));
+    out.push(t('page.assistant.start_degraded', { fields }));
+  }
+  if (replicaGap.value) out.push(t('page.assistant.start_replicaGap', replicaGap.value));
+  if (r.run_mode === 'auto' && r.replicas.applies && (r.operator_offline || !r.operator_seen_at))
+    out.push(t('page.assistant.start_operator'));
+  return out;
+}
 const resultText = (result: string) => {
   const key = `page.forecast.recommendations.result_${result}`;
   return te(key) ? t(key) : result;
@@ -114,7 +155,13 @@ watch(
     @update:show="value => !value && emit('close')"
   >
     <template #header-extra>
-      <AssistantEntry topic="state" class="mr-8px" :module-id="moduleId" :module-name="report?.name" />
+      <AssistantEntry
+        topic="state"
+        class="mr-8px"
+        :module-id="moduleId"
+        :module-name="report?.name"
+        :starters="starters"
+      />
     </template>
     <NSpin :show="loading">
       <div class="max-h-70vh min-h-200px flex-col gap-14px overflow-y-auto pr-4px text-13px leading-22px">
@@ -164,8 +211,11 @@ watch(
                   topic="state"
                   :module-id="moduleId"
                   :module-name="report?.name"
+                  kind="strategy"
+                  :variant="item.on ? 'on' : 'off'"
                   :label="t(`page.moduleState.way_${item.way}`)"
                   :value="item.on ? t('page.moduleState.wayOn') : t('page.moduleState.wayOff')"
+                  :context="[wayInForce]"
                 />
                 <NTag size="small" :bordered="false" :type="item.on ? 'success' : 'default'">
                   {{ item.on ? t('page.moduleState.wayOn') : t('page.moduleState.wayOff') }}
@@ -197,8 +247,11 @@ watch(
                         topic="state"
                         :module-id="moduleId"
                         :module-name="report?.name"
+                        kind="runtime"
+                        variant="degraded"
                         :label="row.field"
-                        :value="`${row.reason} · ${row.using}`"
+                        :value="row.reason"
+                        :context="[row.condition, `${t('page.moduleState.colUsing')} ${row.using}`]"
                       />
                     </span>
                   </td>
@@ -244,11 +297,15 @@ watch(
                     <span class="inline-flex items-center gap-6px">
                       {{ row.label }}
                       <AskField
+                        v-if="row.ask"
                         topic="state"
                         :module-id="moduleId"
                         :module-name="report?.name"
+                        :kind="basisKind"
+                        :variant="basisKind === 'strategy' ? 'on' : undefined"
                         :label="row.label"
                         :value="row.value"
+                        :context="[wayInForce]"
                       />
                     </span>
                   </td>
@@ -278,8 +335,10 @@ watch(
                         topic="state"
                         :module-id="moduleId"
                         :module-name="report?.name"
+                        v-bind="factAsk(fact)"
                         :label="fact.label"
                         :value="fact.value"
+                        :context="[fact.basis]"
                       />
                     </span>
                   </td>
@@ -294,7 +353,18 @@ watch(
               {{ t('page.moduleState.protection', { line: written.protection }) }}
             </div>
             <div class="opacity-75">{{ t(`page.moduleState.effect_${report.run_mode}`) }}</div>
-            <div v-if="report.replicas.applies" data-operator-state>{{ operatorLine }}</div>
+            <div v-if="report.replicas.applies" data-operator-state>
+              {{ operatorLine }}
+              <AskField
+                topic="state"
+                kind="runtime"
+                variant="operator"
+                :module-id="moduleId"
+                :module-name="report?.name"
+                label="Operator"
+                :value="operatorLine"
+              />
+            </div>
           </section>
 
           <section class="flex-col gap-6px">
@@ -306,8 +376,11 @@ watch(
                   topic="state"
                   :module-id="moduleId"
                   :module-name="report?.name"
+                  kind="metric"
+                  variant="resource"
                   :label="row.name"
                   :value="row.value"
+                  :context="[row.formula]"
                 />
               </span>
               <div v-if="row.formula" class="font-mono text-12px opacity-75">{{ row.formula }}</div>

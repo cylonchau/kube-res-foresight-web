@@ -13,6 +13,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AheadExplain: typeof import('./../components/business/ahead-explain.vue')['default']
+    AiIcon: typeof import('./../components/custom/ai-icon.vue')['default']
     AlgorithmCenter: typeof import('./../components/business/algorithm-center.vue')['default']
     AlgorithmParamsEditor: typeof import('./../components/advanced/algorithm-params-editor.vue')['default']
     AppProvider: typeof import('./../components/common/app-provider.vue')['default']
@@ -172,6 +173,7 @@ declare module 'vue' {
 // For TSX support
 declare global {
   const AheadExplain: typeof import('./../components/business/ahead-explain.vue')['default']
+  const AiIcon: typeof import('./../components/custom/ai-icon.vue')['default']
   const AlgorithmCenter: typeof import('./../components/business/algorithm-center.vue')['default']
   const AlgorithmParamsEditor: typeof import('./../components/advanced/algorithm-params-editor.vue')['default']
   const AppProvider: typeof import('./../components/common/app-provider.vue')['default']

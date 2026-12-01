@@ -3,7 +3,7 @@ import AssistantEntry from '@/components/business/assistant-entry.vue';
 import { computed } from 'vue';
 import { NModal, NTable, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
-import { type ParamWords, type SystemParams, moduleParamGroups } from '@/utils/module-params';
+import { type ParamWords, type SystemParams, moduleParamGroups, paramAsk } from '@/utils/module-params';
 import AskField from '@/components/business/ask-field.vue';
 
 defineOptions({ name: 'ModuleParamsModal' });
@@ -31,7 +31,12 @@ const words = computed<ParamWords>(() => ({
     te(`page.forecast.modules.paramsView.e_${field}_${value}`) ? m(`e_${field}_${value}`) : value || m('notSet')
 }));
 
-const groups = computed(() => (props.module ? moduleParamGroups(props.module, props.system, words.value) : []));
+const groups = computed(() =>
+  (props.module ? moduleParamGroups(props.module, props.system, words.value) : []).map(group => ({
+    ...group,
+    rows: group.rows.map(row => ({ ...row, ask: paramAsk(row, words.value) }))
+  }))
+);
 const fieldKey = (key: string) => key.replace('.', '_');
 const sourceType = { module: 'info', system: 'default', off: 'warning' } as const;
 </script>
@@ -68,11 +73,14 @@ const sourceType = { module: 'info', system: 'default', off: 'warning' } as cons
               <span class="inline-flex items-center gap-6px">
                 {{ m(`f_${fieldKey(row.key)}`) }}
                 <AskField
+                  v-if="row.ask"
+                  v-bind="row.ask"
                   topic="params"
                   :module-id="module?.id"
                   :module-name="module?.name"
                   :label="m(`f_${fieldKey(row.key)}`)"
-                  :value="`${row.value} (${m(`source_${row.source}`)})`"
+                  :value="row.value"
+                  :context="[`${m('colSource')} ${m(`source_${row.source}`)}`, m(`d_${fieldKey(row.key)}`)]"
                 />
               </span>
             </td>

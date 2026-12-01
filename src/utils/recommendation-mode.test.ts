@@ -26,8 +26,11 @@ test('the curves of a CPU metric of one Pod are the Requests in cores', () => {
     ['P90 amount', 'P95 amount', 'running amount', 'P90 replicas']
   );
   assert.deepEqual(curves[0].data, [[10_000, 0.1]]);
-  assert.equal(curves[2].dashed, true);
-  assert.deepEqual([curves[3].axis, curves[3].optIn], [1, true]);
+  assert.deepEqual([curves[2].caliber, curves[2].figure], ['running', 'amount']);
+  assert.deepEqual([curves[3].figure, curves[3].axis, curves[3].optIn], ['replicas', 1, true]);
+  // a cycle without the figure is no point of the curve
+  const gapped = { ...history, series: { ...history.series, P90: [point(10, 100, 2), point(20, null, 2)] } };
+  assert.deepEqual(ruleCurves(gapped, 'cpu', false, label)[0].data, [[10_000, 0.1]]);
 });
 
 test('for all replicas together the Requests count times the replicas that ran, never times the recommended ones', () => {

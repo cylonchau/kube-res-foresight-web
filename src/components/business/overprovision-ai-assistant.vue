@@ -9,6 +9,7 @@ import { mailTitle } from '@/utils/mail-identity';
 import { hasComparisonTable, mailTables } from '@/utils/overprovision-ai';
 import { looksLikeHtml, sanitizeAnswerHtml } from '@/utils/safe-html';
 import { reasonText } from '@/utils/reason';
+import AiIcon from '@/components/custom/ai-icon.vue';
 
 defineOptions({ name: 'OverprovisionAiAssistant' });
 
@@ -67,11 +68,7 @@ const unread = ref(false);
 
 const vars = useThemeVars();
 const panelColors = computed(() => ({ background: vars.value.modalColor, color: vars.value.textColor2 }));
-const fabColors = computed(() => ({
-  background: vars.value.primaryColor,
-  color: '#fff',
-  '--fab-ring': vars.value.primaryColor
-}));
+const fabColors = computed(() => ({ background: 'transparent', '--fab-ring': vars.value.primaryColor }));
 
 watch(
   () => [props.ai.running, props.ai.text, props.ai.error] as const,
@@ -226,7 +223,7 @@ const lacksComparison = computed(
         :title="p('aiTitle')"
         @click="pressButton"
       >
-        <SvgIcon icon="carbon:bot" class="text-26px" />
+        <AiIcon :size="52" />
         <span v-if="unread && !open" class="ai-fab-dot" />
       </button>
     </div>

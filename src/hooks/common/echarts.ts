@@ -27,6 +27,7 @@ import {
   DatasetComponent,
   GridComponent,
   LegendComponent,
+  MarkAreaComponent,
   MarkLineComponent,
   TitleComponent,
   ToolboxComponent,
@@ -71,6 +72,7 @@ export type ECOption = echarts.ComposeOption<
 echarts.use([
   TitleComponent,
   LegendComponent,
+  MarkAreaComponent,
   MarkLineComponent,
   TooltipComponent,
   GridComponent,

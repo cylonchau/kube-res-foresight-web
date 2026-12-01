@@ -90,7 +90,6 @@ import { EMPTY_SYSTEM, type SystemParams } from '@/utils/module-params';
 import { operateProps } from '@/utils/operate-button';
 import { versionText } from '@/utils/version-label';
 import { joinClauses, joinList, labelled } from '@/utils/punctuation';
-import AskField from '@/components/business/ask-field.vue';
 import AskFormLabels from '@/components/business/ask-form-labels.vue';
 
 const PAGE_CODE = 'forecast_module_manage';
@@ -1291,7 +1290,7 @@ const columnMap: Record<string, any> = {
   replicas: {
     title: () => helpTitle(t('page.forecast.modules.colReplicas'), t('page.forecast.modules.replicasHelp')),
     key: 'replicas',
-    width: 180,
+    width: 140,
     align: 'center',
     // two figures and an arrow: there is no one value to copy
     copy: false,
@@ -1299,42 +1298,24 @@ const columnMap: Record<string, any> = {
       if (row.workload_kind === 'DaemonSet') return '-';
       const now = row.summary?.actual_replicas;
       const target = row.summary?.replicas;
-      return h('span', { class: 'inline-flex items-center gap-4px' }, [
-        `${now ?? '-'} → ${target ?? '-'}`,
-        h(AskField, {
-          topic: 'list',
-          moduleId: row.id,
-          moduleName: row.name,
-          label: t('page.forecast.modules.colReplicas'),
-          value: t('page.forecast.modules.replicasAsked', { now: now ?? '-', target: target ?? '-' })
-        })
-      ]);
+      return `${now ?? '-'} → ${target ?? '-'}`;
     }
   },
   predict: {
     title: () => helpTitle(t('page.forecast.modules.colDecision'), t('page.forecast.modules.decisionHint')),
     key: 'predict',
-    width: 190,
+    width: 160,
     align: 'center',
     render: (row: Api.Forecast.Module) => {
       const mode = decisionModeOf(row);
       const label = t(`page.forecast.modules.decision_${mode}`);
       const text = mode === 'algorithm' && row.predict_mode === 'fixed' ? `${label} · ${row.predict_algorithm}` : label;
       const type = mode === 'none' ? 'default' : STRATEGY_MODES.includes(mode) ? 'warning' : 'success';
-      return h('span', { class: 'inline-flex items-center gap-4px' }, [
-        h(
-          NTag,
-          { type, bordered: false, size: 'small', class: 'cursor-pointer', onClick: () => (stateOf.value = row.id) },
-          () => text
-        ),
-        h(AskField, {
-          topic: 'list',
-          moduleId: row.id,
-          moduleName: row.name,
-          label: t('page.forecast.modules.colDecision'),
-          value: text
-        })
-      ]);
+      return h(
+        NTag,
+        { type, bordered: false, size: 'small', class: 'cursor-pointer', onClick: () => (stateOf.value = row.id) },
+        () => text
+      );
     }
   },
   module_class: {
@@ -1515,7 +1496,6 @@ onMounted(() => {
       @refresh="load"
     >
       <template #suffix>
-        <AssistantEntry topic="list" />
         <NButton size="small" @click="openPreview">{{ t('page.forecast.modules.previewMetric') }}</NButton>
         <BatchActions :count="checkedRowKeys.length" :actions="batchActions" @run="runBatch" />
       </template>
@@ -1627,7 +1607,7 @@ onMounted(() => {
                 :placeholder="t('common.inputField', { field: t('page.forecast.modules.name') })"
               />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.mode') }}
@@ -1682,7 +1662,7 @@ onMounted(() => {
                 :placeholder="t('common.inputField', { field: t('page.forecast.modules.workload') })"
               />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.container') }}
@@ -1777,7 +1757,7 @@ onMounted(() => {
               </template>
               <NInputNumber v-model:value="form.window_steps" :min="0" :max="1000000" :precision="0" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.minPoints') }}
@@ -1817,7 +1797,7 @@ onMounted(() => {
               </template>
               <NInputNumber v-model:value="form.max_fill_steps" :min="0" :max="10000" :precision="0" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.fallbackMinHistory') }}
@@ -1834,7 +1814,7 @@ onMounted(() => {
                 class="w-full"
               />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.maxMissingRatio') }}
@@ -1891,7 +1871,7 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descCapacity') }}</div>
           <NForm :model="form" label-placement="top">
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.replicaMode') }}
@@ -1941,19 +1921,19 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descCoeffForecast') }}</div>
           <NForm :model="form" label-placement="top">
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffReserve')" :doc="docOf('reserve')" />
               </template>
               <NInputNumber v-model:value="form.target_utilization" :min="0" :max="1" :step="0.05" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.headroom')" :doc="docOf('headroom')" />
               </template>
               <NInputNumber v-model:value="form.headroom_ratio" :min="1" :max="10" :step="0.05" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffShortfall')" :doc="docOf('shortfall')" />
               </template>
@@ -1973,7 +1953,7 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descCoeffRule') }}</div>
           <NForm :model="form" label-placement="top">
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.recCaliber') }}
@@ -2000,25 +1980,25 @@ onMounted(() => {
             </NFormItem>
             <div class="sub-title">{{ t('page.forecast.modules.coeffGroupRequests') }}</div>
             <div class="group-note">{{ t('page.forecast.modules.coeffGroupRequestsNote') }}</div>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffP90')" :doc="docOf('p90')" />
               </template>
               <NInputNumber v-model:value="form.rec_p90_target" :min="0" :max="3" :step="0.05" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffP95')" :doc="docOf('p95')" />
               </template>
               <NInputNumber v-model:value="form.rec_p95_target" :min="0" :max="3" :step="0.05" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffP99')" :doc="docOf('p99')" />
               </template>
               <NInputNumber v-model:value="form.rec_p99_target" :min="0" :max="3" :step="0.05" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffSustain')" :doc="docOf('sustain')" />
               </template>
@@ -2030,7 +2010,7 @@ onMounted(() => {
                 class="w-full"
               />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel
                   :label="t('page.forecast.modules.coeffCpuRequestHeadroom')"
@@ -2045,7 +2025,7 @@ onMounted(() => {
                 class="w-full"
               />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel
                   :label="t('page.forecast.modules.coeffMemoryRequestHeadroom')"
@@ -2062,13 +2042,13 @@ onMounted(() => {
             </NFormItem>
             <div class="sub-title">{{ t('page.forecast.modules.coeffGroupLimits') }}</div>
             <div class="group-note">{{ t('page.forecast.modules.coeffGroupLimitsNote') }}</div>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffCpuLimitFactor')" :doc="docOf('cpuLimitFactor')" />
               </template>
               <NInputNumber v-model:value="form.rec_cpu_limit_factor" :min="0" :max="5" :step="0.05" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel
                   :label="t('page.forecast.modules.coeffMemoryLimitFactor')"
@@ -2083,7 +2063,7 @@ onMounted(() => {
                 class="w-full"
               />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffLimitGuard')" :doc="docOf('limitGuard')" />
               </template>
@@ -2126,7 +2106,7 @@ onMounted(() => {
                 class="w-full"
               />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.limitCpuRatio') }}
@@ -2137,7 +2117,7 @@ onMounted(() => {
               </template>
               <NInputNumber v-model:value="form.limit_cpu_ratio" :min="0" :max="10" :step="0.1" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.limitMemoryRatio') }}
@@ -2148,13 +2128,13 @@ onMounted(() => {
               </template>
               <NInputNumber v-model:value="form.limit_memory_ratio" :min="0" :max="10" :step="0.1" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffFloorSwitch')" :doc="docOf('floor')" />
               </template>
               <StatusSelect v-model:value="floorOn" />
             </NFormItem>
-            <NFormItem v-if="floorOn">
+            <NFormItem v-if="floorOn" data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.coeffFloor') }}
@@ -2185,7 +2165,7 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descOom') }}</div>
           <NForm :model="form" label-placement="top">
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.oomMemoryUplift')" :doc="docOf('oomUplift')" />
               </template>
@@ -2213,7 +2193,7 @@ onMounted(() => {
               </template>
               <StatusSelect v-model:value="form.oom_weight_enabled" />
             </NFormItem>
-            <NFormItem v-if="form.oom_weight_enabled">
+            <NFormItem v-if="form.oom_weight_enabled" data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.oomWeight') }}
@@ -2225,7 +2205,7 @@ onMounted(() => {
               <NInputNumber v-model:value="form.oom_weight" :min="0.01" :max="1" :step="0.05" class="w-full" />
             </NFormItem>
             <div class="sub-title">{{ t('page.forecast.modules.oomCoefTitle') }}</div>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffOomWorkingSet')" :doc="docOf('oomWorkingSet')" />
               </template>
@@ -2237,13 +2217,13 @@ onMounted(() => {
                 class="w-full"
               />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffOomLimit')" :doc="docOf('oomLimit')" />
               </template>
               <NInputNumber v-model:value="form.oom_calc_limit_ratio" :min="0.1" :max="5" :step="0.1" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <ParamLabel :label="t('page.forecast.modules.coeffOomHistory')" :doc="docOf('oomHistory')" />
               </template>
@@ -2276,7 +2256,7 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descJvm') }}</div>
           <NForm :model="form" label-placement="top">
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.jvmHeapPressure') }}
@@ -2408,7 +2388,7 @@ onMounted(() => {
               </template>
               <NInputNumber v-model:value="form.fallback_replicas" :min="0" :precision="0" class="w-full" />
             </NFormItem>
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.recoverCycles') }}
@@ -2445,7 +2425,7 @@ onMounted(() => {
               </template>
               <NInputNumber v-model:value="form.ttl_seconds" :min="30" :max="86400" class="w-full" />
             </NFormItem>
-            <NFormItem v-if="predicts">
+            <NFormItem v-if="predicts" data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.minScore') }}
@@ -2510,7 +2490,7 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descPredict') }}</div>
           <NForm :model="form" label-placement="top">
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.predictMode') }}
@@ -2579,7 +2559,7 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descFixed') }}</div>
           <NForm :model="form" label-placement="top">
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.fixedReplicas') }}
@@ -2600,7 +2580,7 @@ onMounted(() => {
           </div>
           <div class="mod-sec-desc">{{ t('page.forecast.modules.descNodePool') }}</div>
           <NForm :model="form" label-placement="top">
-            <NFormItem>
+            <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.resourceClass') }}
@@ -2611,7 +2591,7 @@ onMounted(() => {
               </template>
               <NSelect v-model:value="form.resource_class" :options="resourceClassOptions" />
             </NFormItem>
-            <NFormItem v-if="modeKey !== 'recommend'">
+            <NFormItem v-if="modeKey !== 'recommend'" data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">
                   {{ t('page.forecast.modules.classCaliber') }}

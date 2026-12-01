@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import SvgIcon from '@/components/custom/svg-icon.vue';
+import AiIcon from '@/components/custom/ai-icon.vue';
 import { useAskAi } from '@/hooks/business/use-ask-ai';
 import type { AssistantTopic } from '@/store/modules/assistant';
-import { labelOfItem, valueOfItem, windowFacts } from '@/utils/window-facts';
+import type { AskKind } from '@/utils/ask-prompt';
+import { labelOfItem, valueOfItem, variantOfItem, windowFacts } from '@/utils/window-facts';
 
 defineOptions({ name: 'AskFormLabels' });
 
 /**
- * Gives every form label inside it a "问 AI" about that field with what it holds now, whichever component the field comes from. The
- * question carries the other fields of the window too, saved or not.
+ * Gives a "问 AI" to the label of each form item inside it that asks for one with `data-ask="<kind>"` (a setting a reader may well have a question about),
+ * whichever component the field comes from. The question follows what the field holds now and carries the other fields of the window, saved or not.
  */
 const props = defineProps<{ topic: AssistantTopic; moduleId?: number | null; moduleName?: string }>();
 const { t } = useI18n();
@@ -29,13 +30,16 @@ let frame = 0;
 /** the labels on the page now; the list is only replaced when they changed (the icons put into them are changes too) */
 function collect() {
   frame = 0;
-  const found = Array.from(root.value?.querySelectorAll('.n-form-item-label__text') ?? [], el => {
-    if (!ids.has(el)) {
-      next += 1;
-      ids.set(el, next);
+  const found = Array.from(
+    root.value?.querySelectorAll('.n-form-item[data-ask] .n-form-item-label__text') ?? [],
+    el => {
+      if (!ids.has(el)) {
+        next += 1;
+        ids.set(el, next);
+      }
+      return { id: ids.get(el) as number, el };
     }
-    return { id: ids.get(el) as number, el };
-  });
+  );
   if (found.length === labels.value.length && found.every((item, i) => item.el === labels.value[i].el)) return;
   labels.value = found;
 }
@@ -60,7 +64,12 @@ function open(event: Event) {
     topic: props.topic,
     moduleId: props.moduleId ?? undefined,
     moduleName: props.moduleName ?? '',
-    field: { label, value: valueOfItem(item) },
+    field: {
+      kind: (item?.getAttribute('data-ask') || 'setting') as AskKind,
+      label,
+      value: valueOfItem(item),
+      variant: variantOfItem(item)
+    },
     facts: windowFacts(root.value)
   });
 }
@@ -81,7 +90,7 @@ function open(event: Event) {
           @click.stop.prevent="open"
           @keydown.enter.stop="open"
         >
-          <SvgIcon icon="carbon:bot" />
+          <AiIcon variant="spark" :size="14" />
         </span>
       </Teleport>
     </template>
@@ -94,11 +103,9 @@ function open(event: Event) {
   margin-left: 4px;
   vertical-align: -2px;
   cursor: pointer;
-  font-size: 13px;
-  opacity: 0.4;
+  opacity: 0.75;
 }
 .ask-label:hover {
   opacity: 1;
-  color: rgb(var(--primary-color));
 }
 </style>

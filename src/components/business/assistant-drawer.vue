@@ -5,6 +5,7 @@ import { NDrawer, NDrawerContent } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import AssistantChat from '@/components/business/assistant-chat.vue';
 import { useAssistantStore } from '@/store/modules/assistant';
+import AiIcon from '@/components/custom/ai-icon.vue';
 
 defineOptions({ name: 'AssistantDrawer' });
 
@@ -31,11 +32,11 @@ const starters = computed(() => {
   }
   const keys = store.subject?.moduleId
     ? ['moduleSettings', 'moduleState', 'moduleProblem', 'modulePace']
-    : topic === 'edit'
-      ? ['formMeaning', 'formReplicas', 'formDecision']
-      : ['listMeaning', 'listUnwell', 'listDecision'];
+    : ['formMeaning', 'formReplicas', 'formDecision'];
   if (topic === 'params' && store.subject?.moduleId) keys.splice(1, 1, 'paramsEffective');
-  return keys.map(key => ({ key, text: t(`page.assistant.ask_${key}` as App.I18n.I18nKey) }));
+  // what stands out in the window is asked about first
+  const own = (store.subject?.starters ?? []).map((text, i) => ({ key: `own${i}`, text }));
+  return [...own, ...keys.map(key => ({ key, text: t(`page.assistant.ask_${key}` as App.I18n.I18nKey) }))].slice(0, 4);
 });
 
 // it was opened about what is on the screen: another page closes it
@@ -53,11 +54,13 @@ watch(
     width="min(520px, 100vw)"
     @update:show="value => !value && store.closeDrawer()"
   >
-    <NDrawerContent
-      :title="title"
-      closable
-      body-content-style="display: flex; flex-direction: column; height: 100%; padding: 0"
-    >
+    <NDrawerContent closable body-content-style="display: flex; flex-direction: column; height: 100%; padding: 0">
+      <template #header>
+        <span class="inline-flex items-center gap-8px">
+          <AiIcon :size="20" />
+          {{ title }}
+        </span>
+      </template>
       <div v-if="store.subject?.topic === 'edit'" class="px-12px pt-8px text-12px opacity-70">
         {{ t('page.assistant.formSent') }}
       </div>

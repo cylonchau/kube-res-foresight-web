@@ -19,6 +19,7 @@ import { $t } from '@/locales';
 import { pageContextOf } from '@/utils/assistant-context';
 import { useAppStore } from '../app';
 import { reasonText } from '@/utils/reason';
+import { type AskItem, questionOf } from '@/utils/ask-prompt';
 
 /** one message of the conversation as it is shown */
 export interface ChatMessage {
@@ -33,17 +34,19 @@ export interface ChatMessage {
   local?: boolean;
 }
 
-/** the window the assistant was opened from: the module list, the form of a module, its running detail or its parameters */
-export type AssistantTopic = 'list' | 'edit' | 'state' | 'params' | 'resources';
+/** the window the assistant was opened from: the form of a module, its running detail, its parameters or the resource dashboard */
+export type AssistantTopic = 'edit' | 'state' | 'params' | 'resources';
 
 export interface AssistantSubject {
   topic: AssistantTopic;
   moduleId?: number;
   moduleName: string;
   /** the one item asked about; the question about it is asked as the drawer opens */
-  field?: { label: string; value: string };
+  field?: AskItem;
   /** what the window shows, as lines */
   facts?: string[];
+  /** questions that suit what the window shows now */
+  starters?: string[];
 }
 
 /** the server takes 40 messages of history and 4000 characters in each */
@@ -186,12 +189,12 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
     if (next.field) askField(next.field);
   }
 
-  async function askField(field: { label: string; value: string }) {
+  async function askField(field: AskItem) {
     if (!status.value) await loadStatus();
     if (!enabled.value || sending.value) return;
     // a question about an item is nothing without the window it is asked from
     attachContext.value = true;
-    await send($t('page.assistant.askItem', { label: field.label, value: field.value || '-' }));
+    await send(questionOf(field, (key, named) => $t(`page.assistant.${key}` as App.I18n.I18nKey, named)));
     // the questions that follow are about the window, not that one item
     if (subject.value?.field) subject.value = { ...subject.value, field: undefined };
   }
@@ -369,6 +372,7 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
       module_id: about.moduleId ?? page.module_id,
       field: about.field?.label,
       value: about.field?.value,
+      kind: about.field?.kind,
       facts: about.facts
     };
   }

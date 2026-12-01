@@ -36,6 +36,14 @@ export function valueOfItem(item: Element | null | undefined): string {
   return [...new Set(found)].join(' ').slice(0, MAX_LENGTH);
 }
 
+/** how the field of a form item is filled in, for the question about it: one of a choice, on or off, or typed */
+export function variantOfItem(item: Element | null | undefined): 'switch' | 'choice' | undefined {
+  const area = item?.querySelector('.n-form-item-blank');
+  if (!area) return undefined;
+  if (area.querySelector('[aria-pressed], .n-switch')) return 'switch';
+  return area.querySelector('.n-base-selection') ? 'choice' : undefined;
+}
+
 export const labelOfItem = (item: Element | null | undefined) =>
   clean((item?.querySelector('.n-form-item-label') as HTMLElement | null)?.innerText).replace(/\s*\*$/, '');
 

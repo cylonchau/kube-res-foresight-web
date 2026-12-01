@@ -187,6 +187,8 @@ declare namespace Api {
       /** the one item the question is about, and the value it shows */
       field?: string;
       value?: string;
+      /** what the item is, which says how the question is to be answered: metric, strategy, setting or runtime */
+      kind?: string;
       /** the lines of the window the question is asked from */
       facts?: string[];
     }

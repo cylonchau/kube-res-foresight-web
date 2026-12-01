@@ -1924,7 +1924,6 @@ const local = {
         noRuns: 'No runs yet',
         tools: 'Tools used'
       },
-      where_list: 'Module list',
       where_edit: 'Module form',
       where_state: 'Running detail',
       where_params: 'Parameters',
@@ -1939,21 +1938,67 @@ const local = {
       ask_formReplicas: 'How should the replica bounds, the step and the cooldown be set?',
       ask_formDecision:
         'How do the forecast mode, the recommendation mode and the strategies differ, and which should I choose?',
-      ask_listMeaning: 'What parameters does a module have and what does each do?',
-      ask_listUnwell: 'Which modules are not running well now, and why?',
-      ask_listDecision:
-        'How do the forecast mode, the recommendation mode and the strategies differ, and which should I choose?',
       tool_get_module_settings: 'Module settings',
       tool_get_module_state: 'Module state',
       askAi: 'Ask AI',
-      askItem:
-        'Explain "{label}": it now shows {value}. What does it mean, what does it rest on and what would changing it do?',
       formSent:
         'A question carries what the form holds now (unsaved changes included); what the platform has saved is read separately.',
       where_resources: 'Resource dashboard',
       ask_resourceVerdict: 'Is this module given too much or too little, and what says so?',
       ask_resourceRecommended: 'How were the recommended Requests and Limits worked out?',
-      ask_resourceReplicas: 'Is it better to change the replicas or the size of one Pod?'
+      ask_resourceReplicas: 'Is it better to change the replicas or the size of one Pod?',
+      q_metric:
+        '"{label}" is {value} now. On what basis is it measured (which period, one Pod or all replicas, a percentile or the maximum), and how is the figure worked out from the measured data step by step?',
+      q_metricMissing:
+        '"{label}" has no figure now. Which data does it need, what is missing at the moment, and what would give it a result?',
+      q_metricQuantiles:
+        'The measured percentiles of "{label}" are {value}. What is each of them, from how many samples over which period? Where does the recommendation use each, and what does the distance between P99 and the peak say?',
+      q_metricPlanConfig:
+        'The row "{label}" reads: {value}. How is each of the P90, P95, P99 and combined columns worked out, and which figure decides the suggested change, and why?',
+      q_metricPlanReplicas:
+        'The row "{label}" reads: {value}. How are the replicas each percentile asks for worked out, and which percentile and which resource decide the recommendation?',
+      q_metricRatio:
+        '"{label}" is {value} now. Which figures are divided by which, is this high, right or low, and what follows from it?',
+      q_metricScore:
+        '"{label}" is {value} now. Which data is it scored from and by what rule, what does this score mean, and which of them raises or lowers it?',
+      q_metricNodeType:
+        '"{label}" reads: {value}. Which measured figures and thresholds give this resource class, why is this node pool recommended, and what would change the result?',
+      q_metricResource:
+        'The value in force for "{label}" is {value}. Which way of deciding gives it, what number does each term of the calculation take, and how do they come to this result?',
+      q_strategy:
+        'The state of "{label}" is "{value}". What does that state mean, and how far does it act on this module now?',
+      q_strategyOn:
+        '"{label}" is "{value}" now. On what condition does it act, does it change the replicas or the Pod, was its latest result carried out, and does any other way of deciding still act meanwhile?',
+      q_strategyOff:
+        '"{label}" is "{value}". What does that mean: can it touch the replicas or the resources of this module at all now, which way is in force instead, and what would enabling it need and change?',
+      q_setting:
+        '"{label}" is set to {value}. What does it control, what does this value do to this module in practice, and what happens if it is raised or lowered?',
+      q_settingMissing:
+        '"{label}" is not set. What does the platform do and which value applies without it, when should it be set, and what would setting it change?',
+      q_settingSystem:
+        '"{label}" follows the system default {value}. What does the value control, is there a reason for this module to set its own, and which results would that change?',
+      q_settingSwitch:
+        '"{label}" is "{value}". What follows from leaving it so, and which behaviour of this module changes if it is switched?',
+      q_settingChoice:
+        '"{label}" is set to the choice "{value}". What does choosing it mean, how do the other choices differ, and when should another be chosen?',
+      q_runtime:
+        '"{label}" shows {value}. Where was it read from, when, and how is it derived, and what does it say about the state of the module now?',
+      q_runtimeMissing:
+        '"{label}" has no data ({value}). Has it not happened, was it not reported, or did reading it fail, and what should be checked?',
+      q_runtimeReplicaGap:
+        '{target} replicas are asked for and {ready} are ready. Where does each figure come from, what is going on and at which step is it held, and is anything to be done?',
+      q_runtimeDegraded:
+        '"{label}" has fallen back: {value}. Which condition triggered it and on what evidence, where does the value in use come from, and when will it recover?',
+      q_runtimeOperator:
+        'The operator line reads: {value}. How far has the change of replicas got, and if it was not carried out, what could be the reason and what should be checked?',
+      q_context: 'Shown beside it: {context}.',
+      q_contextJoin: '; ',
+      start_noWay:
+        'None of the five ways of deciding is enabled. What does this module do now, and what does it not do?',
+      start_degraded: '{fields} fell back. What triggered it, and how does it recover?',
+      start_replicaGap: '{target} replicas are asked for and {ready} are ready. Why do they differ?',
+      start_operator: 'No operator is reporting for this module. What should be checked?',
+      ctx_decision: 'the way of deciding in force is "{way}"'
     },
     moduleState: {
       colon: ': ',
@@ -3520,8 +3565,7 @@ const local = {
         combine_weighted: 'weighted mean',
         combine_max: 'largest',
         combine_sum: 'sum',
-        combine_primary: 'primary source',
-        replicasAsked: '{now} running now, {target} in the newest recommendation'
+        combine_primary: 'primary source'
       },
       history: {
         title: 'History data',
@@ -4970,8 +5014,6 @@ const local = {
         high: 'max',
         empty: 'No data in the range: Prometheus has no such metric for it and no algorithm made a forecast for it.',
         actualMissing: 'Prometheus has no data of this metric in the chosen range (history missing)',
-        gapLegend:
-          'Orange dashed line and shade: there is no actual data in this stretch; the line only marks where data is missing, nothing is filled in',
         curves: 'Curves',
         firstOnly: 'First {n} only',
         clickHint: 'Click a point for the data of that moment; wheel to zoom, double click to reset',
@@ -5027,14 +5069,49 @@ const local = {
         lineType_step: 'Step line',
         chartTitle: 'History',
         chartHelp:
-          'The curves of one metric in one chart, each in a colour of its own. Actual: the use read from Prometheus (a point is the mean of its stretch of time). Forecast: what each algorithm forecast for this metric, shown only where a forecast was really made. Fixed formula: what each calculation cycle recommended at P90, P95, P99 and MAX, a step from one calculation to the next, the dashed line being what ran when it was calculated; on a metric of all replicas together it is the per-Pod recommendation times the replicas that ran then, on a per-Pod metric the recommendation itself. Recommended replicas are the other way to close the gap, worked out with the Pod spec of that moment, and are not multiplied with the per-Pod recommendation; their curve on a CPU or memory metric is off until ticked in "Curves" and is drawn on the replica axis on the right.',
-        ruleRunning: 'Running then',
+          'The curves of one metric in one chart. The line style says what kind of figure it is: solid was measured, dashed is recommended by the fixed formula (P90, P95, P99, MAX), dash-dot is what the workload was set to, dotted is a forecast; the colour tells the lines of one kind apart. The legend above the plot lists every line: hover for what it is, click to show or hide it. A recommendation is calculated once a cycle; on a metric of all replicas together it is the Requests of one Pod times the replicas running then. Recommended replicas are the other way to close a gap and are not multiplied with the Requests; on a CPU or memory metric they start hidden and are read on the right axis. The question mark above the chart says when a line breaks.',
+        ruleRunning: 'configured then',
         rule_amount: '{caliber} recommended',
-        rule_replicas: '{caliber} replicas',
+        rule_replicas: '{caliber} recommended replicas',
         ruleLatestAt: 'No result of the recommendation mode in this time range; the newest was calculated at {at}',
         notFollowing: 'The module is not in the recommendation mode now: its curves are from when it was',
         ruleNone:
-          'The four curves P90, P95, P99 and MAX are what the fixed formula gives at each basis: this module has no such result yet (they start once the module decides by the recommendation mode)'
+          'The four curves P90, P95, P99 and MAX are what the fixed formula gives at each basis: this module has no such result yet (they start once the module decides by the recommendation mode)',
+        legendGap: 'No actual data',
+        legendMetric: 'Metric: {name}',
+        per_total: 'all replicas together',
+        per_pod: 'one Pod',
+        kind_actual: 'Measured (solid)',
+        kind_replicas: 'Measured replicas (solid, right axis)',
+        kind_recommended: 'Recommended (dashed)',
+        kind_configured: 'Configured then (dash-dot)',
+        kind_forecast: 'Forecast (dotted)',
+        label_actual: '{metric} actual',
+        label_forecast: '{algorithm} · {metric} forecast',
+        mean_actual: 'The actual value of one Pod read from Prometheus; each point is the mean over {seconds} seconds.',
+        mean_actualTotal:
+          'The actual value of all replicas together read from Prometheus; each point is the mean over {seconds} seconds.',
+        mean_replicas: 'The replicas that ran, read from Prometheus; read them on the right axis.',
+        mean_running:
+          'The Requests of one Pod the workload was set to when each recommendation was calculated. A setting, not usage.',
+        mean_runningTotal:
+          'The Requests of one Pod set when each recommendation was calculated, times the replicas running then. A setting, not usage.',
+        mean_basis: 'the {caliber} of the use of one Pod',
+        mean_basisMax: 'whichever of P90, P95 and P99 asks for the most',
+        mean_rule: 'The Requests of one Pod the fixed formula recommends, from {basis}.',
+        mean_ruleTotal:
+          'The Requests of one Pod the fixed formula recommends times the replicas running then, from {basis}.',
+        mean_ruleReplicas:
+          'The replicas the fixed formula recommends at {caliber}, worked out with the Pod as it was set then.',
+        mean_forecast: 'What {algorithm} forecast for each moment: the newest forecast made before that moment.',
+        gapRulesTitle: 'When a line breaks',
+        gapRuleMeasured:
+          'Actual values: a hole of up to {minutes} minutes (at least 5, or 3 steps of the data when they are wider) is drawn across. A longer one breaks the line, nothing is filled in, and the stretch is shaded, at the start and the end of the range too. Forecasts break by the same rule.',
+        gapRuleCycle:
+          'Recommended and configured values: a calculation stands until the next one, for 30 minutes at most (longer on a long range whose points are thinned), then the line breaks. The result in force when the range starts is drawn from its left edge, and the last one up to now.',
+        gapHere: 'No actual data at this moment',
+        short_memory: 'Memory',
+        short_replicas: 'Replica'
       },
       ranking: {
         best: 'Best',

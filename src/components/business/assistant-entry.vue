@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { NButton } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
-import SvgIcon from '@/components/custom/svg-icon.vue';
+import AiIcon from '@/components/custom/ai-icon.vue';
 import { useAskAi } from '@/hooks/business/use-ask-ai';
 import type { AssistantTopic } from '@/store/modules/assistant';
 import { windowFacts } from '@/utils/window-facts';
@@ -18,6 +18,8 @@ const props = defineProps<{
   moduleName?: string;
   /** what goes with the question; without it, the form fields and table rows of the window the button is in */
   facts?: () => string[];
+  /** the questions that suit what the window shows now, offered before the usual ones */
+  starters?: () => string[];
 }>();
 
 const { t } = useI18n();
@@ -29,14 +31,15 @@ function open(event: MouseEvent) {
     topic: props.topic,
     moduleId: props.moduleId ?? undefined,
     moduleName: props.moduleName ?? '',
-    facts: props.facts ? props.facts() : windowFacts(around)
+    facts: props.facts ? props.facts() : windowFacts(around),
+    starters: props.starters?.()
   });
 }
 </script>
 
 <template>
   <NButton v-if="available" size="small" secondary type="info" data-assistant-entry @click="open">
-    <template #icon><SvgIcon icon="carbon:bot" /></template>
+    <template #icon><AiIcon :size="16" /></template>
     {{ t('page.assistant.askAi') }}
   </NButton>
 </template>

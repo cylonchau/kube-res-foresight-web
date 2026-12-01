@@ -92,10 +92,23 @@ let loadSeq = 0;
 
 /** the results of the recommendation mode over the window, read beside the actual values */
 const ruleHistory = ref<Api.RecommendationMode.History | null>(null);
-async function loadRules(seq: number, moduleId: number) {
-  const { data } = await fetchGetRecommendationHistory({ module_id: moduleId, ...rangeParams(search.range) });
+async function loadRules(seq: number, moduleId: number, range: { from?: string; to?: string }) {
+  const { data } = await fetchGetRecommendationHistory({ module_id: moduleId, ...range });
   if (seq === loadSeq) ruleHistory.value = data || null;
 }
+/** the range the actual values on the screen were asked for, in ms: the axis spans it */
+const shownRange = ref<[number, number] | null>(null);
+/** the metric as the legend names it: CPU, memory and replicas by their own word, any other by the name of the metric */
+const shownMetric = computed(() => {
+  const source = (selected.value?.sources || []).find(item => item.key === compare.value?.metric);
+  if (!source) return null;
+  const short: Record<string, string> = {
+    cpu: 'CPU',
+    memory: t('page.forecast.compare.short_memory'),
+    replicas: t('page.forecast.compare.short_replicas')
+  };
+  return { short: short[source.kind] ?? source.name, name: source.name };
+});
 const rules = computed(() => {
   const history = ruleHistory.value;
   if (!history || !compare.value) return [];
@@ -139,19 +152,18 @@ async function load() {
   }
   const seq = ++loadSeq;
   const algorithms = search.algorithms.join(',') || undefined;
-  asked = {
-    moduleId: search.moduleId,
-    params: { metric: search.metric, ...rangeParams(search.range), algorithms }
-  };
+  const range = rangeParams(search.range);
+  asked = { moduleId: search.moduleId, params: { metric: search.metric, ...range, algorithms } };
   loading.value = true;
   forecastsLoading.value = false;
   forecastsError.value = '';
   ruleHistory.value = null;
-  void loadRules(seq, asked.moduleId);
+  void loadRules(seq, asked.moduleId, range);
   try {
     const first = await fetchCompareModule(asked.moduleId, { ...asked.params, predictions: false });
     if (seq !== loadSeq) return;
     compare.value = first.error ? null : first.data;
+    shownRange.value = range.from && range.to ? [Date.parse(range.from), Date.parse(range.to)] : null;
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -611,6 +623,9 @@ onActivated(async () => {
         :actual-replicas="compare?.actual_replicas ?? null"
         :algorithms="compare?.algorithms || []"
         :rules="rules"
+        :metric="shownMetric"
+        :per="compare?.per || ''"
+        :range="shownRange"
         :unit="compare?.unit || ''"
         :line-type="search.lineType"
         :bucket-seconds="compare?.bucket_seconds || 60"

@@ -169,7 +169,8 @@ const wall = computed<WallCard[]>(() => {
     help: p('oomCountHelp'),
     value: oomKills.value === null ? '-' : formatDecimal(oomKills.value, 0),
     sub: oomKills.value === null ? reasonText(oomSource.value?.error) || p('oomNoSource') : undefined,
-    level: oomKills.value === null ? 'neutral' : oomKills.value > 0 ? 'danger' : 'good'
+    level: oomKills.value === null ? 'neutral' : oomKills.value > 0 ? 'danger' : 'good',
+    ask: oomKills.value === 0 ? undefined : { kind: 'runtime' }
   });
   const oom = d.oom;
   if (oom?.configured && oomKills.value !== null) {
@@ -190,7 +191,8 @@ const wall = computed<WallCard[]>(() => {
       help: p('oomScoreHelp', { weight: formatPercent(oom.weight, 0) }),
       value: oom.score_on ? formatDecimal(oom.score, 0) : '-',
       sub: oom.score_on ? p('oomScoreSub', { weight: formatPercent(oom.weight, 0) }) : p('oomScoreOff'),
-      level: !oom.score_on ? 'neutral' : oom.score < 60 ? 'danger' : oom.score < 90 ? 'warn' : 'good'
+      level: !oom.score_on ? 'neutral' : oom.score < 60 ? 'danger' : oom.score < 90 ? 'warn' : 'good',
+      ask: oom.score_on ? { kind: 'metric', variant: 'score' } : { kind: 'strategy', variant: 'off' }
     });
   }
   const prot = oom?.protection;
@@ -206,7 +208,8 @@ const wall = computed<WallCard[]>(() => {
         up: prot.uplift,
         raised: prot.floor_raised ? p('oomProtectionRaised') : p('oomProtectionKept')
       }),
-      level: prot.floor_raised ? 'danger' : 'warn'
+      level: prot.floor_raised ? 'danger' : 'warn',
+      ask: { kind: 'metric' }
     });
   if (oomKills.value !== null && oomKills.value > 0) {
     cards.push({
@@ -254,7 +257,11 @@ const wall = computed<WallCard[]>(() => {
       ? 'neutral'
       : view?.from === 'stored' || view?.from === 'estimated' || abnormal > 0
         ? 'warn'
-        : 'neutral'
+        : 'neutral',
+    ask:
+      ready !== null && d.replicas && ready !== d.replicas
+        ? { kind: 'runtime', variant: 'replicaGap', params: { target: d.replicas, ready } }
+        : { kind: 'runtime' }
   });
   // the capacity reserve coefficient of the module, as module management has it (it is not written here): a recommendation is the need divided by it
   if (coefficients)
@@ -266,7 +273,8 @@ const wall = computed<WallCard[]>(() => {
         ? formatDecimal(coefficients.capacity_reserve, 2)
         : p('coefReserveUnset'),
       sub: p('coefReserveCardSub'),
-      level: 'info'
+      level: 'info',
+      ask: { kind: 'setting', missing: !coefficients.capacity_reserve_set }
     });
   if (view && view.recommended > 0)
     cards.push({
@@ -275,7 +283,8 @@ const wall = computed<WallCard[]>(() => {
       help: p('recReplicasHelp'),
       value: String(view.recommended),
       sub: replicaAdjust.value.text,
-      level: LEVEL_CARD[replicaAdjust.value.level]
+      level: LEVEL_CARD[replicaAdjust.value.level],
+      ask: { kind: 'metric' }
     });
   for (const { resource, result: r } of results.value) {
     const name = resName(resource);
@@ -309,7 +318,8 @@ const wall = computed<WallCard[]>(() => {
       help: p('utilizationHelp'),
       value: rateText(rate),
       sub: known ? undefined : noRequest,
-      level: rate === null ? 'neutral' : rate > band.high ? 'danger' : rate < band.low ? 'warn' : 'good'
+      level: rate === null ? 'neutral' : rate > band.high ? 'danger' : rate < band.low ? 'warn' : 'good',
+      ask: { kind: 'metric', variant: 'ratio' }
     });
   }
   return cards;
@@ -499,6 +509,11 @@ const poolLine = computed(() => {
   return nodes === undefined
     ? p('nodePool_picked', { name: pool.name })
     : p('nodePool_pickedNodes', { name: pool.name, n: nodes });
+});
+/** the class and the pool in one line, for the question about them */
+const nodeLine = computed(() => {
+  const kind = nodeShown.value?.pools?.class;
+  return [kind ? t(`page.resourceClass.${kind}`) : '', poolLine.value].filter(Boolean).join(' · ');
 });
 const CALIBERS = ['P90', 'P95', 'P99'] as const;
 const caliberOptions = computed(() => [
@@ -744,6 +759,12 @@ const quantileRows = computed<QRow[]>(() =>
   })
 );
 const step = computed(() => props.detail?.queries.find(query => query.step)?.step ?? '');
+/** what a row of the percentiles is read against: the Requests, the Limits and the samples */
+const quantileContext = (row: QRow) => [
+  row.request > 0 ? `Requests ${fmt(row.resource, row.request)}` : '',
+  row.limit > 0 ? `Limits ${fmt(row.resource, row.limit)}` : '',
+  `${p('points')} ${row.u.points} / ${row.expected}`
+];
 
 // ---- the charts: one for each thing the module has set up (its CPU and memory, the heap of its JVM, the metrics of its own ...), and none for what it has not
 
@@ -902,7 +923,8 @@ const jvmCards = computed<WallCard[]>(() => {
       help: p('jvmRatioHelp'),
       value: jvm.ratio ? formatPercent(jvm.ratio, 0) : '-',
       sub: jvm.threshold > 0 ? p('jvmThreshold', { value: formatPercent(jvm.threshold, 0) }) : p('jvmRuleOff'),
-      level: !jvm.ratio ? 'neutral' : jvm.threshold > 0 && jvm.ratio >= jvm.threshold ? 'danger' : 'info'
+      level: !jvm.ratio ? 'neutral' : jvm.threshold > 0 && jvm.ratio >= jvm.threshold ? 'danger' : 'info',
+      ask: { kind: 'metric', variant: 'ratio' }
     },
     {
       key: 'jvmScore',
@@ -910,7 +932,8 @@ const jvmCards = computed<WallCard[]>(() => {
       help: p('jvmScoreHelp'),
       value: jvm.scored ? formatDecimal(jvm.score, 0) : '-',
       sub: jvm.scored ? undefined : jvm.threshold > 0 ? p('jvmNoHeap') : p('jvmRuleOff'),
-      level
+      level,
+      ask: { kind: 'metric', variant: 'score' }
     }
   ];
 });
@@ -928,7 +951,9 @@ function metricCardsOf(items: Api.Overprovision.MetricStat[], group: string): Wa
     sub: m.points
       ? `P90 ${metricValue(m, m.p90)} · P95 ${metricValue(m, m.p95)} · P99 ${metricValue(m, m.p99)}`
       : p('metricEmpty'),
-    level: !m.points ? 'neutral' : group === 'jvm' ? 'info' : group === 'throttle' && m.latest > 0 ? 'warn' : 'neutral'
+    level: !m.points ? 'neutral' : group === 'jvm' ? 'info' : group === 'throttle' && m.latest > 0 ? 'warn' : 'neutral',
+    // a measured figure of its own raises no question, unless it has nothing to show or the CPU is being throttled
+    ask: !m.points || (group === 'throttle' && m.latest > 0) ? { kind: 'runtime', missing: !m.points } : undefined
   }));
 }
 
@@ -1025,10 +1050,12 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           <AskField
             v-if="asked"
             topic="resources"
+            kind="metric"
+            variant="nodeType"
             :module-id="asked.moduleId"
             :module-name="asked.moduleName"
             :label="p('nodeType')"
-            :value="poolLine"
+            :value="nodeLine"
           />
         </div>
 
@@ -1092,6 +1119,8 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                         <AskField
                           v-if="asked"
                           topic="resources"
+                          kind="metric"
+                          :variant="way === 'replicas' ? 'planReplicas' : 'planConfig'"
                           :module-id="asked.moduleId"
                           :module-name="asked.moduleName"
                           :label="`${way === 'replicas' ? p('schemeByReplicas') : p('schemeByConfig')} · ${item.label}`"
@@ -1172,6 +1201,9 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                   <AskField
                     v-if="asked"
                     topic="resources"
+                    kind="metric"
+                    variant="quantiles"
+                    :context="quantileContext(row)"
                     :module-id="asked.moduleId"
                     :module-name="asked.moduleName"
                     :label="row.label"

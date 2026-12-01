@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gapPairs, GAP_FACTOR, countGaps, gapLimit, withBreaks } from './series-gaps.ts';
+import {
+  FIGURE_STANDS_MS,
+  GAP_FACTOR,
+  MIN_BREAK_MS,
+  breakAfter,
+  brokenLine,
+  countGaps,
+  gapLimit,
+  gapPairs,
+  heldLine,
+  holes,
+  standsFor,
+  usualSpacing,
+  withBreaks
+} from './series-gaps.ts';
 
 const MIN = 60 * 1000;
 
@@ -61,4 +75,68 @@ test('a gap is given as the point before it and the point after it, and the poin
     ),
     []
   );
+});
+
+test('a measured line is drawn across a short hole and breaks over a long one', () => {
+  const every = (list: number[]) => list.map(i => i * MIN);
+  // a sample a minute: three missing ones are no break, six minutes are
+  assert.equal(breakAfter(every([0, 1, 2, 3]), 60), MIN_BREAK_MS);
+  // a figure every ten minutes: three of its own steps
+  assert.equal(breakAfter(every([0, 10, 20, 30, 90]), 60), 30 * MIN);
+  assert.equal(usualSpacing(every([0, 10, 20, 30, 90])), 10 * MIN);
+  assert.equal(usualSpacing([5]), 0);
+  const points = every([0, 1, 5, 20, 40, 41]);
+  const line = brokenLine(
+    points,
+    at => at,
+    MIN_BREAK_MS,
+    (at, alone) => [at / MIN, alone],
+    () => 'break'
+  );
+  assert.deepEqual(line, [[0, false], [1, false], [5, false], 'break', [20, true], 'break', [40, false], [41, false]]);
+});
+
+test('the holes of a window are those before the first value, between two and after the last', () => {
+  assert.deepEqual(
+    holes(
+      [10, 11, 20, 21].map(i => i * MIN),
+      0,
+      40 * MIN,
+      MIN_BREAK_MS
+    ),
+    [
+      [0, 10 * MIN],
+      [11 * MIN, 20 * MIN],
+      [21 * MIN, 40 * MIN]
+    ]
+  );
+  assert.deepEqual(holes([MIN, 2 * MIN], 0, 4 * MIN, MIN_BREAK_MS), []);
+  assert.deepEqual(holes([], 0, 40 * MIN, MIN_BREAK_MS), [], 'a window without any value says so itself');
+});
+
+test('a figure of a cycle starts at the left edge, stands until the next and is carried on while it stands', () => {
+  const at = (points: ReturnType<typeof heldLine>) => points.map(p => [p.at / MIN, p.value, p.made]);
+  const stands = standsFor([0, 10, 20].map(i => i * MIN));
+  assert.equal(stands, FIGURE_STANDS_MS);
+  const points: Array<[number, number | null]> = [
+    [50 * MIN, 1],
+    [70 * MIN, 2],
+    [80 * MIN, null],
+    [150 * MIN, 3]
+  ];
+  assert.deepEqual(at(heldLine(points, { from: 60 * MIN, until: 165 * MIN, standsMs: stands })), [
+    [60, 1, false],
+    [70, 2, true],
+    [100, 2, false],
+    [100 + 1 / MIN, null, false],
+    [150, 3, true],
+    [165, 3, false]
+  ]);
+  // one that no longer stands when the window starts is not drawn, and the last is not carried past the time it stands
+  assert.deepEqual(at(heldLine([[0, 1]], { from: 60 * MIN, until: 90 * MIN, standsMs: stands })), []);
+  assert.deepEqual(at(heldLine([[60 * MIN, 4]], { from: 60 * MIN, until: 200 * MIN, standsMs: stands })), [
+    [60, 4, true],
+    [90, 4, false]
+  ]);
+  assert.equal(standsFor([0, 60, 120].map(i => i * MIN)), 150 * MIN, 'a thinned line stands longer');
 });

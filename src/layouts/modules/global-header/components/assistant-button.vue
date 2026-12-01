@@ -9,6 +9,7 @@ import { useAppStore } from '@/store/modules/app';
 import { useAssistantStore } from '@/store/modules/assistant';
 import { useAuthStore } from '@/store/modules/auth';
 import { useThemeStore } from '@/store/modules/theme';
+import AiIcon from '@/components/custom/ai-icon.vue';
 
 defineOptions({ name: 'AssistantButton' });
 
@@ -25,6 +26,13 @@ const themeStore = useThemeStore();
 
 const mayAsk = computed(() => authStore.userInfo.buttons.includes('assistant:chat'));
 const shown = computed(() => mayAsk.value && store.enabled);
+
+/** the classes of the entry: a pill with its name, the mark alone on a narrow screen */
+const entryClass = computed(() =>
+  ['assistant-button', store.panelOpen ? 'is-open' : '', appStore.isMobile ? 'is-compact' : '']
+    .filter(Boolean)
+    .join(' ')
+);
 
 const vars = useThemeVars();
 // the window is placed on the body, outside the theme provider's elements: it takes the theme's colours from the theme itself
@@ -114,11 +122,14 @@ watch(mayAsk, refresh);
 <template>
   <template v-if="shown">
     <ButtonIcon
-      icon="carbon:bot"
       :tooltip-content="t('page.assistant.title')"
-      :class="store.panelOpen ? 'assistant-button text-primary' : 'assistant-button'"
+      :class="entryClass"
+      :aria-label="t('page.assistant.title')"
       @click="store.panelOpen = !store.panelOpen"
-    />
+    >
+      <AiIcon :size="20" />
+      <span v-if="!appStore.isMobile" class="text-13px font-medium">{{ t('page.assistant.title') }}</span>
+    </ButtonIcon>
     <AssistantDrawer />
     <Teleport to="body">
       <Transition name="assistant-panel">
@@ -136,7 +147,10 @@ watch(mayAsk, refresh);
             <div class="assistant-resize is-corner" @pointerdown="startResize($event, true, true)" />
           </template>
           <header class="assistant-panel-header">
-            <span class="font-medium">{{ t('page.assistant.title') }}</span>
+            <span class="inline-flex items-center gap-6px font-medium">
+              <AiIcon :size="18" />
+              {{ t('page.assistant.title') }}
+            </span>
             <span class="inline-flex items-center gap-4px">
               <NButton
                 v-if="!appStore.isMobile"
@@ -158,6 +172,23 @@ watch(mayAsk, refresh);
 </template>
 
 <style scoped>
+/* the entry stands out from the other buttons of the header: a pill in the colours of the mark */
+:global(.n-button.assistant-button) {
+  margin-right: 4px;
+  border: 1px solid rgba(109, 93, 252, 0.35);
+  border-radius: 999px;
+  background: rgba(109, 93, 252, 0.08);
+}
+:global(.n-button.assistant-button.is-open) {
+  border-color: rgba(109, 93, 252, 0.8);
+  background: rgba(109, 93, 252, 0.16);
+}
+:global(.n-button.assistant-button.is-compact) {
+  margin-right: 0;
+  padding: 0 7px;
+  border-color: transparent;
+  background: transparent;
+}
 .assistant-panel {
   position: fixed;
   right: 16px;

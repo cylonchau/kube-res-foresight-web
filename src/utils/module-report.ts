@@ -115,6 +115,8 @@ export function degradedRows(report: Report, words: ReportWords): DegradedRow[] 
 export interface BasisRow {
   label: string;
   value: string;
+  /** a figure that was worked out or a strategy's state, which "问 AI" is offered on */
+  ask?: boolean;
 }
 
 const caliberName = (caliber: string) => caliber || 'MAX';
@@ -137,9 +139,10 @@ function forecastRows(basis: Api.Forecast.ReportForecast, say: Say): BasisRow[] 
     basis.memory_peak > 0 ? `${say('field_memory')} ${roundedBytes(basis.memory_peak)}` : '',
     basis.rps_peak > 0 ? `RPS ${formatDecimal(basis.rps_peak, 1)}` : ''
   ].filter(Boolean);
-  rows.push({ label: say('peaks'), value: peaks.join(say('join')) || say('noPeak') });
+  rows.push({ label: say('peaks'), value: peaks.join(say('join')) || say('noPeak'), ask: true });
   rows.push({
     label: say('coefficients'),
+    ask: true,
     value: say('coefficientValues', {
       headroom: formatDecimal(basis.headroom, 3),
       reserve: formatDecimal(basis.reserve, 3),
@@ -147,7 +150,7 @@ function forecastRows(basis: Api.Forecast.ReportForecast, say: Say): BasisRow[] 
     })
   });
   for (const c of basis.plan?.constraints ?? []) {
-    rows.push({ label: say(`constraint_${c.name}`), value: say('constraintNeeds', { n: c.needed }) });
+    rows.push({ label: say(`constraint_${c.name}`), value: say('constraintNeeds', { n: c.needed }), ask: true });
   }
   return rows;
 }
@@ -165,10 +168,12 @@ function ruleRows(rule: Api.Forecast.ReportRule, words: ReportWords): BasisRow[]
   if (rule.cpu_set) {
     rows.push({
       label: say('cpuUse'),
-      value: [rule.cpu_p90, rule.cpu_p95, rule.cpu_p99].map(v => roundedCores(v)).join(' / ')
+      value: [rule.cpu_p90, rule.cpu_p95, rule.cpu_p99].map(v => roundedCores(v)).join(' / '),
+      ask: true
     });
     rows.push({
       label: 'CPU Requests',
+      ask: true,
       value: say('nowToTarget', {
         now: rule.cpu_current_milli > 0 ? formatMilli(rule.cpu_current_milli) : '-',
         target: roundedMilli(rule.cpu_recommended_milli)
@@ -178,10 +183,12 @@ function ruleRows(rule: Api.Forecast.ReportRule, words: ReportWords): BasisRow[]
   if (rule.memory_set) {
     rows.push({
       label: say('memoryUse'),
-      value: [rule.memory_p90, rule.memory_p95, rule.memory_p99].map(v => roundedBytes(v)).join(' / ')
+      value: [rule.memory_p90, rule.memory_p95, rule.memory_p99].map(v => roundedBytes(v)).join(' / '),
+      ask: true
     });
     rows.push({
       label: say('memoryRequests'),
+      ask: true,
       value: say('nowToTarget', {
         now: rule.memory_current_bytes > 0 ? formatBytes(rule.memory_current_bytes, 2) : '-',
         target: roundedBytes(rule.memory_recommended_bytes)
@@ -226,12 +233,17 @@ export function basisRows(report: Report, words: ReportWords): BasisRow[] {
       : [{ label: say('calculation'), value: words.said(basis.rule_why) }];
   }
   if (basis.kind === 'periods') {
-    return (basis.periods ?? []).map(period => ({ label: period.name, value: periodValue(period, say) }));
+    return (basis.periods ?? []).map(period => ({ label: period.name, value: periodValue(period, say), ask: true }));
   }
   if (basis.kind === 'triggers') {
-    return (basis.triggers ?? []).map(trigger => ({ label: trigger.name, value: triggerValue(trigger, words) }));
+    return (basis.triggers ?? []).map(trigger => ({
+      label: trigger.name,
+      value: triggerValue(trigger, words),
+      ask: true
+    }));
   }
-  if (basis.kind === 'fixed') return [{ label: say('fixedCount'), value: say('replicasCount', { n: basis.fixed }) }];
+  if (basis.kind === 'fixed')
+    return [{ label: say('fixedCount'), value: say('replicasCount', { n: basis.fixed }), ask: true }];
   return [];
 }
 

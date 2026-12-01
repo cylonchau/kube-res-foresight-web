@@ -47,6 +47,12 @@ const metricOptions = computed(() =>
 );
 const actual = computed(() => compare.value?.actual ?? null);
 const unit = computed(() => compare.value?.unit || '');
+/** the range the values on the screen were asked for, in ms: the axis spans it */
+const shownRange = ref<[number, number] | null>(null);
+const shownMetric = computed(() => {
+  const source = (selected.value?.sources || []).find(item => item.key === compare.value?.metric);
+  return source ? { short: source.name, name: source.name } : null;
+});
 
 const pagination = reactive({
   page: 1,
@@ -67,12 +73,14 @@ async function load() {
   }
   loading.value = true;
   try {
+    const range = rangeParams(search.range);
     const { data, error } = await fetchCompareModule(search.moduleId, {
       metric: search.metric,
-      ...rangeParams(search.range),
+      ...range,
       predictions: false
     });
     compare.value = error ? null : data;
+    shownRange.value = range.from && range.to ? [Date.parse(range.from), Date.parse(range.to)] : null;
     checkedRowKeys.value = [];
     pagination.page = 1;
   } finally {
@@ -229,6 +237,9 @@ onMounted(async () => {
             :actual="actual"
             :algorithms="[]"
             :unit="unit"
+            :metric="shownMetric"
+            :per="compare?.per || ''"
+            :range="shownRange"
             :line-type="search.lineType"
             :bucket-seconds="compare?.bucket_seconds || 60"
             :loading="loading"

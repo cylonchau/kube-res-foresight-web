@@ -1,3 +1,4 @@
+import type { AskKind, AskVariant } from './ask-prompt.ts';
 import { formatBytes, formatCores, formatDecimal, formatPercent } from './format.ts';
 
 /**
@@ -251,6 +252,62 @@ function pick(m: Module, field: string): number | string | boolean | null | unde
     return m.summary ? (m.summary[key] as number | null) : null;
   }
   return (m as unknown as Record<string, number | string | boolean>)[field];
+}
+
+/**
+ * The parameters a reader may well have a question about, and how to ask: those that work together with others, the ways of deciding and the figures the
+ * platform worked out. A name, a bound or a fallback figure says what it is by itself and gets no "问 AI".
+ */
+const ASKED: Record<string, { kind: AskKind; variant?: AskVariant }> = {
+  limit_cpu_ratio: { kind: 'setting' },
+  limit_memory_ratio: { kind: 'setting' },
+  'summary.actual_replicas': { kind: 'runtime' },
+  'summary.ready_replicas': { kind: 'runtime' },
+  'summary.cpu_milli': { kind: 'metric' },
+  'summary.memory_bytes': { kind: 'metric' },
+  'summary.replicas': { kind: 'metric' },
+  decision_source: { kind: 'setting', variant: 'choice' },
+  replica_mode: { kind: 'setting', variant: 'choice' },
+  resource_class: { kind: 'setting', variant: 'choice' },
+  fixed_replicas_enabled: { kind: 'strategy' },
+  fixed_replicas: { kind: 'setting' },
+  target_utilization: { kind: 'setting' },
+  headroom_ratio: { kind: 'setting' },
+  rec_caliber: { kind: 'setting', variant: 'choice' },
+  rec_p90_target: { kind: 'setting' },
+  rec_p95_target: { kind: 'setting' },
+  rec_p99_target: { kind: 'setting' },
+  rec_sustain_minutes: { kind: 'setting' },
+  rec_cpu_request_headroom: { kind: 'setting' },
+  rec_memory_request_headroom: { kind: 'setting' },
+  rec_cpu_limit_factor: { kind: 'setting' },
+  rec_memory_limit_factor: { kind: 'setting' },
+  rec_limit_guard: { kind: 'setting' },
+  floor_ratio: { kind: 'setting' },
+  oom_memory_uplift: { kind: 'setting' },
+  oom_weight: { kind: 'setting' },
+  oom_calc_working_set_ratio: { kind: 'setting' },
+  oom_calc_limit_ratio: { kind: 'setting' },
+  oom_calc_history_ratio: { kind: 'setting' },
+  jvm_heap_pressure: { kind: 'setting' },
+  recover_cycles: { kind: 'setting' },
+  max_missing_ratio: { kind: 'setting' },
+  fallback_min_history_ratio: { kind: 'setting' },
+  min_score: { kind: 'setting' },
+  max_shortfall: { kind: 'setting' },
+  predict_enabled: { kind: 'strategy' },
+  predict_mode: { kind: 'setting', variant: 'choice' },
+  min_points: { kind: 'setting' }
+};
+
+/** how "问 AI" asks about a row of the parameters; null when the row gets none */
+export function paramAsk(row: ParamRow, words: Pick<ParamWords, 'on' | 'notSet'>) {
+  const asked = ASKED[row.key];
+  if (!asked) return null;
+  if (asked.kind === 'strategy') return { kind: asked.kind, variant: row.value === words.on ? 'on' : 'off' } as const;
+  const missing = row.value === words.notSet;
+  const variant = asked.kind === 'setting' && row.source === 'system' ? ('system' as const) : asked.variant;
+  return { kind: asked.kind, variant, missing };
 }
 
 /** all the parameters of a module in the order of module management, each with its figure in force and where it comes from */
