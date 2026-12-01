@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NFormItemGi, NInput, NSelect, NTag } from 'naive-ui';
+import { NButton, NFormItemGi, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import RecommendationResultsModal from '@/components/business/recommendation-results-modal.vue';
 import RecommendationRunsModal from '@/components/business/recommendation-runs-modal.vue';
 import { useAuth } from '@/hooks/business/auth';
+import { useForecastModules } from '@/hooks/business/use-forecast-modules';
 import { usePagedList } from '@/hooks/business/use-paged-list';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetRecommendationModules, fetchRunRuleDecision } from '@/service/api';
@@ -31,7 +32,11 @@ const stateType = {
 } as const;
 
 const { t } = useI18n();
-const search = reactive({ keyword: '', state: null as Api.RecommendationMode.ModuleState | null });
+const { moduleOptions, loadModules } = useForecastModules();
+const search = reactive({
+  moduleId: null as number | null,
+  state: null as Api.RecommendationMode.ModuleState | null
+});
 const counts = ref<Api.RecommendationMode.ModulePage['counts'] | null>(null);
 /** how many modules follow the mode at all, to tell "none matches" from "none uses the mode" */
 const using = ref<number | null>(null);
@@ -43,7 +48,7 @@ const stateOptions = computed(() =>
 
 const list = usePagedList<Row>(async (page, pageSize) => {
   const { data } = await fetchGetRecommendationModules({
-    keyword: search.keyword.trim() || undefined,
+    module_id: search.moduleId ?? undefined,
     state: search.state ?? undefined,
     page,
     page_size: pageSize
@@ -69,7 +74,7 @@ const buttons = () => [
   ...(canCalculate ? [t('page.recommendationMode.calculateNow')] : [])
 ];
 function resetSearch() {
-  Object.assign(search, { keyword: '', state: null });
+  Object.assign(search, { moduleId: null, state: null });
   list.search();
 }
 
@@ -188,8 +193,9 @@ const cfg = useTableColumnConfig({
   defaultKeys: ['name', 'state', 'caliber', 'result', 'computed_at', 'actions', 'namespace', 'workload']
 });
 
-onMounted(() => {
+onMounted(async () => {
   cfg.initColumnConfig();
+  await loadModules();
   list.search();
 });
 </script>
@@ -197,12 +203,13 @@ onMounted(() => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="6" @search="list.search" @reset="resetSearch">
-      <NFormItemGi :span="8" :label="t('page.forecast.modules.name')">
-        <NInput
-          v-model:value="search.keyword"
+      <NFormItemGi class="list-search-select-field" :span="9" :label="t('page.forecast.modules.name')">
+        <NSelect
+          v-model:value="search.moduleId"
+          filterable
           clearable
-          :placeholder="t('page.recommendationMode.keywordPlaceholder')"
-          @keyup.enter="list.search"
+          :options="moduleOptions"
+          :placeholder="t('page.forecast.algorithmRuns.allModules')"
         />
       </NFormItemGi>
       <NFormItemGi

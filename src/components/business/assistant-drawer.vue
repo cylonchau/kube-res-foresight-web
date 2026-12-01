@@ -1,0 +1,61 @@
+<script setup lang="ts">
+import { computed, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { NDrawer, NDrawerContent } from 'naive-ui';
+import { useI18n } from 'vue-i18n';
+import AssistantChat from '@/components/business/assistant-chat.vue';
+import { useAssistantStore } from '@/store/modules/assistant';
+
+defineOptions({ name: 'AssistantDrawer' });
+
+/**
+ * The assistant beside a page and the windows open on it: the same conversation as in the header, with the module or the
+ * window it was opened from going with each question, and questions about that ready to ask.
+ */
+const { t } = useI18n();
+const store = useAssistantStore();
+
+const title = computed(() => {
+  const name = store.subject?.moduleName;
+  return name ? `${t('page.assistant.title')} · ${name}` : t('page.assistant.title');
+});
+const starters = computed(() => {
+  const topic = store.subject?.topic;
+  if (!topic) return undefined;
+  // a window about one module asks about that module; without one, about modules and their parameters
+  const keys = store.subject?.moduleId
+    ? ['moduleSettings', 'moduleState', 'moduleProblem', 'modulePace']
+    : topic === 'edit'
+      ? ['formMeaning', 'formReplicas', 'formDecision']
+      : ['listMeaning', 'listUnwell', 'listDecision'];
+  if (topic === 'params' && store.subject?.moduleId) keys.splice(1, 1, 'paramsEffective');
+  return keys.map(key => ({ key, text: t(`page.assistant.ask_${key}` as App.I18n.I18nKey) }));
+});
+
+// it was opened about what is on the screen: another page closes it
+const route = useRoute();
+watch(
+  () => route.path,
+  () => store.closeDrawer()
+);
+</script>
+
+<template>
+  <NDrawer
+    :show="store.drawerOpen"
+    placement="right"
+    width="min(520px, 100vw)"
+    @update:show="value => !value && store.closeDrawer()"
+  >
+    <NDrawerContent
+      :title="title"
+      closable
+      body-content-style="display: flex; flex-direction: column; height: 100%; padding: 0"
+    >
+      <div v-if="store.subject?.topic === 'edit'" class="px-12px pt-8px text-12px opacity-70">
+        {{ t('page.assistant.savedOnly') }}
+      </div>
+      <AssistantChat class="min-h-0 flex-1" :suggestions="starters" />
+    </NDrawerContent>
+  </NDrawer>
+</template>

@@ -63,7 +63,6 @@ declare module "@elegant-router/types" {
     "recommendation-mode": "/recommendation-mode";
     "recommendation-mode_effect": "/recommendation-mode/effect";
     "recommendation-mode_evaluations": "/recommendation-mode/evaluations";
-    "recommendation-mode_leaderboard": "/recommendation-mode/leaderboard";
     "recommendation-mode_runs": "/recommendation-mode/runs";
     "resource-analysis": "/resource-analysis";
     "resource-analysis_cluster-dashboard": "/resource-analysis/cluster-dashboard";
@@ -182,7 +181,6 @@ declare module "@elegant-router/types" {
     | "node-pool_pools"
     | "recommendation-mode_effect"
     | "recommendation-mode_evaluations"
-    | "recommendation-mode_leaderboard"
     | "recommendation-mode_runs"
     | "resource-analysis_cluster-dashboard"
     | "resource-analysis_overprovision-detail"

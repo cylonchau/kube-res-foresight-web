@@ -66,3 +66,21 @@ export function gapPairs<T>(
   }
   return out;
 }
+
+/**
+ * The candles as they are drawn. A bucket of several samples has its own open, close, lowest and highest value. A bucket of
+ * one sample has one value only: it is drawn from the value before it to this one, so that the candle shows the change.
+ * After a gap (more than two and a half buckets) there is no value before it to start from.
+ */
+export function drawnCandles<
+  T extends { time: string; open: number; high: number; low: number; close: number; count: number }
+>(candles: T[], bucketSeconds: number): T[] {
+  return candles.map((candle, index) => {
+    const before = candles[index - 1];
+    const near =
+      before && new Date(candle.time).getTime() - new Date(before.time).getTime() <= Math.max(bucketSeconds, 1) * 2500;
+    if (candle.count > 1 || !near) return candle;
+    const open = before.close;
+    return { ...candle, open, high: Math.max(candle.high, open), low: Math.min(candle.low, open) };
+  });
+}

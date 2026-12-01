@@ -104,6 +104,18 @@ declare namespace Api {
       memory_p95: number;
       memory_p99: number;
       memory_max: number;
+      /** the JVM heap one Pod used (bytes), when the module measured it */
+      jvm_measured: boolean;
+      jvm_heap_p90: number;
+      jvm_heap_p95: number;
+      jvm_heap_p99: number;
+      jvm_heap_max: number;
+      /** the GPUs one Pod used (cards), when the module measured them */
+      gpu_measured: boolean;
+      gpu_p90: number;
+      gpu_p95: number;
+      gpu_p99: number;
+      gpu_max: number;
       actual_replicas: number;
       cpu_total_p99: number;
       cpu_checked: boolean;

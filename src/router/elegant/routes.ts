@@ -452,15 +452,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
-        name: 'recommendation-mode_leaderboard',
-        path: '/recommendation-mode/leaderboard',
-        component: 'view.recommendation-mode_leaderboard',
-        meta: {
-          title: 'recommendation-mode_leaderboard',
-          i18nKey: 'route.recommendation-mode_leaderboard'
-        }
-      },
-      {
         name: 'recommendation-mode_runs',
         path: '/recommendation-mode/runs',
         component: 'view.recommendation-mode_runs',

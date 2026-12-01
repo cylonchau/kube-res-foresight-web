@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AssistantEntry from '@/components/business/assistant-entry.vue';
 import { computed, ref, watch } from 'vue';
 import { NAlert, NModal, NSpin, NTable, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
@@ -56,7 +57,7 @@ const written = computed(() => {
 });
 const decision = computed(() => decisionKey(report.value?.decision_mode ?? ''));
 const resultText = (result: string) => {
-  const key = `page.forecast.executions.result_${result}`;
+  const key = `page.forecast.recommendations.result_${result}`;
   return te(key) ? t(key) : result;
 };
 const operatorLine = computed(() => {
@@ -98,6 +99,9 @@ watch(
     class="w-960px max-w-95vw"
     @update:show="value => !value && emit('close')"
   >
+    <template #header-extra>
+      <AssistantEntry topic="state" class="mr-8px" :module-id="moduleId" :module-name="report?.name" />
+    </template>
     <NSpin :show="loading">
       <div class="max-h-70vh min-h-200px flex-col gap-14px overflow-y-auto pr-4px text-13px leading-22px">
         <template v-if="report && written">
@@ -120,6 +124,13 @@ watch(
               </span>
             </div>
             <div>{{ written.why }}</div>
+            <NAlert v-if="report.operator_offline" type="warning" :show-icon="false">
+              {{
+                t('page.moduleState.operatorAway', {
+                  at: report.operator_seen_at ? formatDateTime(report.operator_seen_at) : t('page.moduleState.never')
+                })
+              }}
+            </NAlert>
             <NAlert v-if="report.outdated" type="warning" :show-icon="false">
               {{
                 t('page.moduleState.outdated', {
@@ -155,7 +166,7 @@ watch(
             </NTable>
             <div v-if="report.degradation" class="opacity-75">
               {{
-                t('page.moduleState.episode', {
+                t(report.degradation.need_cycles ? 'page.moduleState.episode' : 'page.moduleState.episodeNext', {
                   since: report.degradation.since ? formatDateTime(report.degradation.since) : '-',
                   healthy: report.degradation.healthy_cycles,
                   need: report.degradation.need_cycles
@@ -198,6 +209,9 @@ watch(
             </div>
             <div class="opacity-75">{{ t(`page.moduleState.effect_${report.run_mode}`) }}</div>
             <div v-if="report.replicas.applies" class="opacity-75">{{ operatorLine }}</div>
+            <div v-if="report.operator_seen_at && !report.operator_offline" class="opacity-75">
+              {{ t('page.moduleState.operatorSeen', { at: formatDateTime(report.operator_seen_at) }) }}
+            </div>
           </section>
 
           <section class="flex-col gap-6px">

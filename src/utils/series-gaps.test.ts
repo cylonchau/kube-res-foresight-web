@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gapPairs, GAP_FACTOR, countGaps, gapLimit, withBreaks } from './series-gaps.ts';
+import { drawnCandles, gapPairs, GAP_FACTOR, countGaps, gapLimit, withBreaks } from './series-gaps.ts';
 
 const MIN = 60 * 1000;
 
@@ -60,5 +60,27 @@ test('a gap is given as the point before it and the point after it, and the poin
       p => p.value
     ),
     []
+  );
+});
+
+test('a candle of one sample is drawn from the value before it, one of several keeps its own figures', () => {
+  const at = (minute: number, value: number, count = 1) => ({
+    time: new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString(),
+    open: value,
+    high: value,
+    low: value,
+    close: value,
+    count
+  });
+  const drawn = drawnCandles([at(0, 4), at(1, 6), at(2, 5), at(3, 9, 3), at(30, 2)], 60);
+  assert.deepEqual(
+    drawn.map(c => [c.open, c.close, c.low, c.high]),
+    [
+      [4, 4, 4, 4],
+      [4, 6, 4, 6],
+      [6, 5, 5, 6],
+      [9, 9, 9, 9],
+      [2, 2, 2, 2]
+    ]
   );
 });

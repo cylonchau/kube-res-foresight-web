@@ -7,6 +7,8 @@ export const MODULE_STATE_TYPE: Record<Api.Forecast.ModuleState, 'default' | 'in
     waiting: 'info',
     expired: 'warning',
     degraded: 'error',
+    uncertain: 'info',
+    operator_offline: 'warning',
     idle: 'default',
     normal: 'success'
   };
@@ -18,6 +20,8 @@ export const MODULE_STATE_ICON: Record<Api.Forecast.ModuleState, string> = {
   waiting: 'carbon:time',
   expired: 'carbon:warning-alt',
   degraded: 'carbon:warning-filled',
+  uncertain: 'carbon:help',
+  operator_offline: 'carbon:cloud-offline',
   idle: 'carbon:pause',
   normal: 'carbon:checkmark-filled'
 };
@@ -30,6 +34,8 @@ export const MODULE_STATES: Api.Forecast.ModuleState[] = [
   'waiting',
   'expired',
   'degraded',
+  'uncertain',
+  'operator_offline',
   'idle',
   'normal'
 ];

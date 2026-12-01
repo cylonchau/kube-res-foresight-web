@@ -11,8 +11,8 @@ import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
 import { snapshotReasonText } from '@/utils/snapshot-text';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
-
 import { reasonText } from '@/utils/reason';
+import { versionText } from '@/utils/version-label';
 
 defineOptions({ name: 'SnapshotHistoryModal' });
 
@@ -60,8 +60,17 @@ watch(
   }
 );
 
-/** "load-web 第 300 版推荐": the module and the number of the version in that module, never a bare "V300" */
-const snapshotName = (version: number) => t('page.forecast.snapshots.name', { module: props.moduleName, version });
+/** the module and the version of one of its recommendations */
+const snapshotName = (row: Api.Forecast.Snapshot) =>
+  t('page.forecast.snapshots.name', { module: props.moduleName, version: versionText(row.version_label, row.version) });
+
+/** from which version on a snapshot stands, and the one that took its place */
+function spanText(row: Api.Forecast.Snapshot) {
+  const from = versionText(row.version_label, row.version);
+  return row.span_end
+    ? t('page.forecast.snapshots.span', { from, to: versionText(row.next_label, row.span_end) })
+    : t('page.forecast.snapshots.spanOpen', { from });
+}
 
 const stateType = (state: Api.Forecast.SnapshotState) =>
   ({ applied: 'success', failed: 'error', pending: 'info', expired: 'default', advisory: 'warning' })[state] as
@@ -108,10 +117,10 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
   {
     title: t('page.forecast.snapshots.snapshot'),
     key: 'version',
-    width: 190,
+    width: 240,
     render: row =>
       h('span', [
-        snapshotName(row.version),
+        snapshotName(row),
         row.current
           ? h(NTag, { size: 'small', bordered: false, type: 'info', class: 'ml-6px' }, () =>
               t('page.forecast.snapshots.current')
@@ -154,7 +163,7 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
   <NModal
     :show="show"
     preset="card"
-    :title="detail ? snapshotName(detail.version) : `${moduleName} · ${t('page.forecast.snapshots.history')}`"
+    :title="detail ? snapshotName(detail) : `${moduleName} · ${t('page.forecast.snapshots.history')}`"
     class="w-900px max-w-95vw"
     @update:show="value => emit('update:show', value)"
   >
@@ -168,7 +177,7 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
         <NDescriptions :column="2" size="small" label-placement="left" bordered>
           <NDescriptionsItem :label="t('page.forecast.modules.name')">{{ moduleName }}</NDescriptionsItem>
           <NDescriptionsItem :label="t('page.forecast.recommendations.version')">
-            {{ snapshotName(detail.version) }}
+            {{ versionText(detail.version_label, detail.version) }}
             <NTag v-if="detail.current" size="small" :bordered="false" type="info" class="ml-6px">
               {{ t('page.forecast.snapshots.current') }}
             </NTag>
@@ -204,13 +213,7 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
       <section>
         <div class="mb-6px font-medium">{{ t('page.forecast.snapshots.partWhy') }}</div>
         <div class="text-13px leading-22px">{{ whyText(detail.snapshot_reason) }}</div>
-        <div class="text-13px leading-22px opacity-70">
-          {{
-            detail.span_end
-              ? t('page.forecast.snapshots.span', { from: detail.version, to: detail.span_end - 1 })
-              : t('page.forecast.snapshots.spanOpen', { from: detail.version })
-          }}
-        </div>
+        <div class="text-13px leading-22px opacity-70">{{ spanText(detail) }}</div>
         <div v-if="detail.executions?.length" class="mt-6px">
           <div class="mb-4px text-13px font-medium">{{ t('page.forecast.snapshots.executions') }}</div>
           <div v-for="item in detail.executions" :key="item.id" class="text-13px leading-22px">

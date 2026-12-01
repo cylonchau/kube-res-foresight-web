@@ -18,7 +18,7 @@ import { formatBytes, formatMilli } from '@/utils/format';
 import { copyCell } from '@/utils/copy-cell';
 import { reasonText } from '@/utils/reason';
 import { operateWidth } from '@/utils/operate-width';
-
+import { versionText } from '@/utils/version-label';
 import { useAuth } from '@/hooks/business/auth';
 
 defineOptions({ name: 'ForecastActionsAdmissions' });
@@ -143,9 +143,10 @@ const columnMap: Record<string, any> = {
   version: {
     title: t('page.forecast.recommendations.version'),
     key: 'version',
-    width: 90,
+    width: 140,
     align: 'center',
-    sorter: true
+    sorter: true,
+    render: (row: Api.Forecast.Admission) => versionText(row.version_label, row.version)
   },
   cpu: {
     title: 'CPU',
@@ -324,7 +325,10 @@ onMounted(async () => {
                   ? t(detail.applied ? 'page.forecast.admissions.applied' : 'page.forecast.admissions.refused')
                   : ''
               },
-              { label: t('page.forecast.detail.version'), value: detail?.version },
+              {
+                label: t('page.forecast.detail.version'),
+                value: detail ? versionText(detail.version_label, detail.version) : ''
+              },
               { label: t('page.forecast.modules.workloadKind'), value: detail?.workload_kind },
               {
                 label: t('page.forecast.modules.mode'),

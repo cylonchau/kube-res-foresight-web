@@ -1,39 +1,70 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { historyLines, historyValue, useQuad } from './recommendation-mode.ts';
+import { EVALUATION_STATS, ruleCurves, ruleTarget, statColumns, statText } from './recommendation-mode.ts';
 
-const point = (at: number, cpu: number | null) => ({
+const point = (at: number, cpu: number | null, replicas: number | null) => ({
   at,
   cpu_milli: cpu,
   memory_bytes: null,
-  replicas: null,
+  replicas,
   certain: true,
   adopted: false
 });
+const history = {
+  module_id: 1,
+  from: '',
+  to: '',
+  series: { P90: [point(10, 100, 2)], P95: [point(10, 200, null)], P99: [point(10, null, null)], MAX: [] },
+  current: [point(10, 900, 3)]
+};
+const label = (caliber: string, figure: string) => `${caliber} ${figure}`;
 
-test('a line is drawn for every basis that has a value, the running figure dashed', () => {
-  const history = {
-    module_id: 1,
-    from: '',
-    to: '',
-    series: { P90: [point(10, 100)], P95: [point(10, 200)], P99: [point(10, null)], MAX: [] },
-    current: [point(10, 900)]
-  };
-  const lines = historyLines(history, 'cpu_milli', 'Running');
+test('the curves of a CPU metric of one Pod are the Requests in cores', () => {
+  const curves = ruleCurves(history, 'cpu', false, label);
   assert.deepEqual(
-    lines.map(line => line.name),
-    ['P90', 'P95', 'Running']
+    curves.map(curve => curve.name),
+    ['P90 amount', 'P95 amount', 'running amount', 'P90 replicas']
   );
-  assert.deepEqual(lines[0].data, [[10_000, 100]]);
-  assert.equal(lines[2].dashed, true);
-  assert.equal(historyLines(history, 'replicas', 'Running').length, 0);
+  assert.deepEqual(curves[0].data, [[10_000, 0.1]]);
+  assert.equal(curves[2].dashed, true);
+  assert.deepEqual([curves[3].axis, curves[3].optIn], [1, true]);
 });
 
-test('figures read in their units', () => {
-  assert.equal(historyValue('cpu_milli', 250), '250 mCPU');
-  assert.equal(historyValue('memory_bytes', 1073741824), '1 GiB');
-  assert.equal(historyValue('replicas', 4), '4');
-  assert.equal(historyValue('replicas', null), '-');
-  assert.equal(useQuad([0, 0, 0, 0], 'cpu'), '-');
-  assert.equal(useQuad([0.1, 0.2, 0.3, 0.4], 'cpu'), '100 mCPU / 200 mCPU / 300 mCPU / 400 mCPU');
+test('for all replicas together the Requests count times the replicas that ran, never times the recommended ones', () => {
+  const curves = ruleCurves(history, 'cpu', true, label);
+  const values = curves.slice(0, 3).map(curve => Math.round((curve.data[0][1] as number) * 1000) / 1000);
+  assert.deepEqual(values, [0.3, 0.6, 2.7]);
+});
+
+test('a replica metric takes the replica curves on its own axis, another metric on the replica axis', () => {
+  assert.deepEqual(
+    ruleCurves(history, 'replicas', false, label).map(curve => [curve.name, curve.axis, curve.optIn]),
+    [['P90 replicas', 0, false]]
+  );
+  assert.deepEqual(
+    ruleCurves(history, 'rps', false, label).map(curve => [curve.name, curve.axis, curve.optIn]),
+    [['P90 replicas', 1, false]]
+  );
+  assert.equal(ruleTarget('k8s_mem_requests'), 'memory');
+});
+
+test('every statistic of an evaluation has a column of its own', () => {
+  assert.equal(statColumns().length, 16);
+  for (const column of statColumns()) assert.ok(EVALUATION_STATS.includes(column.key), column.key);
+  assert.equal(new Set(EVALUATION_STATS).size, EVALUATION_STATS.length);
+  const row = {
+    cpu_p90: 0.1,
+    cpu_max: 0.4,
+    memory_max: 0,
+    memory_p90: 0,
+    jvm_measured: true,
+    jvm_heap_p99: 1073741824,
+    gpu_measured: false,
+    gpu_max: 0
+  } as unknown as Api.RecommendationMode.Evaluation;
+  assert.equal(statText(row, 'cpu', 'p90'), '100 mCPU');
+  assert.equal(statText(row, 'cpu', 'max'), '400 mCPU');
+  assert.equal(statText(row, 'memory', 'p90'), '-', 'not measured');
+  assert.equal(statText(row, 'jvm', 'p99'), '1 GiB');
+  assert.equal(statText(row, 'gpu', 'max'), '-');
 });

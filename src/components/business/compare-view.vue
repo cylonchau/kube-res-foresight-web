@@ -17,7 +17,7 @@ import type { DataTableColumns } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import CompareChart, { type LineType, type PickedPoint } from '@/components/business/compare-chart.vue';
 import ListSearchCard from '@/components/business/list-search-card.vue';
-import RecommendationHistory from '@/components/business/recommendation-history.vue';
+import IconTooltip from '@/components/common/icon-tooltip.vue';
 import TimeRangeField from '@/components/business/time-range-field.vue';
 import {
   lastHours,
@@ -27,21 +27,25 @@ import {
   useForecastModules
 } from '@/hooks/business/use-forecast-modules';
 import type { RangeValue } from '@/hooks/business/use-forecast-modules';
-import { fetchCompareModule, fetchGetAlgorithms } from '@/service/api';
+import { fetchCompareModule, fetchGetAlgorithms, fetchGetRecommendationHistory } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
 import { localStg } from '@/utils/storage';
 import { formatMetric, formatPercent } from '@/utils/format';
 import { decisionModeOf } from '@/utils/decision-mode';
-import { figureOfKind } from '@/utils/recommendation-mode';
+import { ruleCurves } from '@/utils/recommendation-mode';
 import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'CompareView' });
 
+/** how many candles a window is cut into at most */
+const CANDLES = 72;
+
 /**
- * The history of a module, one page over one search: first the forecasts of the algorithms (the actual values of a module metric from Prometheus next to the forecasts, the lines
- * chosen in a list of curves that never moves the plot, a click on a point opening what that moment holds), then what the fixed formula of the recommendation mode gave. The window
- * reaches one forecast horizon ahead so the newest forecasts, which have not come true yet, are visible. An algorithm without a forecast in the range says why, and a range without
- * any says where the newest are. Charts only: no list of the data.
+ * The history of a module, one chart over one search: the actual values of a module metric from Prometheus, the forecasts of
+ * the algorithms, and what the recommendation mode gave at P90, P95, P99 and MAX, all as curves chosen in a list that never
+ * moves the plot; a click on a point opens what that moment holds. The window reaches one forecast horizon ahead so the
+ * newest forecasts, which have not come true yet, are visible. An algorithm without a forecast in the range says why, and a
+ * range without any says where the newest are. A chart only: no list of the data.
  */
 const { t } = useI18n();
 const message = useMessage();
@@ -51,7 +55,7 @@ const search = reactive({
   metric: null as string | null,
   algorithms: [] as string[],
   range: lastHours(3) as [number, number] | null,
-  lineType: 'line' as LineType
+  lineType: 'candle' as LineType
 });
 const lineTypeOptions = computed(() =>
   (['line', 'step', 'candle'] as const).map(value => ({ label: t(`page.forecast.compare.lineType_${value}`), value }))
@@ -63,8 +67,6 @@ const decidedBy = computed(() => (selected.value ? decisionModeOf(selected.value
 const metricKind = computed(
   () => (selected.value?.sources || []).find(source => source.key === search.metric)?.kind || ''
 );
-/** counts the searches, so the chart of the fixed formula is read again with each */
-const searches = ref(0);
 
 /** the window reaches into the future by the forecast horizon so the newest forecasts are visible */
 function defaultRange(): [number, number] {
@@ -90,9 +92,29 @@ const forecastsLoading = ref(false);
 const forecastsError = ref('');
 let loadSeq = 0;
 
+/** the results of the recommendation mode over the window, read beside the actual values */
+const ruleHistory = ref<Api.RecommendationMode.History | null>(null);
+async function loadRules(seq: number, moduleId: number) {
+  const { data } = await fetchGetRecommendationHistory({ module_id: moduleId, ...rangeParams(search.range) });
+  if (seq === loadSeq) ruleHistory.value = data || null;
+}
+const rules = computed(() => {
+  const history = ruleHistory.value;
+  if (!history || !compare.value) return [];
+  return ruleCurves(history, metricKind.value, compare.value.per === 'total', (caliber, figure) =>
+    caliber === 'running'
+      ? t('page.forecast.compare.ruleRunning')
+      : t(`page.forecast.compare.rule_${figure}`, { caliber })
+  );
+});
+/** a window with no result of the recommendation mode in it says when the newest of a module that follows it was made */
+const rulesOutside = computed(() =>
+  decidedBy.value === 'recommend' && ruleHistory.value && !rules.value.length ? ruleHistory.value.latest_at : null
+);
+
 interface Asked {
   moduleId: number;
-  params: { metric: string; from?: string; to?: string; algorithms?: string };
+  params: { metric: string; from?: string; to?: string; algorithms?: string; max_points?: number };
 }
 let asked: Asked | null = null;
 
@@ -111,13 +133,19 @@ async function load() {
     compare.value = null;
     return;
   }
-  searches.value += 1;
   const seq = ++loadSeq;
   const algorithms = search.algorithms.join(',') || undefined;
-  asked = { moduleId: search.moduleId, params: { metric: search.metric, ...rangeParams(search.range), algorithms } };
+  // candles summarize a stretch each: fewer of them than the points of a line, so that one holds several samples
+  const max_points = search.lineType === 'candle' ? CANDLES : undefined;
+  asked = {
+    moduleId: search.moduleId,
+    params: { metric: search.metric, ...rangeParams(search.range), algorithms, max_points }
+  };
   loading.value = true;
   forecastsLoading.value = false;
   forecastsError.value = '';
+  ruleHistory.value = null;
+  void loadRules(seq, asked.moduleId);
   try {
     const first = await fetchCompareModule(asked.moduleId, { ...asked.params, predictions: false });
     if (seq !== loadSeq) return;
@@ -162,6 +190,7 @@ watch(
   () => search.moduleId,
   () => {
     compare.value = null;
+    ruleHistory.value = null;
     search.algorithms = [];
     if (!metricOptions.value.some(item => item.value === search.metric))
       search.metric = metricOptions.value[0]?.value ?? null;
@@ -172,7 +201,7 @@ function resetSearch() {
   search.moduleId = firstForecasting(modules.value)?.id ?? null;
   search.algorithms = [];
   chartHidden.value = null;
-  search.lineType = 'line';
+  search.lineType = 'candle';
   search.metric = metricOptions.value[0]?.value ?? null;
   search.range = defaultRange();
   load();
@@ -428,7 +457,7 @@ function remember() {
   localStg.set('compareView', {
     moduleId: search.moduleId,
     metric: search.metric,
-    lineType: search.lineType,
+    drawAs: search.lineType,
     relativeMs: (search.range as RangeValue | null)?.relativeMs ?? null,
     hidden: chartHidden.value
   });
@@ -462,7 +491,7 @@ onMounted(async () => {
   search.metric = metricOptions.value.some(item => item.value === saved?.metric)
     ? (saved?.metric ?? null)
     : (metricOptions.value[0]?.value ?? null);
-  if (saved?.lineType && ['line', 'step', 'candle'].includes(saved.lineType)) search.lineType = saved.lineType;
+  if (saved?.drawAs && ['line', 'step', 'candle'].includes(saved.drawAs)) search.lineType = saved.drawAs;
   search.range = saved?.relativeMs && saved.relativeMs > 0 ? relativeRange(saved.relativeMs) : defaultRange();
   chartHidden.value = Array.isArray(saved?.hidden) ? saved.hidden : null;
   restored = true;
@@ -532,29 +561,44 @@ onActivated(async () => {
       {{ t('page.forecast.compare.forecastsLoading') }}
     </div>
 
-    <!-- two charts, one above the other: the forecasts of the algorithms, then the fixed formula -->
     <NCard
       :bordered="false"
       size="small"
       class="flex-shrink-0 rounded-16px shadow-sm"
-      content-class="h-520px min-h-0"
-      data-forecast-history
+      content-class="history-plot"
+      data-history-chart
     >
       <template #header>
         <div class="flex flex-wrap items-center gap-8px">
-          <span>{{ t('page.forecast.compare.forecastTitle') }}</span>
+          <span>{{ t('page.forecast.compare.chartTitle') }}</span>
+          <IconTooltip icon="mdi-help-circle" placement="top">
+            <div class="max-w-460px leading-22px">{{ t('page.forecast.compare.chartHelp') }}</div>
+          </IconTooltip>
           <NTag v-if="selected && decidedBy !== 'algorithm'" size="small" :bordered="false">
             {{ t('page.forecast.compare.notForecasting') }}
           </NTag>
+          <NTag v-if="selected && decidedBy !== 'recommend' && rules.length" size="small" :bordered="false">
+            {{ t('page.forecast.compare.notFollowing') }}
+          </NTag>
         </div>
       </template>
-      <template v-if="outside" #header-extra>
-        <span class="inline-flex flex-wrap items-center gap-8px text-12px">
-          <span class="opacity-75">{{ t('page.forecast.compare.latestAt', { at: formatDateTime(outside) }) }}</span>
-          <NButton size="tiny" type="primary" secondary @click="showAround(outside!)">
-            {{ t('page.forecast.compare.showThatTime') }}
-          </NButton>
-        </span>
+      <template v-if="outside || rulesOutside" #header-extra>
+        <div class="flex flex-wrap items-center justify-end gap-12px text-12px">
+          <span v-if="outside" class="inline-flex flex-wrap items-center gap-8px">
+            <span class="opacity-75">{{ t('page.forecast.compare.latestAt', { at: formatDateTime(outside) }) }}</span>
+            <NButton size="tiny" type="primary" secondary @click="showAround(outside!)">
+              {{ t('page.forecast.compare.showThatTime') }}
+            </NButton>
+          </span>
+          <span v-if="rulesOutside" class="inline-flex flex-wrap items-center gap-8px">
+            <span class="opacity-75">
+              {{ t('page.forecast.compare.ruleLatestAt', { at: formatDateTime(rulesOutside) }) }}
+            </span>
+            <NButton size="tiny" type="primary" secondary @click="showAround(rulesOutside!)">
+              {{ t('page.forecast.compare.showThatTime') }}
+            </NButton>
+          </span>
+        </div>
       </template>
       <CompareChart
         v-model:hidden="chartHidden"
@@ -563,6 +607,7 @@ onActivated(async () => {
         :actual="compare?.actual ?? null"
         :actual-replicas="compare?.actual_replicas ?? null"
         :algorithms="compare?.algorithms || []"
+        :rules="rules"
         :unit="compare?.unit || ''"
         :line-type="search.lineType"
         :bucket-seconds="compare?.bucket_seconds || 60"
@@ -574,15 +619,6 @@ onActivated(async () => {
         @pick="point => (picked = point)"
       />
     </NCard>
-
-    <RecommendationHistory
-      :module-id="search.moduleId"
-      :figure="figureOfKind(metricKind)"
-      :range="search.range"
-      :following="decidedBy === 'recommend'"
-      :version="searches"
-      @jump="showAround"
-    />
 
     <NModal
       :show="Boolean(picked)"
@@ -652,3 +688,13 @@ onActivated(async () => {
     </NModal>
   </div>
 </template>
+
+<style scoped>
+/* the one chart of the page takes the screen under the search, and more than it on a low one */
+:deep(.history-plot) {
+  /* the card gives its content what is left over: this one has a height of its own */
+  flex: none !important;
+  height: max(660px, calc(100vh - 260px));
+  min-height: 0;
+}
+</style>

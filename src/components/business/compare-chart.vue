@@ -7,7 +7,8 @@ import { type ECOption, useEcharts } from '@/hooks/common/echarts';
 import { axisTimeLabelFor, formatDateTime } from '@/utils/date';
 import { valueAxisFor } from '@/utils/chart-axis';
 import { formatDecimal, formatMetric } from '@/utils/format';
-import { gapPairs, withBreaks } from '@/utils/series-gaps';
+import type { RuleCurve } from '@/utils/recommendation-mode';
+import { drawnCandles, gapPairs, withBreaks } from '@/utils/series-gaps';
 
 defineOptions({ name: 'CompareChart' });
 
@@ -41,6 +42,8 @@ interface Props {
   replicasNote?: string;
   /** how the predicted replica count of a point is derived */
   replicasHow?: string;
+  /** the curves of the recommendation mode: what each cycle gave at every basis, and what ran then */
+  rules?: RuleCurve[];
 }
 
 /** The point a click landed on: the line it belongs to, its time and value, and for a forecast when it was made. */
@@ -64,7 +67,8 @@ const props = withDefaults(defineProps<Props>(), {
   emptyReason: '',
   fill: false,
   replicasNote: '',
-  replicasHow: ''
+  replicasHow: '',
+  rules: () => []
 });
 /**
  * The curves the user switched off. null means no choice was made: the first few forecasts are drawn. The page keeps the choice and gives
@@ -94,12 +98,28 @@ const PALETTE = [
 ];
 const ACTUAL = '#5b6b82';
 const REPLICAS = '#7aa2d6';
+/** one colour per basis of the recommendation mode, the same wherever it is drawn */
+const RULE_COLORS: Record<RuleCurve['caliber'], string> = {
+  P90: '#13a89e',
+  P95: '#2f6fed',
+  P99: '#8b5cf6',
+  MAX: '#e5484d',
+  running: '#94a3b8'
+};
+/** a candle of a rise and one of a fall */
+const RISE = '#d9485f';
+const FALL = '#2f9e6e';
+/** a cycle's figure stands until the next one, this long at most */
+const RULE_HOLDS_MS = 60 * 60 * 1000;
 /** the colour of a stretch with no data: the line over it only shows where the series is missing, it is not a value */
 const GAP = '#e6a23c';
 /** a click counts for the nearest point within this many pixels */
 const PICK_RADIUS = 28;
 
-const hasData = computed(() => Boolean(props.actual?.candles.length) || props.algorithms.some(a => a.points.length));
+const candlesDrawn = computed(() => drawnCandles(props.actual?.candles ?? [], props.bucketSeconds));
+const hasData = computed(
+  () => Boolean(props.actual?.candles.length) || props.algorithms.some(a => a.points.length) || props.rules.length > 0
+);
 /** whether the plot has a stretch with no actual data (drawn as a dashed line): the tip in the toolbar explains it */
 const hasGaps = ref(false);
 const time = (iso: string) => new Date(iso).getTime();
@@ -126,6 +146,10 @@ function visibleSpanMs() {
     if (!alg.points.length) continue;
     see(time(alg.points[0].time));
     see(time(alg.points[alg.points.length - 1].time));
+  }
+  for (const rule of props.rules) {
+    see(rule.data[0][0]);
+    see(rule.data[rule.data.length - 1][0]);
   }
   return hi > lo ? (hi - lo) * zoomShare : 0;
 }
@@ -156,10 +180,14 @@ const { domRef, chart, updateOptions } = useEcharts(
   { onRender: () => {}, onUpdated: () => {} }
 );
 
-/** the order of the series as drawn, and the lines the user switched off in the list of curves */
+/**
+ * The order of the series as drawn, and the choice made in the list of curves: the names of the lines switched off, and for
+ * a line that waits to be switched on, its name with a "+" once it is.
+ */
 const seriesOrder = ref('');
 const hidden = ref<string[]>([]);
-const isHidden = (name: string) => hidden.value.includes(name);
+const waits = (name: string) => props.rules.some(rule => rule.optIn && rule.name === name);
+const isHidden = (name: string) => (waits(name) ? !hidden.value.includes(`+${name}`) : hidden.value.includes(name));
 
 /** what the list of curves offers: every line of the chart, with the colour it is drawn in and what it last said */
 interface Entry {
@@ -179,6 +207,7 @@ const entries = computed<Entry[]>(() => {
       out.push({ name: id, color: '#b8c0cc', tip: info.tip, idle: true });
     }
   }
+  for (const rule of props.rules) out.push({ name: rule.name, color: RULE_COLORS[rule.caliber] });
   if (props.actual?.candles.length) out.push({ name: t('page.forecast.compare.actual'), color: ACTUAL });
   if (props.actualReplicas?.candles.length) {
     out.push({ name: t('page.forecast.compare.actualReplicas'), color: REPLICAS });
@@ -188,25 +217,28 @@ const entries = computed<Entry[]>(() => {
 const shownCount = computed(() => entries.value.filter(item => !item.idle && !isHidden(item.name)).length);
 const drawable = computed(() => entries.value.filter(item => !item.idle).length);
 
-function toggle(name: string, on: boolean) {
-  hidden.value = on ? hidden.value.filter(item => item !== name) : [...hidden.value, name];
-  chosenHidden.value = hidden.value;
+/** keeps the choice and draws it */
+function choose(next: string[]) {
+  hidden.value = next;
+  chosenHidden.value = next;
   draw();
 }
+function toggle(name: string, on: boolean) {
+  const mark = waits(name) ? `+${name}` : name;
+  const kept = hidden.value.filter(item => item !== mark);
+  // a waiting line is listed while it is on, any other while it is off
+  choose(on === waits(name) ? [...kept, mark] : kept);
+}
 function showAll() {
-  hidden.value = [];
-  chosenHidden.value = hidden.value;
-  draw();
+  choose(props.rules.filter(rule => rule.optIn).map(rule => `+${rule.name}`));
 }
 function showOnly(count: number) {
   const names = entries.value.filter(item => !item.idle).map(item => item.name);
-  hidden.value = names.slice(count);
-  chosenHidden.value = hidden.value;
-  draw();
+  choose(names.slice(count).filter(name => !waits(name)));
 }
 
 /** what is drawn, kept for the click: the nearest point of any visible line is the one picked */
-let picks: Array<{ name: string; kind: 'actual' | 'forecast'; axis: number; data: unknown[] }> = [];
+let picks: Array<{ name: string; kind: 'actual' | 'forecast' | 'rule'; axis: number; data: unknown[] }> = [];
 
 /** the value pair of a drawn point, which is a pair or an object holding one */
 function pairOf(point: unknown): unknown[] | undefined {
@@ -238,7 +270,7 @@ async function draw() {
     // names only curves that still exist: one that is gone is dropped, and a curve that is new is drawn.
     const existing = new Set(entries.value.map(item => item.name));
     hidden.value = chosenHidden.value
-      ? chosenHidden.value.filter(name => existing.has(name))
+      ? chosenHidden.value.filter(name => existing.has(name.replace(/^\+/, '')))
       : props.algorithms.slice(MAX_DEFAULT_LINES).map(alg => alg.algorithm_id);
   }
   // the forecasts come first and the actual values after them: what was predicted is read against what happened
@@ -273,15 +305,35 @@ async function draw() {
       data
     });
   });
+  // the figures of the recommendation mode: a step from one cycle to the next
+  for (const rule of props.rules) {
+    if (isHidden(rule.name)) continue;
+    const color = RULE_COLORS[rule.caliber];
+    picks.push({ name: rule.name, kind: 'rule', axis: rule.axis, data: rule.data });
+    series.push({
+      name: rule.name,
+      type: 'line',
+      step: 'end',
+      yAxisIndex: rule.axis === 1 ? 1 : undefined,
+      showSymbol: rule.data.length <= 30,
+      symbolSize: 4,
+      z: 8,
+      lineStyle: { width: rule.dashed ? 1.5 : 2, color, type: rule.dashed ? 'dashed' : 'solid' },
+      itemStyle: { color },
+      emphasis: { focus: 'series', blurScope: 'coordinateSystem', lineStyle: { width: 3 } },
+      blur: { lineStyle: { opacity: 0.3 }, itemStyle: { opacity: 0.3 } },
+      data: rule.data
+    });
+  }
   if (props.actual?.candles.length && !isHidden(names.actual)) {
     if (props.lineType === 'candle') {
       series.push({
         name: names.actual,
         type: 'candlestick',
-        // the candle is the summary of the bucket Prometheus returned: open, close, lowest and highest value
-        data: props.actual.candles.map(c => [time(c.time), c.open, c.close, c.low, c.high]),
+        // the candle is the summary of its bucket: open, close, lowest and highest value (see drawnCandles)
+        data: candlesDrawn.value.map(c => [time(c.time), c.open, c.close, c.low, c.high]),
         encode: { x: 0, y: [1, 2, 3, 4] },
-        itemStyle: { color: ACTUAL, color0: '#2f9e6e', borderColor: ACTUAL, borderColor0: '#2f9e6e', borderWidth: 2 }
+        itemStyle: { color: RISE, color0: FALL, borderColor: RISE, borderColor0: FALL, borderWidth: 1 }
       });
     } else {
       const data = withBreaks(
@@ -402,12 +454,14 @@ async function draw() {
     };
   }
   hasGaps.value = gapSeries.length > 0;
+  const replicaAxis =
+    Boolean(props.actualReplicas?.candles.length) || picks.some(line => line.kind === 'rule' && line.axis === 1);
   await updateOptions(opts => ({
     ...opts,
     grid: [
       {
         left: 56,
-        right: props.actualReplicas?.candles.length ? 56 : 24,
+        right: replicaAxis ? 56 : 24,
         top: PLOT_TOP + 22,
         bottom: 44
       }
@@ -420,32 +474,8 @@ async function draw() {
       axisPointer: { type: 'line' },
       confine: true,
       formatter: (params: any) => {
-        const list = Array.isArray(params) ? params : [params];
-        const at = list[0]?.axisValue ?? list[0]?.value?.[0];
-        if (props.lineType !== 'candle') return nearestTooltip(Number(at));
-        const rows = [`<b>${stamp(Number(at))}</b>`];
-        for (const p of list) {
-          // the dashed line over a gap is no value: it is not in the tooltip
-          if (String(p.seriesId || '').startsWith('gap:')) continue;
-          const raw = p.data;
-          if (p.seriesType === 'candlestick') {
-            const [, o, c, l, h] = raw;
-            rows.push(
-              `${p.marker}${p.seriesName}: ${t('page.forecast.compare.open')} ${formatMetric(o, props.unit)} · ${t('page.forecast.compare.close')} ${formatMetric(c, props.unit)} · ${t('page.forecast.compare.low')} ${formatMetric(l, props.unit)} · ${t('page.forecast.compare.high')} ${formatMetric(h, props.unit)}`
-            );
-          } else if (p.seriesName === names.replicasActual) {
-            rows.push(`${p.marker}${p.seriesName}: ${formatDecimal(raw[1], 0)}`);
-          } else if (raw?.predictedAt) {
-            const rep =
-              raw.replicas === null || raw.replicas === undefined
-                ? ''
-                : ` · ${t('page.forecast.compare.predictedReplicas')} ${raw.replicas}`;
-            rows.push(`${p.marker}${p.seriesName}: ${formatMetric(raw.value[1], props.unit)}${rep}`);
-          } else {
-            rows.push(`${p.marker}${p.seriesName}: ${formatMetric(Array.isArray(raw) ? raw[1] : p.value, props.unit)}`);
-          }
-        }
-        return rows.join('<br/>');
+        const first = Array.isArray(params) ? params[0] : params;
+        return nearestTooltip(Number(first?.axisValue ?? first?.value?.[0]));
       }
     },
     yAxis: [
@@ -464,7 +494,7 @@ async function draw() {
         nameGap: 12,
         nameTextStyle: { align: 'right' },
         splitLine: { show: false },
-        show: Boolean(props.actualReplicas?.candles.length)
+        show: replicaAxis
       }
     ],
     series: [...series, ...gapSeries] as never
@@ -500,7 +530,17 @@ function nearestTooltip(at: number) {
   const dot = (color: string) =>
     `<span style="display:inline-block;margin-right:4px;border-radius:50%;width:10px;height:10px;background-color:${color}"></span>`;
   const base = Math.max(props.bucketSeconds, 60) * 1000 * 2;
+  const candle = props.lineType === 'candle' ? candleRow(at, base) : '';
+  if (candle) rows.push(candle);
   for (const line of picks) {
+    if (line.kind === 'rule') {
+      const held = heldValue(line.data, at);
+      if (held === null) continue;
+      const color = entries.value.find(item => item.name === line.name)?.color ?? ACTUAL;
+      const text = line.axis === 1 || !props.unit ? formatDecimal(held, 0) : formatMetric(held, props.unit);
+      rows.push(`${dot(color)}${line.name}: ${text}`);
+      continue;
+    }
     const first = Number(pairOf(line.data[0])?.[0]);
     const last = Number(pairOf(line.data[line.data.length - 1])?.[0]);
     const spacing = line.data.length > 1 ? (last - first) / (line.data.length - 1) : 0;
@@ -531,12 +571,38 @@ function nearestTooltip(at: number) {
   return rows.join('<br/>');
 }
 
+/** the open, close, lowest and highest actual value of the bucket nearest to `at` */
+function candleRow(at: number, tolerance: number) {
+  const name = t('page.forecast.compare.actual');
+  const list = candlesDrawn.value;
+  if (!list.length || isHidden(name)) return '';
+  const near = list.reduce((a, b) => (Math.abs(time(b.time) - at) < Math.abs(time(a.time) - at) ? b : a));
+  if (Math.abs(time(near.time) - at) > Math.max(tolerance, props.bucketSeconds * 1500)) return '';
+  const say = (key: string, value: number) => `${t(`page.forecast.compare.${key}`)} ${formatMetric(value, props.unit)}`;
+  const figures = [say('open', near.open), say('close', near.close), say('low', near.low), say('high', near.high)];
+  return `<span style="display:inline-block;margin-right:4px;width:10px;height:10px;background-color:${ACTUAL}"></span>${name}: ${figures.join(' · ')}`;
+}
+
+/** the figure of a step line in force at `at`: the last one at or before it, when it is recent enough to still stand */
+function heldValue(data: unknown[], at: number) {
+  let found: [number, number] | null = null;
+  for (const item of data) {
+    const pair = pairOf(item);
+    if (!pair || Number(pair[0]) > at) break;
+    if (pair[1] !== null && pair[1] !== undefined) found = [Number(pair[0]), Number(pair[1])];
+  }
+  return found && at - found[0] <= RULE_HOLDS_MS ? found[1] : null;
+}
+
 /** A click picks the nearest point of the visible lines within a few pixels and tells the page which it was. */
 function pickAt(x: number, y: number) {
   const c = chart.value;
   if (!c) return;
   let best: { dist: number; point: PickedPoint } | null = null;
   for (const line of picks) {
+    // a figure of the recommendation mode is read in the tooltip; a click asks for what a moment of the forecasts holds
+    if (line.kind === 'rule') continue;
+    const kind = line.kind;
     for (const item of line.data) {
       const value = pairOf(item);
       if (!value || value[1] === null || value[1] === undefined) continue;
@@ -549,7 +615,7 @@ function pickAt(x: number, y: number) {
           dist,
           point: {
             series: line.name,
-            kind: line.kind,
+            kind,
             time: Number(value[0]),
             value: Number(value[1]),
             predictedAt: extra.predictedAt,
@@ -593,7 +659,8 @@ watch(
     props.lineType,
     props.unit,
     props.legend,
-    props.bucketSeconds
+    props.bucketSeconds,
+    props.rules
   ],
   draw,
   {

@@ -150,7 +150,36 @@ const RULES: Rule[] = [
   [/^only a CPU or memory forecast has a replica count$/, () => '只有 CPU 或内存的预测能换算成副本数'],
   [/^(?:\S+: )?no prediction yet$/, () => '还没有预测'],
   [/^no recommendation has been made yet$/, () => '还没有生成推荐'],
-  // why a calculation of the recommendation mode is not certain, or did not come (see certify and ruleRowOf in the backend)
+  // why a calculation of the recommendation mode is not certain, or did not come (see ruleRowOf and RuleStatusOf in the backend)
+  [/^(.*?); the last cycle failed: (.*)$/, m => `${translateReason(m[1])}；最近一个周期失败：${translateReason(m[2])}`],
+  [/^the data source did not answer the usage metrics: (.*)$/, m => `数据源没有返回用量指标：${m[1]}`],
+  [
+    /^the metrics gave no use of the CPU or the memory to calculate from: (.*)$/,
+    m => `指标没有给出可用于计算的 CPU、内存用量：${translateReason(m[1])}`
+  ],
+  [
+    /^(?:(cpu|memory): )?no usage data over the window$/,
+    m => `${m[1] ? `${METRIC[m[1]]}：` : ''}统计窗口内没有用量数据`
+  ],
+  [
+    /^(?:(cpu|memory): )?not enough data over the window yet \((\d+)% of it has data\)$/,
+    m => `${m[1] ? `${METRIC[m[1]]}：` : ''}统计窗口内数据还不够（只有 ${m[2]}% 有数据）`
+  ],
+  [/^partial: not answered in time: (.*)$/, m => `部分指标没有在时限内返回：${m[1]}`],
+  [
+    /^this decision changes the replicas from (\d+) to (\d+), worked out with the Requests the Pods have: the Requests stay\. Changing the Pod instead is the other way, and applying both would count the same difference twice$/,
+    m =>
+      `这次决策把副本数从 ${m[1]} 调到 ${m[2]}（按现在的 Requests 计算），所以 Requests 保持不变；改单 Pod 配置是另一种办法，两个一起改会把同一差额算两遍`
+  ],
+  [
+    /^the platform asks to leave the replicas as they are: (.*)$/,
+    m => `平台要求副本数保持现状：${translateReason(m[1])}`
+  ],
+  [/^platform unreachable: its answer of (\S+) ago stands in$/, m => `平台不可达：沿用 ${m[1]} 前的应答`],
+  [
+    /^applied (V\d{8}-\d+|\d+)(?:, on the node pool (.+?))?(?: \((.*)\))?$/,
+    m => `按版本 ${m[1]} 写入${m[2] ? `，节点池 ${m[2]}` : ''}${m[3] ? `（${translateReason(m[3])}）` : ''}`
+  ],
   [/^partial: some figures of the module could not be read$/, () => '部分数据没有读到'],
   [/^(?:(cpu|memory): )?unknown: not enough data to say$/, m => `${m[1] ? `${METRIC[m[1]]}：` : ''}数据不足，无法判断`],
   [/^(?:(cpu|memory): )?low confidence$/, m => `${m[1] ? `${METRIC[m[1]]}：` : ''}可信度低`],

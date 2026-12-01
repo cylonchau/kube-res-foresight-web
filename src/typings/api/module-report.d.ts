@@ -113,8 +113,13 @@ declare namespace Api {
       decision_mode: string;
       /** the newest recommendation was made with another way of deciding than the module has now */
       outdated: boolean;
+      /** when the operator of the module's cluster was last heard from, and that it has been away too long (a module in auto mode) */
+      operator_seen_at?: string;
+      operator_offline?: boolean;
       recommendation?: {
         version: number;
+        version_label?: string;
+        advisory_kind?: string;
         computed_at: string;
         valid_until: string;
         ttl_seconds: number;
@@ -139,14 +144,10 @@ declare namespace Api {
       oom?: { active: boolean; events: number; floor_bytes?: number; reason: string };
       operator?: Api.Forecast.Execution;
       pace: {
-        window_seconds: number;
-        window_max_up: number;
-        window_max_down: number;
         step_up: number;
         step_down: number;
         cooldown_up_seconds: number;
         cooldown_down_seconds: number;
-        min_step: number;
       };
       class: ModuleClass;
       rule_max_age_minutes: number;

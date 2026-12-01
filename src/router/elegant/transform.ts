@@ -209,7 +209,6 @@ const routeMap: RouteMap = {
   "recommendation-mode": "/recommendation-mode",
   "recommendation-mode_effect": "/recommendation-mode/effect",
   "recommendation-mode_evaluations": "/recommendation-mode/evaluations",
-  "recommendation-mode_leaderboard": "/recommendation-mode/leaderboard",
   "recommendation-mode_runs": "/recommendation-mode/runs",
   "resource-analysis": "/resource-analysis",
   "resource-analysis_cluster-dashboard": "/resource-analysis/cluster-dashboard",

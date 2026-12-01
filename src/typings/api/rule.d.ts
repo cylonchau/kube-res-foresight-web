@@ -79,6 +79,7 @@ declare namespace Api {
 
     interface Effective {
       version: number;
+      version_label: string;
       created_at: string;
       valid_until: string;
       mode: string;

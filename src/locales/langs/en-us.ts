@@ -391,7 +391,6 @@ const local = {
     'recommendation-mode': 'Recommendation mode',
     'recommendation-mode_effect': 'Recommendation effect report',
     'recommendation-mode_evaluations': 'Recommendation evaluations',
-    'recommendation-mode_leaderboard': 'Recommendation leaderboard',
     'recommendation-mode_runs': 'Recommendation task runs',
     'resource-analysis_overprovision': 'Resource dashboard',
     'node-pool': 'Node pool management',
@@ -748,7 +747,7 @@ const local = {
       limitBasis:
         'Limits are about the peaks: the P99 use {use} x factor {factor}, never below the Requests recommended. They do not move with the caliber above and are not a fixed share of the Requests.',
       percentileRule:
-        'How a percentile is made: the use of one Pod at each sample of the period ({period}, step {step}) is sorted from small to large, and P90 is the ⌈0.90 x n⌉-th of them (n is the number of samples; nearest rank, no interpolation); P95 and P99 the same, Max is the largest. The platform makes P50, P90, P95, P99 and Max, and no P75. The recommended Requests use the use held for a while (see the basis), the Limits the P99 of the raw points.',
+        'How a percentile is made: the use of one Pod at each sample of the period ({period}, step {step}) is sorted from small to large, and P90 is the ⌈0.90 x n⌉-th of them (n is the number of samples; nearest rank, no interpolation); P95 and P99 the same, and the peak is the largest sample. The platform makes P50, P90, P95, P99 and the peak, and no P75. The recommended Requests use the use held for a while (see the basis), the Limits the P99 of the raw points.',
       profileCapacityFormula: 'Usual capacity = usual {n} x Requests of a Pod {request} x target {target} = {v}',
       profileBarNormal: 'usual',
       profileBarBusy: 'above usual',
@@ -1323,7 +1322,8 @@ const local = {
       statP90: '90% of the time the use is not above it.',
       statP95: '95% of the time the use is not above it: the request and the suggestion are made against this column.',
       statP99: '99% of the time the use is not above it: close to the peak, to see whether the memory limit is enough.',
-      statMax: 'The largest use seen in the window.',
+      statMax:
+        'The largest sample of the use in the window. It is actual use, not the recommendation basis MAX (the largest of the needs worked out at the three percentiles).',
       pointsHelp:
         'Points = the samples this row is made of / the samples the window should have. The platform asks Prometheus for a range at a step of {step}, one point per step; a moment Prometheus has no data for has no point. The nearer the first number is to the second, the more complete the data; a large gap means the period has holes and the result is less trustworthy.',
       queryPoints: 'step {step}, {n} points',
@@ -1555,7 +1555,8 @@ const local = {
       aiMailFailed: 'Could not send: {reason}',
       aiAgain: 'Analyse again',
       clusterNoAnswer: 'The data source gave no figure for it; the query below says why',
-      aiStart: 'AI analysis'
+      aiStart: 'AI analysis',
+      statPeak: 'Peak'
     },
     diagnostics: {
       title: 'System diagnostics',
@@ -1918,7 +1919,31 @@ const local = {
         confirmBatchDelete: 'Delete the selected tasks? Their runs are deleted too.',
         noRuns: 'No runs yet',
         tools: 'Tools used'
-      }
+      },
+      askAssistant: 'Assistant',
+      savedOnly:
+        'The assistant reads the saved settings; changes in the form that are not saved yet are not seen by it.',
+      where_list: 'Module list',
+      where_edit: 'Module form',
+      where_state: 'Running detail',
+      where_params: 'Parameters',
+      ask_moduleSettings:
+        'Explain the settings of this module: what does each parameter do and what effect does it have?',
+      ask_moduleState: 'Is this module running well now, and what shows it?',
+      ask_moduleProblem: 'What is wrong with this module, which settings cause it and how should they change?',
+      ask_modulePace: 'How do the scaling step and cooldown of this module limit it in practice?',
+      ask_paramsEffective:
+        'Which parameters follow the system default and which are set on this module, and how do they take effect?',
+      ask_formMeaning: 'What do the groups of parameters of a new module mean?',
+      ask_formReplicas: 'How should the replica bounds, the step and the cooldown be set?',
+      ask_formDecision:
+        'How do the forecast mode, the recommendation mode and the strategies differ, and which should I choose?',
+      ask_listMeaning: 'What parameters does a module have and what does each do?',
+      ask_listUnwell: 'Which modules are not running well now, and why?',
+      ask_listDecision:
+        'How do the forecast mode, the recommendation mode and the strategies differ, and which should I choose?',
+      tool_get_module_settings: 'Module settings',
+      tool_get_module_state: 'Module state'
     },
     moduleState: {
       colon: ': ',
@@ -1940,7 +1965,7 @@ const local = {
       stateShort_disabled: 'The module is disabled.',
       stateShort_observe: 'The run mode is observe: no recommendation is made.',
       stateShort_failing: 'The latest cycles failed.',
-      stateShort_waiting: 'No recommendation yet.',
+      stateShort_waiting: 'No recommendation yet, or the recommendation mode waits for the calculation after a change.',
       stateShort_expired: 'The newest recommendation is past its validity.',
       stateShort_degraded: 'A figure of the newest recommendation fell back to a safe value.',
       stateShort_idle: 'No way of deciding is switched on.',
@@ -1950,13 +1975,13 @@ const local = {
       why_failing: 'The last {n} cycle(s) failed. Latest error: {error}',
       why_waiting: 'The module is enabled and has no recommendation yet; the next cycle makes one.',
       why_expired:
-        'Recommendation V{version} was valid until {until} and has expired (no new result within {ttl}); neither the operator nor admission uses it.',
+        'Recommendation {version} was valid until {until} and has expired (no new result within {ttl}); neither the operator nor admission uses it.',
       why_degraded:
-        'In recommendation V{version} ({at}), {fields} could not be taken from the way that decides, so a safe value is used.',
+        'In recommendation {version} ({at}), {fields} could not be taken from the way that decides, so a safe value is used.',
       why_idle:
         'No way of deciding is switched on: the recommendation holds the fallback values or what the workload has.',
       why_normal:
-        'Recommendation V{version} ({at}) is valid, every figure was taken from the way that decides, and no recent cycle failed.',
+        'Recommendation {version} ({at}) is valid, every figure was taken from the way that decides, and no recent cycle failed.',
       computed: 'Calculated {at}, valid until {until}',
       outdated:
         'The newest recommendation was made with "{old}"; the module is now "{now}". The next cycle uses the new one.',
@@ -1984,7 +2009,7 @@ const local = {
       code_low_score: 'Algorithm scores too low',
       code_predict_timeout: 'The forecast timed out',
       code_held_last: 'The last result is held',
-      code_rule_unavailable: 'No current calculation of the recommendation mode',
+      code_rule_unavailable: 'The recommendation mode is not being calculated',
       code_rule_uncertain: 'The calculation of the recommendation mode is uncertain',
       condition_no_data: 'A metric of the decision has no collected history',
       condition_no_forecast_metric: 'None of the enabled metrics of the module is set to be forecast',
@@ -1999,7 +2024,8 @@ const local = {
       condition_low_score: 'Every usable algorithm is below the module minimum of {score} or unscored',
       condition_predict_timeout: 'The forecast did not finish in time',
       condition_held_last: 'The fixed algorithm has nothing now; its last result is held for a limited time',
-      condition_rule_unavailable: 'No calculation within {minutes} minutes at the same basis and window',
+      condition_rule_unavailable:
+        "No calculation of the module's basis and window for over {minutes} minutes (data source out of reach, the task not running, and so on)",
       condition_rule_uncertain: 'The newest calculation had too little or incomplete data',
       from_algorithm: 'forecast',
       from_rule: 'recommendation mode',
@@ -2099,11 +2125,8 @@ const local = {
       workedNone: 'No target was worked out. Why: {why}',
       workedOther: 'the target is {using}; why: {why}',
       protection: 'Scaling protection: {line}.',
-      paceWindowUp: 'at most {max} added within any {window}',
-      paceWindowDown: 'at most {max} removed within any {window}',
       paceStep: 'at most {n} per action',
       paceCooldown: 'at least {time} since the last action',
-      paceMin: 'changes under {n} are not made',
       effect_observe: 'Run mode observe: the workload is not changed.',
       effect_recommend: 'Run mode show only: the target is shown and the workload is not changed.',
       effect_admission:
@@ -2111,7 +2134,26 @@ const local = {
       effect_auto: 'Run mode auto: the operator moves the replicas to the target.',
       noOperator: 'The operator has reported no action on this module.',
       operatorLine: 'Latest operator report: {at} {action} {from} → {to}, {result} ({reason})',
-      resourcesTitle: 'Resources and resource class'
+      resourcesTitle: 'Resources and resource class',
+      paceNone: 'no step and no cooldown limit it',
+      state_uncertain: 'Shown only: not enough data',
+      state_operator_offline: 'Operator away',
+      stateShort_uncertain: 'The recommendation mode has too little data yet: shown only, not a degradation.',
+      stateShort_operator_offline:
+        'In auto mode the operator has not asked the platform for over 5 minutes: nothing carries the decision out.',
+      why_pending:
+        'The recommendation mode waits for its next calculation: {why}. This is expected after a change and is not a degradation.',
+      why_uncertain:
+        'Recommendation {version} is shown only and not acted on: {why}. The workload stays as it is; it is acted on once there is data enough. This is not a degradation.',
+      why_operator_offline:
+        'Recommendation {version} is made, but the operator has not asked the platform for over 5 minutes: nothing scales the workload and its replicas stay. Check that the operator runs and can reach the platform.',
+      episodeNext: 'This degradation began at {since}. It ends with the next calculation that can be used.',
+      code_rule_no_data: 'The recommendation mode got no usage data',
+      condition_rule_no_data: 'No CPU or memory metric is bound, or the queries have no data at all over the window',
+      operatorAway:
+        'The operator has not asked the platform for over 5 minutes (last: {at}). Decisions are made, but nothing carries them out.',
+      operatorSeen: 'The operator last asked the platform at {at}',
+      never: 'never'
     },
     resourceClass: {
       cpu: 'CPU-intensive',
@@ -2165,16 +2207,12 @@ const local = {
       startedAt: 'Started',
       duration: 'Duration',
       message: 'Reason',
-      historyTitle: 'History of the fixed formula',
-      historyEmpty:
-        'No result of the fixed formula in this time. A module keeps its results every cycle while its decision mode is the recommendation mode.',
       noModule:
         'No module or record of the recommendation mode in this time. Set the decision mode of a module to the recommendation mode in module management.',
       figure: 'Figure',
       cpuRequests: 'CPU Requests',
       memoryRequests: 'Memory Requests',
       replicas: 'Replicas',
-      running: 'Running now',
       effectTitle: 'Effect per module',
       effectHelp:
         'One row per module in recommendation mode: the newest recommendation at the chosen basis (now → recommended), how the cycles of the selected time went, how the results held against the use that followed, and the basis that ranks first by it. Fitted means the use stayed within the recommendation; spare is the share of the recommendation the usual use (P95) left unused.',
@@ -2193,7 +2231,7 @@ const local = {
       bestCaliber: 'Best in practice',
       evaluationTitle: 'Actual evaluation records',
       evaluationHelp:
-        'Once the stretch set in the system parameters (1 hour by default) has passed after a result, the use of that stretch is held against it. CPU: whether the recommended replicas × Requests carry the P99 of the use of all Pods (one Pod when no replicas are recommended). Memory: whether the most one Pod held stays within the Limits (the Requests when there is none). One cycle per module and stretch is evaluated, at all four bases; stretches without a record are filled from the newest back.',
+        'A recommendation is checked against the use over the time set in the system settings (1 hour by default) after it was calculated. P90, P95, P99 and MAX in Verdict are the basis that is checked; MAX means the largest of the needs worked out at P90, P95 and P99. The P90, P95, P99 and peak columns of each resource are the actual use of one Pod over that time; the peak is the largest sample, which is not the basis MAX. The checks: the recommended CPU × the replicas that ran must carry the P99 of the use of all Pods (one Pod is compared when the replicas are not known), and the memory peak of one Pod must stay within the memory limit (the recommended memory when there is none). The recommended replicas are the other way to cover the difference and are not multiplied with the recommended CPU. Used is the actual use as a share of the recommendation. JVM heap and GPU have figures only for modules that bind those metrics. One cycle per module and stretch is evaluated at all four bases, and stretches left out are made up from the newest.',
       evaluationEmpty:
         'No evaluation yet: a result is evaluated after the stretch has passed. "Evaluate now" checks the results that are due.',
       computedAt: 'Calculated at',
@@ -2201,21 +2239,11 @@ const local = {
       verdict: 'Verdict',
       fitted: 'Fitted',
       short: 'Short',
-      cpuCompared: 'CPU recommended · a Pod ran P90 / P95 / P99 / MAX · used',
-      memoryCompared: 'Memory Requests / Limits · a Pod ran P90 / P95 / P99 / MAX · used',
-      replicasCompared: 'Replicas rec. / ran',
-      leaderboardTitle: 'Ranking of the bases',
-      leaderboardHelp:
-        'P90, P95, P99 and MAX ranked by the actual evaluations of the selected time: the share fitted first, then the one that left less unused. With no module chosen all modules in recommendation mode are summed.',
       allModules: 'All modules',
       evaluations: 'Evaluations',
       coverRate: 'Fitted share',
       cpuFitted: 'CPU fitted',
       memoryFitted: 'Memory fitted',
-      historyHelp:
-        'What every cycle of the fixed formula recommended at P90, P95, P99 and MAX; the dashed line is what ran then. It follows the module and the time chosen above.',
-      historyLatest: 'No result in this time; the newest was calculated at {at}.',
-      notFollowing: 'The module is not in the recommendation mode now',
       leftMode: 'Left the mode',
       evaluateNow: 'Evaluate now',
       evaluated: 'Evaluated {n} stretch(es)',
@@ -2229,7 +2257,19 @@ const local = {
       cpuRequestsLimits: 'CPU Requests (now → new / Limits)',
       memoryRequestsLimits: 'Memory Requests (now → new / Limits)',
       verdictCertain: 'Usable for decisions',
-      certain: 'Usable'
+      certain: 'Usable',
+      recommendedCpu: 'Recommended CPU',
+      recommendedMemory: 'Recommended memory',
+      recommendedMemoryLimit: 'Memory limit',
+      recommendedReplicas: 'Recommended replicas',
+      actualReplicas: 'Replicas that ran',
+      cpuUsed: 'CPU used',
+      memoryUsed: 'Memory used',
+      resource_cpu: 'CPU',
+      resource_memory: 'Memory',
+      resource_jvm: 'JVM heap',
+      resource_gpu: 'GPU',
+      peak: 'peak'
     },
     nodePool: {
       title: 'Node pools',
@@ -2579,8 +2619,7 @@ const local = {
         groupCalcDesc:
           'Capacity, the coefficients, the bounds of the recommendation, OOM protection and JVM pressure: everything a recommendation is worked out from.',
         groupSafety: 'Scaling protection and fallback',
-        groupSafetyDesc:
-          'Replica bounds, cooldown, step, time window and fallback defaults. Whatever a source gives passes here.',
+        groupSafetyDesc: 'Replica bounds, steps, cooldowns and fallback defaults. Whatever a source gives passes here.',
         paramsView: {
           button: 'Parameters',
           title: 'Module parameters: {name}',
@@ -2612,7 +2651,7 @@ const local = {
           group_oom: 'OOM, JVM and throttling',
           groupDesc_oom: 'How OOM kills, heap pressure and CPU throttling are handled.',
           group_pace: 'Scaling protection',
-          groupDesc_pace: 'Cooldown, step and time window limits.',
+          groupDesc_pace: 'The step of one action and the cooldowns.',
           group_safety: 'Degradation and safety',
           groupDesc_safety: 'The defaults and protections when the forecast is not available.',
           group_predict: 'Prediction and time',
@@ -2739,14 +2778,6 @@ const local = {
           f_throttle: 'CPU throttle limit',
           d_throttle:
             'When the CPU was throttled for more than this share of the window, its use understates the need: no over-provision verdict, no lowering. System setting only.',
-          f_scale_window_seconds: 'Scaling time window',
-          d_scale_window_seconds: 'The stretch the window limits are counted over.',
-          f_scale_window_max_up: 'Added per window at most',
-          d_scale_window_max_up: 'The most replicas added within one window.',
-          f_scale_window_max_down: 'Removed per window at most',
-          d_scale_window_max_down: 'The most replicas removed within one window.',
-          f_scale_min_step: 'Least change',
-          d_scale_min_step: 'A change of fewer replicas is not made (except back into the bounds).',
           f_rec_window_minutes: 'Statistics window',
           d_rec_window_minutes:
             'The stretch the percentiles of the recommendation are read over; not set follows the system.',
@@ -2762,9 +2793,9 @@ const local = {
           e_rec_caliber_P95: 'P95',
           e_rec_caliber_P99: 'P99',
           f_scale_up_max_step: 'Most added per action',
-          d_scale_up_max_step: 'The most replicas one action adds; not set leaves the time window to limit it.',
+          d_scale_up_max_step: 'The most replicas one action adds; not set is no limit.',
           f_scale_down_max_step: 'Most removed per action',
-          d_scale_down_max_step: 'The most replicas one action removes; not set leaves the time window to limit it.',
+          d_scale_down_max_step: 'The most replicas one action removes; not set is no limit.',
           f_scale_up_cooldown_seconds: 'Scale-out cooldown',
           d_scale_up_cooldown_seconds: 'The wait after the last scaling action before a scale-up.',
           f_scale_down_cooldown_seconds: 'Scale-in cooldown',
@@ -2949,7 +2980,7 @@ const local = {
         replicaOrder2: 'The minimum and maximum are the only bounds; a target outside them takes the bound.',
         replicaOrder3: 'A scale-down needs every replica Ready.',
         replicaOrder4:
-          'Cooldown, step and time window then limit how much moves this time, the rest follows later; a change below the least change is not made.',
+          'The step and the cooldown then limit how much moves this time and when; the rest follows later.',
         replicaOrder5:
           'These limits hold in every case: urgent scale-ups, the fallback, a platform that is back and corrections back into the bounds.',
         sectionBounds: 'Replica bounds',
@@ -2971,9 +3002,9 @@ const local = {
         flowHold:
           'The memory has expired too: the replicas are frozen at the current count for {hold}. A short outage ends here without changing any replica.',
         flowDegraded:
-          'Still away: only now the fallback replicas are used, and they only raise (12 running, fallback 4: still 12). The step and the time window hold, with at least {cooldown} between two actions.',
+          'Still away: only now the fallback replicas are used, and they only raise (12 running, fallback 4: still 12). The step holds, with at least {cooldown} between two actions.',
         flowRecover:
-          'The platform is back: scale-ups follow its decision; a scale-down waits until it has answered {answers} times in a row and been stable for {stable}. Both keep to the cooldown, the step and the time window.',
+          'The platform is back: scale-ups follow its decision; a scale-down waits until it has answered {answers} times in a row and been stable for {stable}. Both keep to the step and the cooldown.',
         flowRecord:
           'Every action is recorded (state, basis, time); the records of the outage are reported to the platform when it is back, none is lost.',
         spanMinutes: '{n} min',
@@ -3085,23 +3116,10 @@ const local = {
         periods: 'Fixed periods',
         addTitle: 'Add module configuration',
         editTitle: 'Edit module configuration',
-        scaleWindowSeconds: 'Time window (s)',
-        scaleWindowSecondsHint:
-          'The stretch the limits are counted over, 60 to 86400 seconds. Default 600 (10 minutes).',
-        scaleWindowMaxUp: 'Added per window at most',
-        scaleWindowMaxUpHint: 'The most replicas added within one window, all scale-ups together. Default 10.',
-        scaleWindowMaxDown: 'Removed per window at most',
-        scaleWindowMaxDownHint: 'The most replicas removed within one window, all scale-downs together. Default 2.',
-        scaleMinStep: 'Least change',
-        scaleMinStepHint:
-          'A change of fewer replicas is not made (except back into the bounds). Default 1: every change is made; it may not exceed the steps or the window limits.',
         paceStep: 'at most {step} per action',
         paceCooldown: 'at least {sec} s after the last action',
-        paceWindowUp: 'at most {max} added within any {window}',
-        paceWindowDown: 'at most {max} removed within any {window}',
         paceLine: '{dir}: {parts}.',
         paceJoin: ', ',
-        paceMin: 'A change of fewer than {n} replicas is not made.',
         resourceClass: 'Resource class',
         resourceClassHint:
           'Automatic compares the memory and the CPU one Pod needs at the basis chosen: below the threshold of memory per core (2 GiB by default) it is CPU-intensive, from the memory threshold (6 GiB by default) memory-intensive, balanced between; a Pod that uses GPUs from the threshold (0.5 of a card by default) or a module that asks for GPUs is GPU-intensive. A class can also be set.',
@@ -3233,13 +3251,12 @@ const local = {
         capMaxTotal: 'Most safe total capacity',
         sectionPace: 'Scaling protection',
         paceHint:
-          'The window slides: it reaches back one window length from now. Once the replicas added (or removed) within it reach the limit, nothing more moves that way until the oldest action leaves the window. A restarted operator goes on counting from the actions it reported.',
+          'The step limits how many replicas one action moves, and the rest follows in later actions; the cooldown is the least time between two actions. Both hold for a change from any source, including an urgent scale-up, the fallback, a platform that is back and a correction into the bounds. A restarted operator goes on counting the cooldown from the actions it reported.',
         scaleUpMaxStep: 'Scale-up step',
-        scaleUpMaxStepHint:
-          'The most replicas one scale-up adds. 0 = no separate limit per action; the time window still holds.',
+        scaleUpMaxStepHint: 'The most replicas one scale-up adds; the rest follows in later actions. 0 = no limit.',
         scaleDownMaxStep: 'Scale-down step',
         scaleDownMaxStepHint:
-          'The most replicas one scale-down removes. 0 = no separate limit per action; the time window still holds.',
+          'The most replicas one scale-down removes; the rest follows in later actions. 0 = no limit.',
         scaleUpCooldown: 'Scale-up cooldown (s)',
         scaleUpCooldownHint: 'Seconds that must pass since the last scaling action before a scale-up. 0 = none.',
         scaleDownCooldown: 'Scale-down cooldown (s)',
@@ -3443,7 +3460,12 @@ const local = {
           'Left: the replicas running now (as the operator last read or reported them). Right: the target of the newest recommendation. "-" when unknown.',
         colClass: 'Resource class',
         colClassHelp:
-          'CPU- or memory-intensive by the actual use, or as set on the module; the same on every page. Hover for what it comes from.'
+          'CPU- or memory-intensive by the actual use, or as set on the module; the same on every page. Hover for what it comes from.',
+        paceNone: 'not limited',
+        combine_weighted: 'weighted mean',
+        combine_max: 'largest',
+        combine_sum: 'sum',
+        combine_primary: 'primary source'
       },
       history: {
         title: 'History data',
@@ -3509,8 +3531,7 @@ const local = {
         history: 'Snapshot history',
         replicasHint: 'Replicas (scaling)',
         specHint: 'Pod spec (admission)',
-        source_rule: 'Recommendation mode',
-        advisory: 'Shown only',
+        source_rule: 'formula',
         dispatch: 'Dispatch',
         nodePool: 'Node pool',
         nodePoolHelp:
@@ -3539,14 +3560,14 @@ const local = {
         source_fixed_period: 'fixed period',
         source_fixed_count: 'fixed replicas',
         source_trigger: 'metric trigger',
-        source_algorithm: 'algorithm',
-        source_fallback: 'default',
-        source_original: 'original',
+        source_algorithm: 'forecast',
+        source_fallback: 'fallback default',
+        source_original: 'kept',
         source_decision: 'decision',
         source_previous: 'previously valid',
         help: 'Every decision becomes an immutable version that records which source decided each field (algorithm, fixed period, fallback or the original kept) and why.',
         executionsHelp:
-          'Reports from kube-res-foresight-operator after each scale, observation, hold, conflict or error.',
+          'The changes of the replicas of workloads. Records from Operator are reported by kube-res-foresight-operator after it scales, observes, holds, meets a conflict or fails. Records from HPA are the moments an HPA on the workload of a module changed its desired replicas, with its name, bounds, metrics and condition and without a ready count or a recommendation version; they need change collection for the cluster (on by default in the platform and the operator).',
         empty: 'No snapshots yet: a module in show-only run mode or above writes one each cycle.',
         sourceLabel: 'Source',
         degraded: 'Degraded',
@@ -3556,11 +3577,22 @@ const local = {
         oomFloor: 'OOM floor',
         source_oom_floor: 'OOM floor',
         algorithm: 'Algorithm (score)',
-        effectiveMax: 'Effective maximum'
+        effectiveMax: 'Effective maximum',
+        status: 'State',
+        statusHelp:
+          'How this recommendation stands now: in force; degraded (a figure could not be given and a safe one is used, point at it for why); a recommendation mode result that is only shown (waiting, too little data, no usage data, calculation overdue, unreadable); expired; or the way of deciding changed after it. The tag beside a figure says something else: where the figure comes from (forecast, formula, fixed period, metric trigger, fallback default, OOM floor, or the workload keeps its own).',
+        inForce: 'In force',
+        expired: 'Expired',
+        notUsed: 'Not used',
+        kind_pending: 'Waiting',
+        kind_uncertain: 'Shown only: little data',
+        kind_no_data: 'No usage data',
+        kind_stale: 'Calculation overdue',
+        kind_unreadable: 'Unreadable',
+        kind_shown: 'Shown only'
       },
       snapshots: {
-        name: '{module} recommendation no. {version}',
-        versionShort: 'No. {version}',
+        name: '{module} recommendation {version}',
         history: 'Snapshot history',
         backToHistory: 'Back to the history',
         partVersion: 'Module and version',
@@ -3593,9 +3625,8 @@ const local = {
         outcomeAdvisory: 'the module only recommends, nothing applies it',
         executions: 'Executions during this snapshot',
         noExecutions: 'No executions',
-        detailTitle: 'Snapshot v{version}',
-        span: 'Covers versions v{from} to v{to}',
-        spanOpen: 'Covers versions from v{from} (current)',
+        span: 'From {from} until the next snapshot, {to}',
+        spanOpen: 'From {from} up to now',
         loadFailed: 'Could not read the snapshot',
         why_first: 'The first recommendation of the module',
         why_mode: 'Mode {from} -> {to}',
@@ -4086,18 +4117,32 @@ const local = {
         source_fallback: 'Fallback',
         source_frozen: 'Held as is',
         reportedAt: 'Received at',
-        empty: 'No execution records yet: kube-res-foresight-operator reports after each reconcile.',
+        empty:
+          'No scaling records yet: the operator reports after each reconcile, and with change collection on for the cluster the changes of an HPA are recorded here too.',
         keywordPlaceholder: 'Target, namespace, reason',
         action_ScaleUp: 'Scale up',
         action_ScaleDown: 'Scale down',
         action_None: 'None',
-        openSnapshot: 'Recommendation no. {version}'
+        origin: 'Changed by',
+        originHelp:
+          'Who changed the replicas: Operator is kube-res-foresight-operator of the platform; HPA is a HorizontalPodAutoscaler of the cluster that targets the same workload.',
+        origin_operator: 'Operator',
+        origin_hpa: 'HPA',
+        hpaName: 'HPA',
+        hpaReplicas: 'Replicas the HPA saw',
+        hpaBounds: 'HPA bounds',
+        hpaMetrics: 'HPA metrics (current / target)',
+        hpaCondition: 'HPA condition',
+        hpaChange: 'Desired replicas',
+        hpaActedAt: 'Time of the change',
+        hpaDetail: 'HPA figures',
+        hpaDetailTitle: 'Scaling by an HPA'
       },
       fallbacks: {
-        reason_rule_unavailable: 'No calculation of the recommendation mode',
-        reason_rule_uncertain: 'The recommendation calculation is not certain',
-        title: 'Fallback and degradation records',
-        help: 'Degradation: the forecast, the data or the decision service is not usable, so a safe preset runs (a degradation starts at its first degraded snapshot and ends at the next healthy one). Rollback: a change that was decided was not applied and the workload stays on the configuration that was valid before. Each record says why, from which configuration to which, what became of it and when.',
+        reason_rule_unavailable: 'Recommendation mode not calculated',
+        reason_rule_uncertain: 'Recommendation mode uncertain (earlier records)',
+        title: 'Degradation and rollback records',
+        help: 'Degradation: a figure the way of deciding should give cannot be given, and a safe value is used (the fallback of the module, the original value or the OOM floor). Forecast mode: a metric with no or stale data, too little history, an algorithm that failed or timed out, no usable or eligible forecast. Recommendation mode: no calculation for more than 30 minutes (data source out of reach, the task not running) or no usage at all from the metrics; too little data and waiting for the calculation after a change are not degradations. Operator: the platform out of reach past the cache and the hold, or an expired decision with no new one. Rollback: a decided change did not take effect (an operator error, or another autoscaler holds the target) and the workload keeps what it had. Waiting for a cooldown or a step, and a hold the platform asks for, are not recorded. A stopped operator leaves no record: its modules in auto mode read “Operator away”.',
         empty: 'No degradation or rollback records.',
         reason: 'Reason',
         reasons: 'Degraded fields and reasons',
@@ -4113,7 +4158,7 @@ const local = {
         kind_degrade: 'Degradation',
         kind_rollback: 'Rollback',
         kindHelp:
-          'Degradation: the forecast, the data or the decision service is not usable, so a safe preset runs (module default, the original value or the OOM floor). Rollback: a change that was decided was not applied (the operator failed or another autoscaler holds the target) and the workload stays on the configuration that was valid before.',
+          'Degradation: the way of deciding gives no figure and a safe one is used. Rollback: a decided change did not take effect and the earlier configuration stays.',
         trigger: 'Trigger',
         original: 'Original configuration',
         target: 'Target configuration',
@@ -4155,7 +4200,15 @@ const local = {
         reason_held_last: 'Last result held',
         reason_low_score: 'Score below the minimum',
         reason_short_history: 'History too short',
-        reason_predict_timeout: 'Prediction timed out'
+        reason_predict_timeout: 'Prediction timed out',
+        reason_rule_no_data: 'Recommendation mode got no usage data',
+        triggerHelp:
+          'Why this figure was not taken from the way that decides, or why it did not take effect. CPU, memory and replicas of one record each have a cause of their own. A degradation runs from its first degraded recommendation until it recovers; a cause that changed on the way is marked after it, as it is now (or was before recovery). The cause filter matches the one it began with. Point at a tag for the details.',
+        seconds: '{n} s',
+        minutes: '{n} min',
+        hours: '{n} h',
+        causeNow: 'now: {cause}',
+        causeLast: 'before recovery: {cause}'
       },
       explain: {
         spec: 'Pod resource spec',
@@ -4262,7 +4315,8 @@ const local = {
         note: 'Note',
         pressure: 'Pressure {pressure}, largest ratio {max}',
         borrowed: 'The {source} forecast was taken from {from}',
-        precedence: 'Order: bypass > fixed period > algorithm > module fallback > original value, decided per field.',
+        precedence:
+          'Order: bypass > fixed period > what the way of deciding gives (forecast or formula) > fallback default > keep the original value. CPU, memory and replicas are decided one by one, and the source tag of a card is the one that applied. A fixed period is still held to the bounds of the module and the memory floor (OOM), which the reason says when it happens.',
         period_active: 'Applied',
         period_idle: 'Not applied',
         period_disabled: 'Disabled',
@@ -4272,7 +4326,16 @@ const local = {
         memory: 'Memory',
         sources: 'Metric sources',
         sourceFeeds: 'Feeds',
-        sourceShape: 'Level · unit · step · statistic · basis'
+        sourceShape: 'Level · unit · step · statistic · basis',
+        summary: 'What was decided',
+        decided: 'Decided',
+        currentFrom_kubernetes: 'Current figures are read of the Pod template of the workload',
+        currentFrom_calculation: 'Current figures are what the calculation read as running',
+        currentFrom_module: 'Current figures come from the module settings',
+        replicasFirst:
+          'This decision changes the replicas only and leaves the CPU and memory of a Pod as they are: either way covers the difference, and doing both would count it twice.',
+        twoWays:
+          'The replicas and the CPU and memory of a Pod are two ways, each worked out with the other as it runs now: take one of them, since doing both counts the same difference twice.'
       },
       sources: {
         title: 'Metric sources',
@@ -4376,7 +4439,7 @@ const local = {
         help_none:
           'Needed is what the forecast asks for before the minimum and maximum of the module are applied; Recommended is the value after the bounds, the fixed periods and the protections. A total is the replicas times the value of one Pod. The replicas now come from the last report of the operator, the Pod spec now from the Pod request stated in the module.',
         help_rule:
-          'Needed is what the newest calculation of the recommendation mode asks for (before the bounds of the module); Recommended is after the bounds and the rounding. Its basis is in the recommendation detail under the calculation.',
+          'Calculated need is what the formula gave in the newest calculation of the recommendation mode, before the bounds of the module; Recommended is it held to the bounds and rounded. The calculation is in the recommendation details. The recommended replicas and the recommended CPU and memory of a Pod are two ways, each worked out with the other as it runs: the totals are the Pods that run times the figure of one Pod, and the two ways are not multiplied.',
         help_strategy:
           'The strategy that is on decides the replicas and no forecast is used, so there is no algorithm figure; "Recommended" is the result of the strategy within the module bounds.',
         help_idle:
@@ -4879,13 +4942,20 @@ const local = {
         futureZone: 'Forecast (not happened yet)',
         now: 'Now',
         lineType: 'Line type',
-        forecastTitle: 'History of the forecasts',
-        notForecasting: 'The module is not in the forecast mode now; these are its earlier forecasts',
+        notForecasting: 'The module is not in the forecast mode now: the forecasts are from when it was',
         latestAt: 'No forecast in this time; the newest was made at {at}',
         showThatTime: 'Show that time',
         lineType_line: 'Line',
         lineType_step: 'Step line',
-        lineType_candle: 'Candles'
+        lineType_candle: 'Candles',
+        chartTitle: 'History',
+        chartHelp:
+          'Three kinds of figures of one metric in one chart. Actual: the use read from Prometheus; as candles each bucket shows its open, close, lowest and highest value, red for a rise and green for a fall, and a bucket of one sample is drawn from the value before it (the line type can be a line or a step line). Forecasts: what each algorithm forecast for the metric. Recommendation mode: what every cycle gave at P90, P95, P99 and MAX, as steps from one calculation to the next, dashed for what ran then; a metric of all replicas together is read against the recommended value of a Pod times the replicas that ran, a metric of one Pod against the recommended value. The recommended replicas are the other way to cover the difference, worked out with the Pod as it ran, and are not multiplied with it; beside a CPU or memory metric their curves wait in Curves and are drawn on the replica axis once switched on.',
+        ruleRunning: 'Running then',
+        rule_amount: '{caliber} recommended',
+        rule_replicas: '{caliber} replicas',
+        ruleLatestAt: 'No result of the recommendation mode in this time range; the newest was calculated at {at}',
+        notFollowing: 'The module is not in the recommendation mode now: its curves are from when it was'
       },
       ranking: {
         best: 'Best',
@@ -5016,13 +5086,13 @@ const local = {
         limits: 'Limits (CPU / memory)',
         limitMemory: 'Memory limits',
         title: 'Admission decisions',
-        help: 'Only admissions are recorded: the question asked when a workload is created, and the first Pod of a new revision (a deployment or an update) that Kyverno asks the platform about: applied or not, the CPU/memory/GPU given, the original values and the reason. The other Pods of a revision are made by scaling up or by a replaced Pod; they are not admission operations, so they are answered the same but never recorded, and there is no switch for it. Each record carries the uid of the Kyverno admission request (request.uid): a question without one (a person, a script, the operator) is answered but not recorded, and one uid is recorded once. Forecasting, periodic calculation and replica decisions never write here. GPU applies to new Pods only.',
+        help: 'What the platform answered when Kyverno asked for resources as a workload was created or a new revision rolled out (its first Pod). Scaled or replaced Pods, and calls without an admission request UID, are not recorded. GPU applies to new Pods only.',
         requestUid: 'Admission request UID',
         origin: 'Origin',
         origin_deploy: 'Creation',
         origin_rollout: 'Deploy / update',
         empty:
-          'No admission records in the time range: a record is written only when the Kyverno policy asks the platform about a Pod whose namespace and workload match a module (refusals included, such as the switch Allow admission mode being off or the module not being in admission mode). No record means no such request has reached the platform yet: check that the Kyverno policy is deployed and can reach /api/v1/admission/recommendations, and the mode of the module.',
+          'No admission records in this time range. Check that the Kyverno policy is deployed and can reach the platform.',
         target: 'Workload',
         result: 'Result',
         applied: 'Applied',

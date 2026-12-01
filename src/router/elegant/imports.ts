@@ -51,7 +51,6 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   "node-pool_pools": () => import("@/views/node-pool/pools/index.vue"),
   "recommendation-mode_effect": () => import("@/views/recommendation-mode/effect/index.vue"),
   "recommendation-mode_evaluations": () => import("@/views/recommendation-mode/evaluations/index.vue"),
-  "recommendation-mode_leaderboard": () => import("@/views/recommendation-mode/leaderboard/index.vue"),
   "recommendation-mode_runs": () => import("@/views/recommendation-mode/runs/index.vue"),
   "resource-analysis_cluster-dashboard": () => import("@/views/resource-analysis/cluster-dashboard/index.vue"),
   "resource-analysis_overprovision-detail": () => import("@/views/resource-analysis/overprovision-detail/index.vue"),

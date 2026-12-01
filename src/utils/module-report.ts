@@ -52,7 +52,8 @@ export function stateBasis(report: Report, words: ReportWords) {
   const named = {
     n: report.run.failures,
     error: said(report.run.last_error) || '-',
-    version: rec?.version ?? '-',
+    version: rec ? rec.version_label || `v${rec.version}` : '-',
+    why: said(rec?.advisory_reason) || '-',
     at: time(rec?.computed_at),
     until: time(rec?.valid_until),
     ttl: rec ? spanOf(rec.ttl_seconds, say) : '-',
@@ -61,7 +62,9 @@ export function stateBasis(report: Report, words: ReportWords) {
       .map(f => say(`field_${f.field}`))
       .join(say('join'))
   };
-  return say(`why_${report.state}`, named);
+  // a module of the recommendation mode that waits for the calculation after a change says what it waits for
+  const pending = report.state === 'waiting' && rec?.advisory_kind === 'pending';
+  return say(pending ? 'why_pending' : `why_${report.state}`, named);
 }
 
 export interface DegradedRow {
@@ -297,15 +300,9 @@ export function protectionLine(report: Report, say: Say) {
   const { pace } = report;
   const step = up ? pace.step_up : pace.step_down;
   const cooldown = up ? pace.cooldown_up_seconds : pace.cooldown_down_seconds;
-  return [
-    say(up ? 'paceWindowUp' : 'paceWindowDown', {
-      window: spanOf(pace.window_seconds, say),
-      max: up ? pace.window_max_up : pace.window_max_down
-    }),
+  const parts = [
     step > 0 ? say('paceStep', { n: step }) : '',
-    cooldown > 0 ? say('paceCooldown', { time: spanOf(cooldown, say) }) : '',
-    pace.min_step > 1 ? say('paceMin', { n: pace.min_step }) : ''
-  ]
-    .filter(Boolean)
-    .join(say('join'));
+    cooldown > 0 ? say('paceCooldown', { time: spanOf(cooldown, say) }) : ''
+  ].filter(Boolean);
+  return parts.length ? parts.join(say('join')) : say('paceNone');
 }

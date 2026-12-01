@@ -24,7 +24,8 @@ declare namespace StorageType {
     compareView: {
       moduleId: number | null;
       metric: string | null;
-      lineType: 'line' | 'step' | 'candle';
+      /** how the actual values are drawn */
+      drawAs?: 'line' | 'step' | 'candle';
       relativeMs: number | null;
       hidden: string[] | null;
     };

@@ -4,6 +4,7 @@ import { useEventListener } from '@vueuse/core';
 import { NButton, useThemeVars } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import AssistantChat from '@/components/business/assistant-chat.vue';
+import AssistantDrawer from '@/components/business/assistant-drawer.vue';
 import { useAppStore } from '@/store/modules/app';
 import { useAssistantStore } from '@/store/modules/assistant';
 import { useAuthStore } from '@/store/modules/auth';
@@ -118,6 +119,7 @@ watch(mayAsk, refresh);
       :class="store.panelOpen ? 'assistant-button text-primary' : 'assistant-button'"
       @click="store.panelOpen = !store.panelOpen"
     />
+    <AssistantDrawer />
     <Teleport to="body">
       <Transition name="assistant-panel">
         <section

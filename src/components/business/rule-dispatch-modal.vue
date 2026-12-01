@@ -9,7 +9,7 @@ import { formatBytes, formatCores } from '@/utils/format';
 import { stateStep, stateType } from '@/utils/rule-state';
 
 import { reasonText } from '@/utils/reason';
-
+import { versionText } from '@/utils/version-label';
 import { useAuth } from '@/hooks/business/auth';
 
 defineOptions({ name: 'RuleDispatchModal' });
@@ -137,7 +137,8 @@ const steps = computed(() => {
             <div v-if="detail.effective" class="kv">
               <span>{{ r('recommendation') }}</span>
               <span>
-                v{{ detail.effective.version }} · {{ formatDateTime(detail.effective.created_at) }}
+                {{ versionText(detail.effective.version_label, detail.effective.version) }} ·
+                {{ formatDateTime(detail.effective.created_at) }}
                 <NTag
                   v-if="detail.effective.rule_decision_id"
                   size="small"

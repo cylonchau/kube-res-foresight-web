@@ -283,10 +283,6 @@ declare namespace Api {
       scale_up_cooldown_seconds: number;
       scale_down_cooldown_seconds: number;
       /** the time window the changes are counted in, the most replicas added and removed within it and the least change acted on */
-      scale_window_seconds: number;
-      scale_window_max_up: number;
-      scale_window_max_down: number;
-      scale_min_step: number;
       /** the statistics window of the recommendation mode in minutes; 0 follows the system */
       rec_window_minutes: number;
       /** the resource class set on the module; '' leaves it to the calculation */
@@ -404,7 +400,17 @@ declare namespace Api {
     }
 
     /** the running state of a module: see model.ModuleStateOf */
-    type ModuleState = 'disabled' | 'observe' | 'failing' | 'waiting' | 'expired' | 'degraded' | 'idle' | 'normal';
+    type ModuleState =
+      | 'disabled'
+      | 'observe'
+      | 'failing'
+      | 'waiting'
+      | 'expired'
+      | 'degraded'
+      | 'uncertain'
+      | 'operator_offline'
+      | 'idle'
+      | 'normal';
 
     interface ModuleSummary {
       state: ModuleState;
@@ -413,6 +419,7 @@ declare namespace Api {
       valid_until?: string;
       replicas_source?: string;
       latest_version: number;
+      latest_label: string;
       latest_at: string | null;
       degraded: boolean;
       /** JSON object: field -> reason code */
@@ -537,6 +544,8 @@ declare namespace Api {
       algorithm?: string;
       /** where the need comes from: the forecast, the calculation of the recommendation mode, or nothing */
       basis: 'forecast' | 'rule' | 'none' | 'strategy' | 'idle';
+      /** what the current CPU and memory were read of: the workload, the calculation, or the module's settings */
+      current_from?: 'kubernetes' | 'calculation' | 'module';
       replicas: NeedField;
       cpu_milli: NeedField;
       memory_bytes: NeedField;
@@ -1082,6 +1091,8 @@ declare namespace Api {
       latest_forecast_at?: string;
       metric: string;
       unit: string;
+      /** what the actual values are: one Pod, or all the replicas together */
+      per?: 'pod' | 'total';
       actual: LiveSeries | null;
       actual_replicas: LiveSeries | null;
       algorithms: Array<{ algorithm_id: string; points: ComparePoint[] }>;
@@ -1284,6 +1295,10 @@ declare namespace Api {
       /** the node pool recommended for the Pod (0 and empty = none) */
       node_pool_id: number;
       node_pool: string;
+      /** the version as it is read: the day it was made and which of that day it is */
+      version_label: string;
+      /** why a recommendation that is shown only is: pending, uncertain, no_data, stale or unreadable ('' for others) */
+      advisory_kind?: string;
     }
 
     type SnapshotState = 'pending' | 'applied' | 'failed' | 'expired' | 'advisory';
@@ -1307,6 +1322,7 @@ declare namespace Api {
       outcome: SnapshotOutcome;
       /** the version of the next snapshot (0 while this one is current) */
       span_end: number;
+      next_label?: string;
       executions?: Execution[];
     }
 
@@ -1326,7 +1342,8 @@ declare namespace Api {
       | 'predict_timeout'
       | 'oom_floor'
       | 'rule_unavailable'
-      | 'rule_uncertain';
+      | 'rule_uncertain'
+      | 'rule_no_data';
 
     type FallbackKind = 'degrade' | 'rollback';
 
@@ -1343,6 +1360,9 @@ declare namespace Api {
       note?: string;
       original: ConfigPoint;
       target: ConfigPoint;
+      /** the cause of the newest recommendation of the episode, when it is another than the one it began with */
+      now_trigger?: string;
+      now_note?: string;
     }
 
     /** a degradation episode (a safe preset ran because the forecast, data or decision was not usable) or a rollback (a decided change was not applied) */
@@ -1358,6 +1378,7 @@ declare namespace Api {
       result: string;
       snapshot_id?: number;
       version?: number;
+      version_label?: string;
       execution_id?: number;
       recovered_at: string | null;
       duration_seconds: number;
@@ -1384,6 +1405,15 @@ declare namespace Api {
       reason: string;
       /** the recommendation version the operator acted on */
       decision_version: number;
+      decision_label?: string;
+      /** who changed the replicas: the platform's operator, or a HorizontalPodAutoscaler of the cluster */
+      source: 'operator' | 'hpa';
+      /** of a record of a HorizontalPodAutoscaler: its name, bounds, the replicas it saw and what it measured against its targets */
+      hpa_name?: string;
+      hpa_min?: number;
+      hpa_max?: number;
+      hpa_replicas?: number;
+      hpa_metrics?: string;
       /** the operator's id of the action, unique: a report sent twice is stored once; empty for rows from before it existed */
       record_id?: string | null;
       /** when the platform heard of the action: later than created_at (when the operator acted) after an outage */
@@ -1681,6 +1711,7 @@ declare namespace Api {
       applied: boolean;
       reason: string;
       version: number;
+      version_label?: string;
       cpu_milli: number;
       memory_bytes: number;
       gpu: number;

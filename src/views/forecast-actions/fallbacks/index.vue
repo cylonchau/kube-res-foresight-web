@@ -17,8 +17,8 @@ import { formatResource } from '@/utils/format';
 import { helpTitle } from '@/utils/help-title';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
-
 import { reasonText } from '@/utils/reason';
+import { versionText } from '@/utils/version-label';
 
 defineOptions({ name: 'ForecastActionsFallbacks' });
 
@@ -37,6 +37,7 @@ const REASONS: Api.Forecast.DegradeReason[] = [
   'no_eligible_model',
   'no_forecast_metric',
   'rule_unavailable',
+  'rule_no_data',
   'rule_uncertain',
   'recovering',
   'held_last',
@@ -113,10 +114,13 @@ async function openDetail(row: Api.Forecast.FallbackRecord) {
 }
 
 function duration(seconds: number) {
-  if (seconds < 60) return `${seconds} 秒`;
-  if (seconds < 3600) return `${Math.round(seconds / 60)} 分钟`;
-  return `${(seconds / 3600).toFixed(2)} 小时`;
+  const say = (key: string, n: number | string) => t(`page.forecast.fallbacks.${key}`, { n });
+  if (seconds < 60) return say('seconds', seconds);
+  if (seconds < 3600) return say('minutes', Math.round(seconds / 60));
+  return say('hours', (seconds / 3600).toFixed(2));
 }
+
+const causeText = (code: string) => t(`page.forecast.fallbacks.reason_${code}`, code);
 
 /** a configuration value in the unit it is set in; a field the record leaves as it was says so */
 function pointText(field: string, point: Api.Forecast.ConfigPoint) {
@@ -183,21 +187,43 @@ const columnMap: Record<string, any> = {
         t(`page.forecast.fallbacks.kind_${row.record.kind}`)
       )
   },
+  version: {
+    title: t('page.forecast.recommendations.version'),
+    key: 'version',
+    width: 140,
+    render: (row: FallbackRow) => versionText(row.record.version_label, row.record.version)
+  },
   resource: {
     title: t('page.forecast.fallbacks.resource'),
     key: 'resource',
     width: 130,
     render: (row: FallbackRow) => t(`page.forecast.fallbacks.field_${row.change.field}`)
   },
-  trigger: {
-    title: () => helpTitle(t('page.forecast.fallbacks.trigger'), t('page.forecast.fallbacks.kindHelp')),
-    key: 'trigger',
-    minWidth: 160,
-    ellipsis: { tooltip: true },
+  fallback_trigger: {
+    title: () => helpTitle(t('page.forecast.fallbacks.trigger'), t('page.forecast.fallbacks.triggerHelp')),
+    key: 'fallback_trigger',
+    width: 330,
+    resizable: true,
     render: (row: FallbackRow) =>
-      h(NTag, { size: 'small', bordered: false, type: row.change.trigger === 'oom_floor' ? 'error' : 'warning' }, () =>
-        t(`page.forecast.fallbacks.reason_${row.change.trigger}`, row.change.trigger)
-      )
+      h('div', { class: 'flex flex-wrap items-center gap-6px' }, [
+        h(
+          NTag,
+          {
+            size: 'small',
+            bordered: false,
+            type: row.change.trigger === 'oom_floor' ? 'error' : 'warning',
+            title: reasonText(row.change.note)
+          },
+          () => causeText(row.change.trigger)
+        ),
+        row.change.now_trigger
+          ? h(NTag, { size: 'small', bordered: false, type: 'error', title: reasonText(row.change.now_note) }, () =>
+              t(`page.forecast.fallbacks.${row.record.ongoing ? 'causeNow' : 'causeLast'}`, {
+                cause: causeText(row.change.now_trigger!)
+              })
+            )
+          : null
+      ])
   },
   original: {
     title: () => helpTitle(t('page.forecast.fallbacks.original'), t('page.forecast.fallbacks.originalHelp')),
@@ -224,16 +250,22 @@ const columnMap: Record<string, any> = {
     key: 'result',
     minWidth: 260,
     ellipsis: { tooltip: true },
-    render: (row: FallbackRow) =>
-      h('span', [
-        h(NTag, { size: 'small', bordered: false, type: resultType(row.record.result_state), class: 'mr-6px' }, () =>
-          t(
-            `page.forecast.snapshots.state_${row.record.result_state}`,
-            t(`page.forecast.fallbacks.state_${row.record.result_state}`, row.record.result_state)
-          )
+    render: (row: FallbackRow) => {
+      const state = t(
+        `page.forecast.snapshots.state_${row.record.result_state}`,
+        t(`page.forecast.fallbacks.state_${row.record.result_state}`, row.record.result_state)
+      );
+      const said = resultText(row.record);
+      return h('span', [
+        h(
+          NTag,
+          { size: 'small', bordered: false, type: resultType(row.record.result_state), class: 'mr-6px' },
+          () => state
         ),
-        resultText(row.record)
-      ])
+        // a degradation has only its state to say: the tag says it
+        said === state ? '' : said
+      ]);
+    }
   },
   duration: {
     title: t('page.forecast.fallbacks.duration'),
@@ -269,13 +301,14 @@ const cfg = useTableColumnConfig({
   defaultKeys: [
     'created_at',
     'module',
-    'decision_mode',
     'kind',
     'resource',
-    'trigger',
+    'fallback_trigger',
+    'result',
+    'decision_mode',
     'original',
     'target',
-    'result',
+    'version',
     'operate'
   ]
 });
@@ -348,13 +381,24 @@ onMounted(async () => {
             {{ t(`page.forecast.fallbacks.kind_${detail.kind}`) }}
           </NTag>
           <span>{{ formatDateTime(detail.at) }}</span>
+          <span v-if="detail.version" class="font-medium">
+            {{ versionText(detail.version_label, detail.version) }}
+          </span>
           <span>{{ resultText(detail) }}</span>
         </div>
         <div v-for="change in detail.changes" :key="change.field" class="text-13px leading-22px">
           <b>{{ t(`page.forecast.fallbacks.field_${change.field}`) }}</b>
-          · {{ t(`page.forecast.fallbacks.reason_${change.trigger}`, change.trigger) }} ·
-          {{ pointText(change.field, change.original) }} → {{ pointText(change.field, change.target) }}
+          · {{ causeText(change.trigger) }} · {{ pointText(change.field, change.original) }} →
+          {{ pointText(change.field, change.target) }}
           <span v-if="change.note" class="opacity-70">· {{ reasonText(change.note) }}</span>
+          <div v-if="change.now_trigger" class="text-error">
+            {{
+              t(`page.forecast.fallbacks.${detail.ongoing ? 'causeNow' : 'causeLast'}`, {
+                cause: causeText(change.now_trigger)
+              })
+            }}
+            <span v-if="change.now_note" class="opacity-80">· {{ reasonText(change.now_note) }}</span>
+          </div>
         </div>
         <RecommendationExplain v-if="snapshot" :detail="snapshot.detail" />
       </div>

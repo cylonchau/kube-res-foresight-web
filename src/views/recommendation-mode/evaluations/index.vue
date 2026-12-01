@@ -19,7 +19,7 @@ import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
 import { formatBytes, formatMilli, formatPercent } from '@/utils/format';
 import { reasonText } from '@/utils/reason';
-import { CALIBERS, useQuad } from '@/utils/recommendation-mode';
+import { CALIBERS, EVALUATION_STATS, statColumns, statText } from '@/utils/recommendation-mode';
 
 defineOptions({ name: 'RecommendationModeEvaluations' });
 
@@ -88,13 +88,24 @@ const usedTag = (checked: boolean, covered: boolean, used: number) =>
     ? h(NTag, { size: 'small', bordered: false, type: covered ? 'success' : 'error' }, () => formatPercent(used, 0))
     : '-';
 
-/** what was recommended beside what the use then was, with the share of it that was used */
-const against = (recommended: string, actual: string, tag: ReturnType<typeof usedTag>) =>
-  h('span', { class: 'inline-flex items-center gap-6px whitespace-nowrap' }, [
-    h('b', recommended),
-    h('span', { class: 'opacity-70' }, actual),
-    tag === '-' ? null : tag
-  ]);
+const word = (key: string) => t(`page.recommendationMode.${key}`);
+
+/** one column of a statistic: its own value, nothing beside it */
+const stat = (key: string, title: string, render: (row: Row) => unknown) => ({
+  [key]: { title, key, width: 112, align: 'center', render }
+});
+
+/** the P90, P95, P99 and the peak the use of each resource had afterwards, each in a column of its own */
+const statistics: Record<string, any> = Object.assign(
+  {},
+  ...statColumns().map(column =>
+    stat(
+      column.key,
+      `${word(`resource_${column.resource}`)} ${column.stat === 'max' ? word('peak') : column.stat.toUpperCase()}`,
+      (row: Row) => statText(row, column.resource, column.stat)
+    )
+  )
+);
 
 const columnMap: Record<string, any> = {
   __selection__: { type: 'selection', width: 42, minWidth: 42 },
@@ -127,43 +138,36 @@ const columnMap: Record<string, any> = {
         row.adopted ? h(NTag, { size: 'small', bordered: false }, () => t('page.recommendationMode.adopted')) : null
       ])
   },
-  cpu: {
-    title: t('page.recommendationMode.cpuCompared'),
-    key: 'cpu',
-    minWidth: 430,
-    render: (row: Row) =>
-      against(
-        row.cpu_milli ? formatMilli(row.cpu_milli) : '-',
-        useQuad([row.cpu_p90, row.cpu_p95, row.cpu_p99, row.cpu_max], 'cpu'),
-        usedTag(row.cpu_checked, row.cpu_covered, row.cpu_used)
-      )
-  },
-  memory: {
-    title: t('page.recommendationMode.memoryCompared'),
-    key: 'memory',
-    minWidth: 450,
-    render: (row: Row) => {
-      const limit = row.memory_limit_bytes ? formatBytes(row.memory_limit_bytes, 1) : '-';
-      return against(
-        row.memory_bytes ? `${formatBytes(row.memory_bytes, 1)} / ${limit}` : '-',
-        useQuad([row.memory_p90, row.memory_p95, row.memory_p99, row.memory_max], 'memory'),
-        usedTag(row.memory_checked, row.memory_covered, row.memory_used)
-      );
-    }
-  },
-  replicas: {
-    title: t('page.recommendationMode.replicasCompared'),
-    key: 'replicas',
+  recommended_cpu: {
+    title: word('recommendedCpu'),
+    key: 'recommended_cpu',
     width: 130,
     align: 'center',
-    render: (row: Row) => `${row.replicas || '-'} / ${row.actual_replicas || '-'}`
-  }
+    render: (row: Row) => h('b', row.cpu_milli ? formatMilli(row.cpu_milli) : '-')
+  },
+  recommended_memory: {
+    title: word('recommendedMemory'),
+    key: 'recommended_memory',
+    width: 130,
+    align: 'center',
+    render: (row: Row) => h('b', row.memory_bytes ? formatBytes(row.memory_bytes, 1) : '-')
+  },
+  ...statistics,
+  ...stat('stat_cpu_used', word('cpuUsed'), (row: Row) => usedTag(row.cpu_checked, row.cpu_covered, row.cpu_used)),
+  ...stat('stat_memory_limit', word('recommendedMemoryLimit'), (row: Row) =>
+    row.memory_limit_bytes ? formatBytes(row.memory_limit_bytes, 1) : '-'
+  ),
+  ...stat('stat_memory_used', word('memoryUsed'), (row: Row) =>
+    usedTag(row.memory_checked, row.memory_covered, row.memory_used)
+  ),
+  ...stat('stat_replicas', word('recommendedReplicas'), (row: Row) => row.replicas || '-'),
+  ...stat('stat_replicas_actual', word('actualReplicas'), (row: Row) => row.actual_replicas || '-')
 };
 if (!canDelete) delete columnMap.__selection__;
 const cfg = useTableColumnConfig({
   pageCode: 'recommendation_evaluation',
   columnMap,
-  defaultKeys: ['__selection__', 'computed_at', 'module', 'verdict', 'cpu', 'memory', 'replicas'].filter(
+  defaultKeys: ['__selection__', 'computed_at', 'module', 'verdict', ...EVALUATION_STATS].filter(
     key => canDelete || key !== '__selection__'
   )
 });

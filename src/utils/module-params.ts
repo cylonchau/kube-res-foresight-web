@@ -210,10 +210,6 @@ const GROUPS: Array<{ key: string; rows: Descriptor[] }> = [
       { field: 'scale_down_max_step', kind: 'count' },
       { field: 'scale_up_cooldown_seconds', kind: 'seconds' },
       { field: 'scale_down_cooldown_seconds', kind: 'seconds' },
-      { field: 'scale_window_seconds', kind: 'seconds' },
-      { field: 'scale_window_max_up', kind: 'count' },
-      { field: 'scale_window_max_down', kind: 'count' },
-      { field: 'scale_min_step', kind: 'count' },
       { field: 'recover_cycles', kind: 'count' }
     ]
   },

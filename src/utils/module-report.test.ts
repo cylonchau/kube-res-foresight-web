@@ -47,14 +47,10 @@ const report = (over: Record<string, unknown> = {}) =>
       }
     },
     pace: {
-      window_seconds: 600,
-      window_max_up: 10,
-      window_max_down: 2,
       step_up: 1,
       step_down: 0,
       cooldown_up_seconds: 0,
-      cooldown_down_seconds: 0,
-      min_step: 1
+      cooldown_down_seconds: 0
     },
     min_score: 0,
     rule_max_age_minutes: 30,
@@ -86,7 +82,7 @@ test('the worked line uses the numbers of the module and ends in its bounds', ()
 
 test('the replicas that run stand next to the ones asked for', () => {
   assert.match(replicasLine(report(), say), /^toGrow.*"n":2/);
-  assert.match(protectionLine(report(), say), /^paceWindowUp.*paceStep/);
+  assert.match(protectionLine(report(), say), /^paceStep/);
   const same = report({ replicas: { applies: true, set: true, value: 6, current: 6, min: 1, max: 10 } });
   assert.match(replicasLine(same, say), /^same/);
   assert.equal(protectionLine(same, say), '');

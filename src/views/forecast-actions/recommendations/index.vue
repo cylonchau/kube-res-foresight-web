@@ -13,13 +13,15 @@ import { usePagedList } from '@/hooks/business/use-paged-list';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { useTableSort } from '@/hooks/business/use-table-sort';
 import { fetchGetRecommendations } from '@/service/api';
+import { copyCell } from '@/utils/copy-cell';
 import { formatDateTime } from '@/utils/date';
 import { decisionLabel, decisionModeOf, decisionModeOfName } from '@/utils/decision-mode';
 import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
 import { helpTitle } from '@/utils/help-title';
 import { operateWidth } from '@/utils/operate-width';
-
 import { reasonText } from '@/utils/reason';
+import { sourceType } from '@/utils/source-tag';
+import { versionText } from '@/utils/version-label';
 
 defineOptions({ name: 'ForecastActionsRecommendations' });
 
@@ -41,7 +43,10 @@ const detail = ref<Api.Forecast.Recommendation | null>(null);
 /** the versions of the module of the open snapshot: the page lists the current one, the older ones are read here */
 const versions = ref<Api.Forecast.Recommendation[]>([]);
 const versionOptions = computed(() =>
-  versions.value.map(item => ({ label: `v${item.version} · ${formatDateTime(item.created_at)}`, value: item.id }))
+  versions.value.map(item => ({
+    label: `${versionText(item.version_label, item.version)} · ${formatDateTime(item.created_at)}`,
+    value: item.id
+  }))
 );
 
 async function openDetail(row: Api.Forecast.Recommendation) {
@@ -56,10 +61,12 @@ function pickVersion(id: number) {
 }
 
 const sourceOptions = computed(() =>
-  ['algorithm', 'trigger', 'fixed_period', 'fixed_count', 'fallback', 'original', 'bypass', 'oom_floor'].map(value => ({
-    label: t(`page.forecast.recommendations.source_${value}`),
-    value
-  }))
+  ['algorithm', 'rule', 'trigger', 'fixed_period', 'fixed_count', 'fallback', 'original', 'bypass', 'oom_floor'].map(
+    value => ({
+      label: t(`page.forecast.recommendations.source_${value}`),
+      value
+    })
+  )
 );
 const degradedOptions = computed(() => [
   { label: t('page.forecast.recommendations.degradedOnly'), value: 'true' },
@@ -90,29 +97,24 @@ function resetSearch() {
   Object.assign(search, { moduleId: null, source: null, degraded: null });
 }
 
-function source(value: string, set: boolean, text: string) {
-  return set
-    ? h('span', [
-        text,
-        ' ',
-        h(
-          NTag,
-          {
-            size: 'small',
-            bordered: false,
-            type:
-              value === 'algorithm'
-                ? 'info'
-                : value === 'fixed_period'
-                  ? 'warning'
-                  : value === 'fallback'
-                    ? 'error'
-                    : 'default'
-          },
-          { default: () => t(`page.forecast.recommendations.source_${value}`, value) }
-        )
-      ])
-    : h(NTag, { size: 'small', bordered: false }, { default: () => t('page.forecast.recommendations.keepOriginal') });
+/** a tag beside a figure or in the state of a row */
+const tag = (text: string, type: 'success' | 'info' | 'warning' | 'error' | 'default', title?: string) =>
+  h(NTag, { size: 'small', bordered: false, type, title }, () => text);
+const cell = (...parts: unknown[]) =>
+  h('div', { class: 'flex flex-wrap items-center justify-center gap-6px' }, parts as any);
+
+/** one figure of a recommendation and where it comes from; a figure that is not set says that the workload keeps its own */
+function figure(from: string, set: boolean, text: string) {
+  if (set) return cell(h('b', text), tag(t(`page.forecast.recommendations.source_${from}`, from), sourceType(from)));
+  const word = from === 'bypass' ? 'source_bypass' : 'keepOriginal';
+  return cell(tag(t(`page.forecast.recommendations.${word}`), sourceType(from === 'bypass' ? from : 'original')));
+}
+
+/** whether a module has anything that decides GPUs: without it the column says the module does not use them */
+function usesGPU(moduleId: number) {
+  const module = modules.value.find(item => item.id === moduleId);
+  if (!module) return true;
+  return module.fallback_gpu > 0 || Boolean(module.sources?.some(item => item.enabled && item.resource === 'gpu'));
 }
 
 /** what the module is decided by now, when the recommendation shown was made by another way: the next calculation uses it */
@@ -124,48 +126,64 @@ function changedTo(row: Api.Forecast.Recommendation) {
 }
 const dispatchModule = ref(0);
 
+/** the fields of a recommendation that fell back, in words, for the tag that says it is degraded */
+function degradedText(row: Api.Forecast.Recommendation) {
+  try {
+    return Object.entries(JSON.parse(row.degrade_reasons || '{}') as Record<string, string>)
+      .map(
+        ([field, code]) =>
+          `${t(`page.forecast.explain.field_${field}`, field)}: ${t(`page.forecast.fallbacks.reason_${code}`, code)}`
+      )
+      .join('\n');
+  } catch {
+    return '';
+  }
+}
+
+/** the state of a recommendation: what is wrong or special about it, else that it is in force */
+function stateTags(row: Api.Forecast.Recommendation) {
+  const word = (key: string, named?: Record<string, unknown>) => t(`page.forecast.recommendations.${key}`, named ?? {});
+  const tags = [];
+  if (row.degraded) tags.push(tag(word('degradedTag'), 'error', degradedText(row)));
+  if (row.advisory) {
+    const kind = row.advisory_kind || 'shown';
+    tags.push(tag(word(`kind_${kind}`), kind === 'pending' ? 'info' : 'warning', reasonText(row.advisory_reason)));
+  }
+  if (new Date(row.valid_until).getTime() < Date.now()) tags.push(tag(word('expired'), 'default'));
+  if (changedTo(row)) tags.push(tag(word('changed'), 'warning', word('changedHelp', { now: changedTo(row) })));
+  if (!tags.length) tags.push(tag(word('inForce'), 'success'));
+  return cell(...tags);
+}
+
 const columnMap: Record<string, any> = {
   module: {
     title: t('page.forecast.modules.name'),
     key: 'module',
-    width: 220,
+    width: 160,
     resizable: true,
-    // the name, what decided the recommendation, and whether it is only to be looked at
-    render: (row: Api.Forecast.Recommendation) =>
-      h(NSpace, { size: 4, align: 'center', wrap: true }, () => [
-        h('span', moduleName(row.module_id)),
-        row.decision_mode
-          ? h(
-              NTag,
-              { size: 'small', bordered: false, type: row.decision_mode === 'recommend' ? 'success' : 'info' },
-              () => decisionLabel(row.decision_mode, t)
-            )
-          : null,
-        changedTo(row)
-          ? h(
-              NTag,
-              {
-                size: 'small',
-                bordered: false,
-                type: 'warning',
-                title: t('page.forecast.recommendations.changedHelp', { now: changedTo(row) })
-              },
-              () => t('page.forecast.recommendations.changed')
-            )
-          : null,
-        row.advisory
-          ? h(NTag, { size: 'small', bordered: false, type: 'warning', title: reasonText(row.advisory_reason) }, () =>
-              t('page.forecast.recommendations.advisory')
-            )
-          : null
-      ])
+    render: (row: Api.Forecast.Recommendation) => copyCell(moduleName(row.module_id))
+  },
+  status: {
+    title: () => helpTitle(t('page.forecast.recommendations.status'), t('page.forecast.recommendations.statusHelp')),
+    key: 'status',
+    width: 150,
+    align: 'center',
+    render: stateTags
+  },
+  decision_mode: {
+    title: t('page.forecast.modules.decision'),
+    key: 'decision_mode',
+    width: 130,
+    align: 'center',
+    render: (row: Api.Forecast.Recommendation) => decisionLabel(row.decision_mode, t)
   },
   version: {
     title: t('page.forecast.recommendations.version'),
     key: 'version',
-    width: 90,
+    width: 150,
     align: 'center',
-    sorter: true
+    sorter: true,
+    render: (row: Api.Forecast.Recommendation) => versionText(row.version_label, row.version)
   },
   created_at: {
     title: t('common.createTime'),
@@ -183,31 +201,32 @@ const columnMap: Record<string, any> = {
   cpu: {
     title: 'CPU',
     key: 'cpu',
-    width: 190,
+    width: 180,
+    align: 'center',
     resizable: true,
-    render: (row: Api.Forecast.Recommendation) => source(row.cpu_source, row.cpu_set, formatCpuMilli(row.cpu_milli))
+    render: (row: Api.Forecast.Recommendation) => figure(row.cpu_source, row.cpu_set, formatCpuMilli(row.cpu_milli))
   },
   memory: {
     title: t('page.forecast.recommendations.memory'),
     key: 'memory',
-    width: 220,
+    width: 190,
+    align: 'center',
     resizable: true,
     render: (row: Api.Forecast.Recommendation) =>
-      h('span', [
-        source(row.memory_source, row.memory_set, formatMemoryBytes(row.memory_bytes)),
-        row.oom_floor
-          ? h(NTag, { size: 'small', bordered: false, type: 'error', class: 'ml-4px' }, () =>
-              t('page.forecast.recommendations.oomFloor')
-            )
+      cell(
+        figure(row.memory_source, row.memory_set, formatMemoryBytes(row.memory_bytes)),
+        row.oom_floor && row.memory_source !== 'oom_floor'
+          ? tag(t('page.forecast.recommendations.oomFloor'), 'error')
           : null
-      ])
+      )
   },
   replicas: {
     title: t('page.forecast.modules.replicas'),
     key: 'replicas',
-    width: 190,
+    width: 160,
+    align: 'center',
     resizable: true,
-    render: (row: Api.Forecast.Recommendation) => source(row.replicas_source, row.replicas_set, String(row.replicas))
+    render: (row: Api.Forecast.Recommendation) => figure(row.replicas_source, row.replicas_set, String(row.replicas))
   },
   node_pool: {
     title: () =>
@@ -236,7 +255,11 @@ const columnMap: Record<string, any> = {
     title: 'GPU',
     key: 'gpu',
     width: 160,
-    render: (row: Api.Forecast.Recommendation) => source(row.gpu_source, row.gpu_set, String(row.gpu))
+    align: 'center',
+    render: (row: Api.Forecast.Recommendation) =>
+      row.gpu_set || usesGPU(row.module_id)
+        ? figure(row.gpu_source, row.gpu_set, String(row.gpu))
+        : cell(tag(t('page.forecast.recommendations.notUsed'), 'default'))
   },
   algorithm: {
     title: t('page.forecast.recommendations.algorithm'),
@@ -252,18 +275,6 @@ const columnMap: Record<string, any> = {
     align: 'center',
     render: (row: Api.Forecast.Recommendation) => row.effective_max_replicas || '-'
   },
-  degraded: {
-    title: t('page.forecast.recommendations.degraded'),
-    key: 'degraded',
-    width: 110,
-    align: 'center',
-    render: (row: Api.Forecast.Recommendation) =>
-      row.degraded
-        ? h(NTag, { size: 'small', bordered: false, type: 'warning' }, () =>
-            t('page.forecast.recommendations.degradedTag')
-          )
-        : '-'
-  },
   operate: {
     title: t('common.operate'),
     key: 'operate',
@@ -276,7 +287,7 @@ const columnMap: Record<string, any> = {
     align: 'center',
     render: (row: Api.Forecast.Recommendation) =>
       h(NSpace, { justify: 'center', size: 6, wrap: false }, () => [
-        h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => openDetail(row) }, () =>
+        h(NButton, { size: 'tiny', type: 'primary', onClick: () => openDetail(row) }, () =>
           t('page.forecast.recommendations.explain')
         ),
         h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => openSnapshots(row) }, () =>
@@ -301,12 +312,14 @@ const cfg = useTableColumnConfig({
     'cpu',
     'memory',
     'replicas',
+    'status',
+    'version',
+    'decision_mode',
+    'created_at',
     'node_pool',
     'spec',
-    'created_at',
     'gpu',
     'algorithm',
-    'degraded',
     'operate'
   ],
   // a width saved before the buttons grew must not clip them
@@ -378,7 +391,11 @@ onMounted(async () => {
     <NModal
       :show="detail !== null"
       preset="card"
-      :title="t('page.forecast.recommendations.explain')"
+      :title="
+        detail
+          ? `${t('page.forecast.recommendations.explain')} · ${moduleName(detail.module_id)} · ${versionText(detail.version_label, detail.version)}`
+          : ''
+      "
       class="edit-modal-wide"
       @update:show="value => !value && (detail = null)"
     >
@@ -388,7 +405,7 @@ onMounted(async () => {
           :value="detail?.id"
           :options="versionOptions"
           size="small"
-          class="w-260px"
+          class="w-340px"
           @update:value="pickVersion"
         />
       </div>

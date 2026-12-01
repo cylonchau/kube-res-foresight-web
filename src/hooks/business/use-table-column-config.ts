@@ -33,9 +33,18 @@ export const SYSTEM_COLUMN_KEYS = new Set([
   '__action__',
   '__operation__',
   'id',
-  // the resource class of a module is part of what a row is: it is always shown and takes none of the allowance
-  'module_class'
+  // the resource class of a module and the reason of a degradation or rollback are part of what a row is: always shown,
+  // taking none of the allowance
+  'module_class',
+  'fallback_trigger'
 ]);
+
+/**
+ * One statistic of a record that has many (P90, P95, P99 and the peak of each resource): each has a column of its own, so
+ * they are read together and take none of the allowance. A user can still hide them. Aligned with isStatisticColumnKey of
+ * handle_column_config.go.
+ */
+export const isStatisticColumn = (key: string) => key.toLowerCase().startsWith('stat_');
 
 /**
  * `ui.table.default_visible_columns` caps how many of a page's declared `defaultKeys` are checked
@@ -174,7 +183,7 @@ export function useTableColumnConfig(
       // The configured value is the business-column budget. Structural selection, expand and
       // operation columns are always available and do not consume that budget.
       function isConfigurableColumn(key: string) {
-        if (SYSTEM_COLUMN_KEYS.has(key.toLowerCase())) return false;
+        if (SYSTEM_COLUMN_KEYS.has(key.toLowerCase()) || isStatisticColumn(key)) return false;
         return meta?.find((item: any) => item.key === key)?.configurable ?? true;
       }
       const businessVisibleBudget = columnBudget;
@@ -208,7 +217,7 @@ export function useTableColumnConfig(
         const baseCol = columnMap[key];
         const isAction = ['operate', 'action', 'actions'].includes(key);
         const isSelection = key === '__selection__';
-        const isPinned = SYSTEM_COLUMN_KEYS.has(key.toLowerCase());
+        const isPinned = SYSTEM_COLUMN_KEYS.has(key.toLowerCase()) || isStatisticColumn(key);
         const isConfigurable = meta?.find((item: any) => item.key === key)?.configurable ?? true;
 
         // Structural and backend-declared non-configurable columns follow the page defaults;

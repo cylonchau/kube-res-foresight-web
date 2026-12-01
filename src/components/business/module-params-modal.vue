@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AssistantEntry from '@/components/business/assistant-entry.vue';
 import { computed } from 'vue';
 import { NModal, NTable, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
@@ -44,6 +45,9 @@ const sourceType = { module: 'info', system: 'default', off: 'warning' } as cons
     :content-style="{ maxHeight: '72vh', overflowY: 'auto' }"
     @update:show="value => emit('update:show', value)"
   >
+    <template #header-extra>
+      <AssistantEntry topic="params" class="mr-8px" :module-id="module?.id" :module-name="module?.name" />
+    </template>
     <div class="params-hint">{{ m('hint') }}</div>
     <section v-for="group in groups" :key="group.key" class="params-group">
       <div class="params-title">{{ m(`group_${group.key}`) }}</div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NFormItemGi, NInput, NSelect, NTag } from 'naive-ui';
+import { NButton, NDescriptions, NDescriptionsItem, NFormItemGi, NInput, NModal, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import BatchActions from '@/components/business/batch-actions.vue';
@@ -16,9 +16,10 @@ import { fetchGetExecutions, fetchBatchDeleteRecords } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
 import { decisionLabel } from '@/utils/decision-mode';
 import { copyCell } from '@/utils/copy-cell';
+import { helpTitle } from '@/utils/help-title';
 import { reasonText, scalingActionText } from '@/utils/reason';
 import { operateWidth } from '@/utils/operate-width';
-
+import { versionText } from '@/utils/version-label';
 import { useAuth } from '@/hooks/business/auth';
 
 defineOptions({ name: 'ForecastActionsExecutions' });
@@ -27,12 +28,17 @@ const { t } = useI18n();
 const { moduleOptions, moduleName, loadModules } = useForecastModules();
 const search = reactive({
   moduleId: null as number | null,
+  source: null as string | null,
   result: null as string | null,
   action: null as string | null,
   keyword: '',
   range: lastHours(24 * 7) as [number, number] | null
 });
 
+/** who changed the replicas */
+const originOptions = computed(() =>
+  ['operator', 'hpa'].map(value => ({ label: t(`page.forecast.executions.origin_${value}`), value }))
+);
 const resultOptions = computed(() =>
   ['applied', 'observed', 'held', 'conflict', 'error'].map(value => ({
     label: t(`page.forecast.recommendations.result_${value}`),
@@ -49,6 +55,7 @@ const { handleSorterChange, sortParams } = useTableSort(() => searchList());
 const list = usePagedList<Api.Forecast.Execution>(async (page, pageSize) => {
   const { data } = await fetchGetExecutions({
     module_id: search.moduleId ?? undefined,
+    source: search.source ?? undefined,
     result: search.result ?? undefined,
     action: search.action ?? undefined,
     keyword: search.keyword.trim() || undefined,
@@ -77,7 +84,14 @@ async function runBatch() {
 }
 
 function resetSearch() {
-  Object.assign(search, { moduleId: null, result: null, action: null, keyword: '', range: lastHours(24 * 7) });
+  Object.assign(search, {
+    moduleId: null,
+    source: null,
+    result: null,
+    action: null,
+    keyword: '',
+    range: lastHours(24 * 7)
+  });
 }
 
 const resultType = (result: string) =>
@@ -88,6 +102,33 @@ const resultType = (result: string) =>
       : result === 'held'
         ? 'warning'
         : 'default';
+
+const fromHPA = (row: Api.Forecast.Execution) => row.source === 'hpa';
+const originTag = (row: Api.Forecast.Execution) =>
+  h(NTag, { size: 'small', bordered: false, type: fromHPA(row) ? 'warning' : 'info' }, () =>
+    t(`page.forecast.executions.origin_${fromHPA(row) ? 'hpa' : 'operator'}`)
+  );
+const hpaBounds = (row: Api.Forecast.Execution) => (row.hpa_max ? `${row.hpa_min} ~ ${row.hpa_max}` : '-');
+
+/** the autoscaler record whose figures are open */
+const hpaOf = ref<Api.Forecast.Execution | null>(null);
+const hpaFigures = computed(() => {
+  const row = hpaOf.value;
+  if (!row) return [];
+  const say = (key: string) => t(`page.forecast.executions.${key}`);
+  return [
+    { label: say('hpaName'), value: `${row.namespace}/${row.hpa_name}` },
+    { label: t('page.forecast.recommendations.target'), value: `${row.target_kind}/${row.target_name}` },
+    { label: say('hpaChange'), value: `${row.current} → ${row.desired} · ${scalingActionText(row.action)}` },
+    { label: say('hpaReplicas'), value: row.hpa_replicas || '-' },
+    { label: say('hpaBounds'), value: hpaBounds(row) },
+    { label: say('hpaMetrics'), value: row.hpa_metrics || '-' },
+    { label: say('hpaCondition'), value: reasonText(row.reason) || '-' },
+    { label: say('hpaActedAt'), value: formatDateTime(row.created_at) },
+    { label: say('reportedAt'), value: formatDateTime(row.reported_at) },
+    { label: say('recordId'), value: row.record_id || '-' }
+  ];
+});
 
 const columnMap: Record<string, any> = {
   __selection__: { type: 'selection', width: 42, minWidth: 42 },
@@ -105,6 +146,13 @@ const columnMap: Record<string, any> = {
     resizable: true,
     render: (row: Api.Forecast.Execution) => moduleName(row.module_id)
   },
+  source: {
+    title: () => helpTitle(t('page.forecast.executions.origin'), t('page.forecast.executions.originHelp')),
+    key: 'source',
+    width: 110,
+    align: 'center',
+    render: originTag
+  },
   target: {
     title: t('page.forecast.recommendations.target'),
     key: 'target',
@@ -119,7 +167,14 @@ const columnMap: Record<string, any> = {
     align: 'center',
     sorter: true
   },
-  ready: { title: t('page.forecast.recommendations.ready'), key: 'ready', width: 90, align: 'center' },
+  ready: {
+    title: t('page.forecast.recommendations.ready'),
+    key: 'ready',
+    width: 90,
+    align: 'center',
+    // an autoscaler reports no ready count
+    render: (row: Api.Forecast.Execution) => (fromHPA(row) ? '-' : row.ready)
+  },
   desired: {
     title: t('page.forecast.recommendations.desired'),
     key: 'desired',
@@ -150,7 +205,35 @@ const columnMap: Record<string, any> = {
     width: 120,
     align: 'center',
     sorter: true,
-    render: (row: Api.Forecast.Execution) => (row.decision_version ? String(row.decision_version) : '-')
+    render: (row: Api.Forecast.Execution) => versionText(row.decision_label, row.decision_version)
+  },
+  hpa_name: {
+    title: t('page.forecast.executions.hpaName'),
+    key: 'hpa_name',
+    width: 180,
+    resizable: true,
+    render: (row: Api.Forecast.Execution) => (row.hpa_name ? copyCell(row.hpa_name) : '-')
+  },
+  hpa_replicas: {
+    title: t('page.forecast.executions.hpaReplicas'),
+    key: 'hpa_replicas',
+    width: 130,
+    align: 'center',
+    render: (row: Api.Forecast.Execution) => (fromHPA(row) ? row.hpa_replicas || '-' : '-')
+  },
+  hpa_bounds: {
+    title: t('page.forecast.executions.hpaBounds'),
+    key: 'hpa_bounds',
+    width: 110,
+    align: 'center',
+    render: (row: Api.Forecast.Execution) => (fromHPA(row) ? hpaBounds(row) : '-')
+  },
+  hpa_metrics: {
+    title: t('page.forecast.executions.hpaMetrics'),
+    key: 'hpa_metrics',
+    minWidth: 240,
+    ellipsis: { tooltip: true },
+    render: (row: Api.Forecast.Execution) => row.hpa_metrics || '-'
   },
   record_id: {
     title: t('page.forecast.executions.recordId'),
@@ -204,15 +287,24 @@ const columnMap: Record<string, any> = {
   operate: {
     title: t('common.operate'),
     key: 'operate',
-    width: operateWidth([t('page.forecast.recommendations.explain')]),
+    width: Math.max(
+      operateWidth([t('page.forecast.recommendations.explain')]),
+      operateWidth([t('page.forecast.executions.hpaDetail')])
+    ),
     fixed: 'right',
     align: 'center',
-    render: (row: Api.Forecast.Execution) =>
-      row.decision_version
+    render: (row: Api.Forecast.Execution) => {
+      if (fromHPA(row)) {
+        return h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => (hpaOf.value = row) }, () =>
+          t('page.forecast.executions.hpaDetail')
+        );
+      }
+      return row.decision_version
         ? h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => openSnapshot(row) }, () =>
             t('page.forecast.recommendations.explain')
           )
-        : '-'
+        : '-';
+    }
   }
 };
 if (!canDelete) delete columnMap.__selection__;
@@ -223,12 +315,13 @@ const cfg = useTableColumnConfig({
     '__selection__',
     'created_at',
     'module',
-    'target',
-    'decision_mode',
+    'source',
     'current',
     'desired',
     'action',
     'result',
+    'target',
+    'decision_mode',
     'reason',
     'operate'
   ].filter(key => canDelete || key !== '__selection__')
@@ -258,6 +351,18 @@ onMounted(async () => {
           clearable
           :options="moduleOptions"
           :placeholder="t('common.selectField', { field: t('page.forecast.modules.name') })"
+        />
+      </NFormItemGi>
+      <NFormItemGi
+        class="list-search-select-field list-search-short-field"
+        :span="3"
+        :label="t('page.forecast.executions.origin')"
+      >
+        <NSelect
+          v-model:value="search.source"
+          clearable
+          :options="originOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.executions.origin') })"
         />
       </NFormItemGi>
       <NFormItemGi
@@ -314,6 +419,19 @@ onMounted(async () => {
         <BatchActions v-if="canDelete" :count="checkedRowKeys.length" :actions="batchActions" @run="runBatch" />
       </template>
     </ListTablePanel>
+    <NModal
+      :show="hpaOf !== null"
+      preset="card"
+      :title="t('page.forecast.executions.hpaDetailTitle')"
+      class="edit-modal-wide"
+      @update:show="value => !value && (hpaOf = null)"
+    >
+      <NDescriptions bordered size="small" label-placement="left" :column="1">
+        <NDescriptionsItem v-for="figure in hpaFigures" :key="figure.label" :label="figure.label">
+          {{ figure.value }}
+        </NDescriptionsItem>
+      </NDescriptions>
+    </NModal>
     <ScaleOutcomeModal v-model:show="showOutcomes" :module-id="search.moduleId" :module-name="moduleName" />
     <SnapshotHistoryModal
       :show="snapshotOf !== null"

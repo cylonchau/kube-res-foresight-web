@@ -32,6 +32,15 @@ export interface ChatMessage {
   local?: boolean;
 }
 
+/** the window the assistant was opened from: the module list, the form of a module, its running detail or its parameters */
+export type AssistantTopic = 'list' | 'edit' | 'state' | 'params';
+
+export interface AssistantSubject {
+  topic: AssistantTopic;
+  moduleId?: number;
+  moduleName: string;
+}
+
 /** the server takes 40 messages of history and 4000 characters in each */
 export const MAX_HISTORY = 40;
 export const MAX_MESSAGE_CHARS = 4000;
@@ -131,6 +140,9 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
   const status = ref<Api.Assistant.Availability | null>(null);
   /** the window at the top right of the header */
   const panelOpen = ref(false);
+  /** the drawer beside a page, and what it was opened about */
+  const drawerOpen = ref(false);
+  const subject = ref<AssistantSubject | null>(null);
   let nextId = messages.value.reduce((max, m) => Math.max(max, m.id), 0) + 1;
 
   const hasConversation = computed(() => messages.value.length > 0);
@@ -154,7 +166,22 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
     if (data) status.value = data;
     else if (error)
       status.value = { enabled: false, ready: false, problem: $t('page.assistant.statusUnknown'), skills: [] };
-    if (!enabled.value) panelOpen.value = false;
+    if (!enabled.value) {
+      panelOpen.value = false;
+      closeDrawer();
+    }
+  }
+
+  /** opens the assistant beside the page about a module or a window; the conversation is the same as in the header */
+  function askAbout(next: AssistantSubject) {
+    subject.value = next;
+    panelOpen.value = false;
+    drawerOpen.value = true;
+  }
+
+  function closeDrawer() {
+    drawerOpen.value = false;
+    subject.value = null;
   }
 
   function push(message: Omit<ChatMessage, 'id'>) {
@@ -306,11 +333,22 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
     }
   }
 
-  /** where the user is now: the page, and the module its address names; the platform checks the user may see it */
+  /**
+   * Where the user is now: the page, and the module its address names or the drawer was opened about; the platform checks
+   * the user may see it.
+   */
   function currentPage() {
     const route = router.currentRoute.value;
     const key = route.meta?.i18nKey as App.I18n.I18nKey | undefined;
-    return pageContextOf(route, key ? $t(key) : '');
+    const page = pageContextOf(route, key ? $t(key) : '');
+    const about = subject.value;
+    if (!page || !about) return page;
+    const window = $t(`page.assistant.where_${about.topic}` as App.I18n.I18nKey);
+    return {
+      ...page,
+      title: [page.title, window, about.moduleName].filter(Boolean).join(' · '),
+      module_id: about.moduleId ?? page.module_id
+    };
   }
 
   /** what goes with the next question, to show it before it is sent */
@@ -447,6 +485,7 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
     progressNote.value = '';
     status.value = null;
     panelOpen.value = false;
+    closeDrawer();
     try {
       sessionStorage.removeItem(STORAGE_KEY);
       sessionStorage.removeItem(CONVERSATION_KEY);
@@ -461,6 +500,10 @@ export const useAssistantStore = defineStore(SetupStoreId.Assistant, () => {
     sending,
     status,
     panelOpen,
+    drawerOpen,
+    subject,
+    askAbout,
+    closeDrawer,
     conversationId,
     conversations,
     loadingConversations,

@@ -4,6 +4,7 @@ import { VueDraggable } from 'vue-draggable-plus';
 import { $t } from '@/locales';
 import {
   SYSTEM_COLUMN_KEYS,
+  isStatisticColumn,
   refreshDefaultVisibleColumnCount,
   tableVisibleColumnLimit
 } from '@/hooks/business/use-table-column-config';
@@ -36,7 +37,7 @@ const visibleStats = computed(() => {
   let checked = 0;
 
   columns.value.forEach(column => {
-    if (!isConfigurable(column)) return;
+    if (!countsAgainstLimit(column)) return;
 
     total += 1;
     if (column.checked) checked += 1;
@@ -49,6 +50,11 @@ function isConfigurable(column: NaiveUI.TableColumnCheck) {
   return column.visible !== false && !systemColumnKeys.has(String(column.key).toLowerCase());
 }
 
+/** a statistic column is listed and can be hidden, and takes none of the allowance */
+function countsAgainstLimit(column: NaiveUI.TableColumnCheck) {
+  return isConfigurable(column) && !isStatisticColumn(String(column.key));
+}
+
 // The setting is already the number of selectable business columns. Selection, expand and
 // operation columns are structural and therefore never subtracted from it.
 const businessBudget = computed(() => tableVisibleColumnLimit.value);
@@ -58,7 +64,7 @@ const limitReached = computed(
 );
 
 function isCheckDisabled(column: NaiveUI.TableColumnCheck) {
-  return !column.checked && limitReached.value;
+  return !column.checked && limitReached.value && countsAgainstLimit(column);
 }
 
 function enforceBusinessColumnLimit() {
@@ -66,7 +72,7 @@ function enforceBusinessColumnLimit() {
 
   let remaining = businessBudget.value;
   columns.value.forEach(column => {
-    if (!isConfigurable(column) || !column.checked) return;
+    if (!countsAgainstLimit(column) || !column.checked) return;
     if (remaining > 0) {
       remaining -= 1;
     } else {
@@ -128,6 +134,10 @@ function toggleSelectAll(checked: boolean) {
   let remaining = businessBudget.value ?? Number.POSITIVE_INFINITY;
   columns.value.forEach(column => {
     if (!isConfigurable(column)) return;
+    if (!countsAgainstLimit(column)) {
+      column.checked = true;
+      return;
+    }
     if (remaining > 0) {
       column.checked = true;
       remaining -= 1;

@@ -36,15 +36,6 @@ export function fetchRunRecommendationEvaluation(moduleId?: number) {
   });
 }
 
-/** the bases ranked by the actual evaluations */
-export function fetchGetRecommendationLeaderboard(params: Api.RecommendationMode.Query) {
-  return request<{ list: Api.RecommendationMode.Score[]; total: number }>({
-    url: `${base}/leaderboard`,
-    method: 'get',
-    params
-  });
-}
-
 /** every module of the recommendation mode with how its newest calculation went */
 export function fetchGetRecommendationModules(params: Api.RecommendationMode.Query) {
   return request<Api.RecommendationMode.ModulePage>({ url: `${base}/modules`, method: 'get', params });

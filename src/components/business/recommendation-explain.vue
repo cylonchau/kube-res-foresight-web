@@ -3,6 +3,7 @@ import { computed, h } from 'vue';
 import { NAlert, NDataTable, NEmpty, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import AheadExplain from '@/components/business/ahead-explain.vue';
+import DecisionSummary from '@/components/business/decision-summary.vue';
 import NeedCompare from '@/components/business/need-compare.vue';
 import RuleCalculation from '@/components/business/rule-calculation.vue';
 import ReplicaExplain from '@/components/business/replica-explain.vue';
@@ -123,7 +124,14 @@ interface Detail {
   /** what decided the module: algorithm, recommend, strategy:<name> or none */
   decision_mode?: string;
   /** the calculation of the recommendation mode the figures came from, and why nothing acts on it (empty when it may) */
-  rule?: { source: string; decision_id?: number; unavailable?: string; calculation?: Api.Rule.Decision };
+  rule?: {
+    source: string;
+    decision_id?: number;
+    unavailable?: string;
+    calculation?: Api.Rule.Decision;
+    /** the decision changes the replicas and leaves the Requests as they are */
+    replicas_first?: boolean;
+  };
   /** the node pool recommended for the module (only for a module that uses node pools): the pool, why, and the other pools of its type */
   node_pool?: Api.Forecast.NodePoolChoice & { alternatives?: Array<{ name: string; kind: string }> };
   /** how the Pod CPU and memory of the snapshot were decided apart from the replicas */
@@ -156,49 +164,6 @@ const parsed = computed<Detail | null>(() => {
     return null;
   }
 });
-
-function valueText(name: string, field: Field) {
-  if (!field.set) return t('page.forecast.recommendations.keepOriginal');
-  if (name === 'cpu') return formatCpuMilli(field.value);
-  if (name === 'memory') return formatMemoryBytes(field.value);
-  if (name === 'gpu') return `${field.value} GPU`;
-  return String(field.value);
-}
-
-const fieldRows = computed(() =>
-  (['cpu', 'memory', 'gpu', 'replicas'] as const)
-    .filter(name => parsed.value?.[name]?.set || parsed.value?.degraded?.[name] || name !== 'gpu')
-    .map(name => {
-      const field = parsed.value![name]!;
-      const flags: string[] = [];
-      if (field.clamped) flags.push(t('page.forecast.explain.clamped'));
-      if (field.floored) flags.push(t('page.forecast.explain.floored'));
-      if (field.floor_capped) flags.push(t('page.forecast.explain.floorCapped'));
-      return {
-        name,
-        value: valueText(name, field),
-        source: t(`page.forecast.recommendations.source_${field.source}`, field.source),
-        algorithm: field.detail || '-',
-        flags: flags.join(' / '),
-        reason: reasonText(field.reason),
-        code: parsed.value?.degraded?.[name]
-      };
-    })
-);
-
-const fieldColumns = computed(() => [
-  {
-    title: t('page.forecast.explain.field'),
-    key: 'name',
-    width: 90,
-    render: (row: { name: string }) => t(`page.forecast.explain.field_${row.name}`)
-  },
-  { title: t('page.forecast.explain.value'), key: 'value', width: 110 },
-  { title: t('page.forecast.explain.source'), key: 'source', width: 100 },
-  { title: t('page.forecast.modules.algorithm'), key: 'algorithm', width: 130 },
-  { title: t('page.forecast.explain.flags'), key: 'flags', width: 170, ellipsis: { tooltip: true } },
-  { title: t('page.forecast.evaluation.reason'), key: 'reason', minWidth: 260, ellipsis: { tooltip: true } }
-]);
 
 /** the metric triggers: what each one reads, the condition, the state it is in and why */
 const triggerColumns = computed(() => [
@@ -502,18 +467,8 @@ const sourceColumns = computed(() => [
       {{ parsed.bypass_reason }}
     </div>
 
-    <div
-      v-if="parsed.degraded && Object.keys(parsed.degraded).length"
-      class="flex flex-wrap items-center gap-8px text-13px"
-    >
-      <template v-for="(code, field) in parsed.degraded" :key="field">
-        <NTag size="small" :bordered="false" type="warning">
-          {{ t(`page.forecast.explain.field_${field}`) }}:
-          {{ t(`page.forecast.fallbacks.reason_${code}`, String(code)) }}
-        </NTag>
-        <span class="opacity-70">{{ reasonText(parsed.degrade_notes?.[field as string]) }}</span>
-      </template>
-    </div>
+    <DecisionSummary :detail="parsed" />
+    <div class="text-12px leading-20px opacity-70">{{ t('page.forecast.explain.precedence') }}</div>
 
     <template v-if="parsed.decision_mode === 'recommend'">
       <RuleCalculation
@@ -557,15 +512,6 @@ const sourceColumns = computed(() => [
         }}
       </div>
     </div>
-
-    <NDataTable
-      size="small"
-      :columns="fieldColumns"
-      :data="fieldRows"
-      :row-key="(row: any) => row.name"
-      :scroll-x="760"
-    />
-    <div class="text-12px leading-20px opacity-70">{{ t('page.forecast.explain.precedence') }}</div>
 
     <div v-if="parsed.node_pool" class="flex flex-col gap-4px">
       <div class="text-13px font-medium">{{ t('page.forecast.explain.nodePoolTitle') }}</div>
@@ -735,7 +681,7 @@ const sourceColumns = computed(() => [
       </div>
     </div>
 
-    <div>
+    <div v-if="parsed.considered?.length || parsed.decision_mode !== 'recommend'">
       <div class="mb-4px text-13px font-medium">{{ t('page.forecast.explain.considered') }}</div>
       <NDataTable
         v-if="parsed.considered?.length"

@@ -1136,7 +1136,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               <th class="key"><HelpLabel label="P90" :help="p('statP90')" /></th>
               <th class="key"><HelpLabel label="P95" :help="p('statP95')" /></th>
               <th class="key"><HelpLabel label="P99" :help="p('statP99')" /></th>
-              <th><HelpLabel label="Max" :help="p('statMax')" /></th>
+              <th><HelpLabel :label="p('statPeak')" :help="p('statMax')" /></th>
               <th><HelpLabel :label="p('points')" :help="p('pointsHelp', { step: step || '-' })" /></th>
             </tr>
           </thead>

@@ -403,7 +403,7 @@ export function fetchGetScaleOutcomes(params: ListWindow & { module_id?: number;
 }
 
 export function fetchGetExecutions(
-  params: ListWindow & { module_id?: number; result?: string; action?: string; keyword?: string }
+  params: ListWindow & { module_id?: number; result?: string; action?: string; keyword?: string; source?: string }
 ) {
   return saysWindow(
     request<Api.Forecast.Paged<Api.Forecast.Execution>>({ url: `${base}/scaling-decisions`, method: 'get', params })

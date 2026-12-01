@@ -32,6 +32,7 @@ import ModuleMetrics from '@/components/business/module-metrics.vue';
 import ModuleBatchCopyModal from '@/components/business/module-batch-copy-modal.vue';
 import ModuleNeedModal from '@/components/business/module-need-modal.vue';
 import ModuleStateModal from '@/components/business/module-state-modal.vue';
+import AssistantEntry from '@/components/business/assistant-entry.vue';
 import ResourceClassTag from '@/components/business/resource-class-tag.vue';
 import ModuleParamsModal from '@/components/business/module-params-modal.vue';
 import type { QueryConfig } from '@/components/business/query-test-result.vue';
@@ -87,6 +88,7 @@ import { reasonText } from '@/utils/reason';
 import { operateWidth } from '@/utils/operate-width';
 import { EMPTY_SYSTEM, type SystemParams } from '@/utils/module-params';
 import { operateProps } from '@/utils/operate-button';
+import { versionText } from '@/utils/version-label';
 
 const PAGE_CODE = 'forecast_module_manage';
 const { t } = useI18n();
@@ -268,10 +270,6 @@ function emptyForm() {
     scale_down_max_step: 0,
     scale_up_cooldown_seconds: 0,
     scale_down_cooldown_seconds: 0,
-    scale_window_seconds: 600,
-    scale_window_max_up: 10,
-    scale_window_max_down: 2,
-    scale_min_step: 1,
     rec_window_minutes: 0,
     resource_class: '' as Api.Forecast.Module['resource_class'],
     pod_capacity_rps: 0,
@@ -661,22 +659,21 @@ const fixedNote = computed(() => {
   return m('fixedNoteOff');
 });
 
-/** what the step, the cooldown and the time window of a direction add up to */
-function paceLine(direction: 'up' | 'down', step: number, cooldown: number, most: number) {
+/** what the step and the cooldown of a direction add up to */
+function paceLine(direction: 'up' | 'down', step: number, cooldown: number) {
   const m = (key: string, named?: Record<string, unknown>) => t(`page.forecast.modules.${key}`, named ?? {});
   const parts = [
     step > 0 ? m('paceStep', { step }) : '',
-    cooldown > 0 ? m('paceCooldown', { sec: cooldown }) : '',
-    m(direction === 'up' ? 'paceWindowUp' : 'paceWindowDown', {
-      window: spanText(form.scale_window_seconds || 600),
-      max: most || (direction === 'up' ? 10 : 2)
-    })
+    cooldown > 0 ? m('paceCooldown', { sec: cooldown }) : ''
   ].filter(Boolean);
-  return m('paceLine', { dir: m(direction === 'up' ? 'paceUp' : 'paceDown'), parts: parts.join(m('paceJoin')) });
+  return m('paceLine', {
+    dir: m(direction === 'up' ? 'paceUp' : 'paceDown'),
+    parts: parts.length ? parts.join(m('paceJoin')) : m('paceNone')
+  });
 }
 const paceNote = computed(() => ({
-  up: paceLine('up', form.scale_up_max_step, form.scale_up_cooldown_seconds, form.scale_window_max_up),
-  down: paceLine('down', form.scale_down_max_step, form.scale_down_cooldown_seconds, form.scale_window_max_down)
+  up: paceLine('up', form.scale_up_max_step, form.scale_up_cooldown_seconds),
+  down: paceLine('down', form.scale_down_max_step, form.scale_down_cooldown_seconds)
 }));
 
 /** a time in seconds as the flow writes it: whole minutes as minutes, else seconds; "-" when the parameter was not read */
@@ -702,33 +699,13 @@ const fallbackFlow = computed(() => {
 /** the bounds that have a "?" of the full kind (definition, formula, example, scope) */
 const boundDocs: Record<string, ParamId | undefined> = { min_cpu_milli: 'minCpu', min_memory_mib: 'minMemory' };
 
-const paceFields = [
-  'scaleUpMaxStep',
-  'scaleDownMaxStep',
-  'scaleUpCooldown',
-  'scaleDownCooldown',
-  'scaleWindowSeconds',
-  'scaleWindowMaxUp',
-  'scaleWindowMaxDown',
-  'scaleMinStep'
-] as const;
+const paceFields = ['scaleUpMaxStep', 'scaleDownMaxStep', 'scaleUpCooldown', 'scaleDownCooldown'] as const;
 const paceModel = {
   scaleUpMaxStep: 'scale_up_max_step',
   scaleDownMaxStep: 'scale_down_max_step',
   scaleUpCooldown: 'scale_up_cooldown_seconds',
-  scaleDownCooldown: 'scale_down_cooldown_seconds',
-  scaleWindowSeconds: 'scale_window_seconds',
-  scaleWindowMaxUp: 'scale_window_max_up',
-  scaleWindowMaxDown: 'scale_window_max_down',
-  scaleMinStep: 'scale_min_step'
+  scaleDownCooldown: 'scale_down_cooldown_seconds'
 } as const;
-/** the least each figure may be: the steps and cooldowns may be 0 (none), the time window always limits */
-const paceLeast: Partial<Record<(typeof paceFields)[number], number>> = {
-  scaleWindowSeconds: 60,
-  scaleWindowMaxUp: 1,
-  scaleWindowMaxDown: 1,
-  scaleMinStep: 1
-};
 const resourceClassOptions = computed(() =>
   (['', 'cpu', 'memory', 'gpu', 'balanced'] as const).map(value => ({
     label: t(`page.forecast.modules.resourceClass_${value || 'auto'}`),
@@ -987,10 +964,6 @@ function payloadFromForm(): Api.Forecast.ModulePayload {
     scale_down_max_step: form.scale_down_max_step,
     scale_up_cooldown_seconds: form.scale_up_cooldown_seconds,
     scale_down_cooldown_seconds: form.scale_down_cooldown_seconds,
-    scale_window_seconds: form.scale_window_seconds,
-    scale_window_max_up: form.scale_window_max_up,
-    scale_window_max_down: form.scale_window_max_down,
-    scale_min_step: form.scale_min_step,
     rec_window_minutes: form.rec_window_minutes,
     resource_class: form.resource_class,
     pod_capacity_rps: form.pod_capacity_rps,
@@ -1375,7 +1348,7 @@ const columnMap: Record<string, any> = {
         ? t('page.forecast.modules.linksText', {
             sources: row.sources?.filter(item => item.enabled).length ?? 0,
             total: row.sources?.length ?? 0,
-            version: row.summary.latest_version ? `v${row.summary.latest_version}` : '-'
+            version: versionText(row.summary.latest_label, row.summary.latest_version)
           })
         : '-'
   },
@@ -1505,6 +1478,7 @@ onMounted(() => {
       @refresh="load"
     >
       <template #suffix>
+        <AssistantEntry topic="list" />
         <NButton size="small" @click="openPreview">{{ t('page.forecast.modules.previewMetric') }}</NButton>
         <BatchActions :count="checkedRowKeys.length" :actions="batchActions" @run="runBatch" />
       </template>
@@ -1522,6 +1496,9 @@ onMounted(() => {
 
     <!-- create / edit -->
     <NModal v-model:show="visible" preset="card" :title="modalTitle" class="edit-modal-wide">
+      <template #header-extra>
+        <AssistantEntry topic="edit" class="mr-8px" :module-id="editing?.id" :module-name="editing?.name" />
+      </template>
       <div class="max-h-70vh overflow-y-auto pr-8px">
         <NAlert
           v-if="editing?.auto_registered && editing?.enable_blockers?.length"
@@ -2338,9 +2315,6 @@ onMounted(() => {
                 <div class="mt-6px font-medium">{{ t('page.forecast.modules.paceNowTitle') }}</div>
                 <div>{{ paceNote.up }}</div>
                 <div>{{ paceNote.down }}</div>
-                <div v-if="form.scale_min_step > 1">
-                  {{ t('page.forecast.modules.paceMin', { n: form.scale_min_step }) }}
-                </div>
                 <div class="mt-6px font-medium">{{ t('page.forecast.modules.replicaOrderTitle') }}</div>
                 <ol class="m-0 pl-18px">
                   <li v-for="n in 5" :key="n">{{ t(`page.forecast.modules.replicaOrder${n}`) }}</li>
@@ -2358,12 +2332,7 @@ onMounted(() => {
                   </IconTooltip>
                 </span>
               </template>
-              <NInputNumber
-                v-model:value="form[paceModel[key]]"
-                :min="paceLeast[key] ?? 0"
-                :precision="0"
-                class="w-full"
-              />
+              <NInputNumber v-model:value="form[paceModel[key]]" :min="0" :precision="0" class="w-full" />
             </NFormItem>
           </NForm>
         </section>

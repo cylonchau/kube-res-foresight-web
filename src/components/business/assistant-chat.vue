@@ -12,7 +12,14 @@ import AssistantSteps from '@/components/business/assistant-steps.vue';
 
 defineOptions({ name: 'AssistantChat' });
 
-withDefaults(defineProps<{ showHistory?: boolean }>(), { showHistory: true });
+const props = withDefaults(
+  defineProps<{
+    showHistory?: boolean;
+    /** the questions to offer instead of the ones of the page: those of the window the assistant was opened from */
+    suggestions?: Array<{ key: string; text: string }>;
+  }>(),
+  { showHistory: true, suggestions: undefined }
+);
 
 /**
  * The conversation with the assistant in the window at the top right of the header: the messages, the tools each answer was read with,
@@ -69,6 +76,7 @@ watch(palette, () => (highlighted.value = 0));
 
 /** what to ask first, from the page the user is on: the questions that page can be answered with */
 const starters = computed(() => {
+  if (props.suggestions) return props.suggestions;
   const page = store.pageContext?.page ?? '';
   const hasModule = Boolean(store.pageContext?.module_id);
   const keys: string[] = [];
@@ -212,7 +220,7 @@ watch(
       <div v-if="!store.hasConversation" class="assistant-welcome">
         <div class="text-14px font-medium">{{ t('page.assistant.welcome') }}</div>
         <div class="mt-4px text-12px opacity-70">{{ t('page.assistant.readOnly') }}</div>
-        <div class="mt-12px flex flex-wrap gap-8px">
+        <div class="assistant-asks mt-12px flex flex-wrap gap-8px">
           <NButton
             v-for="command in commands.filter(c => c.name !== 'help')"
             :key="command.name"
@@ -225,7 +233,7 @@ watch(
           </NButton>
         </div>
         <div class="mt-12px text-12px opacity-60">{{ t('page.assistant.startersTitle') }}</div>
-        <div class="mt-6px flex flex-wrap gap-8px">
+        <div class="assistant-asks mt-6px flex flex-wrap gap-8px">
           <NButton
             v-for="item in starters"
             :key="item.key"
@@ -320,6 +328,19 @@ watch(
             · {{ t('page.assistant.moduleNo', { id: store.pageContext.module_id }) }}
           </template>
         </span>
+      </div>
+      <!-- the questions of the window stay at hand once the conversation has begun -->
+      <div v-if="suggestions && store.hasConversation" class="assistant-asks mb-6px flex flex-wrap gap-6px">
+        <NButton
+          v-for="item in suggestions"
+          :key="item.key"
+          size="tiny"
+          tertiary
+          :disabled="!ready || store.sending"
+          @click="send(item.text)"
+        >
+          {{ item.text }}
+        </NButton>
       </div>
       <div v-if="palette.length" class="assistant-palette" role="listbox">
         <div
@@ -424,6 +445,17 @@ watch(
   to {
     visibility: hidden;
   }
+}
+
+/* a question or a command longer than the window wraps inside its button */
+.assistant-asks :deep(.n-button) {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--n-height);
+  padding-top: 4px;
+  padding-bottom: 4px;
+  white-space: normal;
+  text-align: left;
 }
 
 .assistant-context {
