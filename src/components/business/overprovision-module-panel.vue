@@ -31,6 +31,7 @@ import { formatBytes, formatCores, formatDecimal, formatPercent, roundedBytes, r
 import { type Level, directionLevel, replicaDeltaParts, replicaView } from '@/utils/overprovision-replicas';
 import { adjustmentOf, adjustmentText, shareText } from '@/utils/overprovision-verdict';
 import { reasonText } from '@/utils/reason';
+import AskField from '@/components/business/ask-field.vue';
 
 defineOptions({ name: 'OverprovisionModulePanel' });
 
@@ -70,6 +71,10 @@ const recResults = computed(() =>
 const recLabel = computed(() => rec.value?.label ?? '');
 const times = computed(() => (props.basis === 'total' ? Math.max(props.detail?.replicas ?? 1, 1) : 1));
 
+/** the module the figures are of, for the "问 AI" beside each of them */
+const asked = computed(() =>
+  props.detail ? { moduleId: props.detail.module_id, moduleName: props.detail.name } : null
+);
 const fmt = (resource: string, value: number | null | undefined) =>
   resource === 'memory' ? formatBytes(value, 2) : formatCores(value, 2);
 /** a figure that was measured or worked out: rounded for reading (what the Pod spec says goes through fmt and amountText, as set) */
@@ -527,6 +532,15 @@ interface PlanRow {
   /** what the figures of the row are made of, one line each (the Requests of P90, P95 and P99 with their margin, the Limits): shown in the "?" of the row, not in the table */
   basisLines?: string[];
 }
+/** what a row of one of the two ways shows, as the value of a question about it */
+const rowValue = (row: PlanRow) =>
+  [
+    `${p('colCurrent')} ${row.now}`,
+    ...COLUMNS.map(c => `${c === 'all' ? p('caliberAllColumn') : p('colByPercentile', { c })} ${row.cells[c]}`),
+    row.adjust.text !== '-' ? `${p('colAdjust')} ${row.adjust.text}` : ''
+  ]
+    .filter(Boolean)
+    .join('; ');
 const cellsOf = (fn: (c: Caliber) => string): Record<Caliber, string> => ({
   all: fn('all'),
   P90: fn('P90'),
@@ -1008,6 +1022,14 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           </IconTooltip>
           <ResourceClassTag :value="nodeShown" explain />
           <span class="text-12px opacity-75">{{ poolLine }}</span>
+          <AskField
+            v-if="asked"
+            topic="resources"
+            :module-id="asked.moduleId"
+            :module-name="asked.moduleName"
+            :label="p('nodeType')"
+            :value="poolLine"
+          />
         </div>
 
         <template v-for="way in ['replicas', 'config'] as const" :key="way">
@@ -1067,6 +1089,14 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                     <tr>
                       <td :class="{ 'font-medium': item.strong }">
                         {{ item.label }}
+                        <AskField
+                          v-if="asked"
+                          topic="resources"
+                          :module-id="asked.moduleId"
+                          :module-name="asked.moduleName"
+                          :label="`${way === 'replicas' ? p('schemeByReplicas') : p('schemeByConfig')} · ${item.label}`"
+                          :value="rowValue(item)"
+                        />
                         <IconTooltip v-if="item.basisLines?.length" placement="top">
                           <div class="help-pop">
                             <div class="font-medium">{{ p('basisRowTitle', { label: item.label }) }}</div>
@@ -1117,7 +1147,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
         <ReplicaBasisModal v-model:show="basisVisible" :detail="detail" :scheme="basisScheme" :caliber="caliber" />
       </div>
 
-      <OverprovisionCardWall v-if="wall.length" :cards="wall" />
+      <OverprovisionCardWall v-if="wall.length" :cards="wall" :ask="asked" />
 
       <div v-if="quantileRows.length" class="table-scroll">
         <NTable size="small" :bordered="true" :single-line="false" class="quantiles text-12px">
@@ -1136,7 +1166,19 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           </thead>
           <tbody>
             <tr v-for="row in quantileRows" :key="row.key">
-              <td>{{ row.label }}</td>
+              <td>
+                <span class="inline-flex items-center gap-4px">
+                  {{ row.label }}
+                  <AskField
+                    v-if="asked"
+                    topic="resources"
+                    :module-id="asked.moduleId"
+                    :module-name="asked.moduleName"
+                    :label="row.label"
+                    :value="`P50 ${round(row.resource, row.u.p50)}; P90 ${round(row.resource, row.u.p90)}; P95 ${round(row.resource, row.u.p95)}; P99 ${round(row.resource, row.u.p99)}; ${p('statPeak')} ${round(row.resource, row.u.max)}`"
+                  />
+                </span>
+              </td>
               <td
                 :title="
                   row.request > 0
@@ -1216,7 +1258,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           <NTag size="tiny" :bordered="false" type="info">{{ p(`group_${group.group}`) }}</NTag>
           <HelpLabel v-if="group.group === 'jvm'" :label="p('sectionJvm')" :help="p('jvmHelp')" />
         </div>
-        <OverprovisionCardWall :cards="metricCards(group.items, group.group)" :min-width="200" />
+        <OverprovisionCardWall :cards="metricCards(group.items, group.group)" :min-width="200" :ask="asked" />
         <ul v-if="group.group === 'jvm' && detail.jvm?.hints.length" class="m-0 pl-18px text-12px leading-20px">
           <li v-for="hint in detail.jvm.hints" :key="hint">{{ p(`hint_${hint}`) }}</li>
         </ul>

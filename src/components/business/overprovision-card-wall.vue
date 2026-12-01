@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useElementSize } from '@vueuse/core';
 import HelpLabel from '@/components/common/help-label.vue';
 import { cardColumns, cardSpans } from '@/utils/card-wall';
+import AskField from '@/components/business/ask-field.vue';
 
 defineOptions({ name: 'OverprovisionCardWall' });
 
@@ -19,7 +20,15 @@ export interface WallCard {
   sub?: string;
   level?: 'danger' | 'warn' | 'good' | 'info' | 'neutral';
 }
-const props = withDefaults(defineProps<{ cards: WallCard[]; minWidth?: number }>(), { minWidth: 168 });
+const props = withDefaults(
+  defineProps<{
+    cards: WallCard[];
+    minWidth?: number;
+    /** the module the cards are of: each card then has a "问 AI" about its figure */
+    ask?: { moduleId: number; moduleName: string } | null;
+  }>(),
+  { minWidth: 168, ask: null }
+);
 
 const GAP = 8;
 const root = ref<HTMLElement | null>(null);
@@ -41,6 +50,15 @@ const spans = computed(() => cardSpans(props.cards.length, columns.value));
       <div class="wall-label">
         <HelpLabel v-if="card.help" :label="card.label" :help="card.help" />
         <span v-else>{{ card.label }}</span>
+        <AskField
+          v-if="ask"
+          class="ml-4px"
+          topic="resources"
+          :module-id="ask.moduleId"
+          :module-name="ask.moduleName"
+          :label="card.label"
+          :value="[card.value, card.sub].filter(Boolean).join(' · ')"
+        />
       </div>
       <div class="wall-value">{{ card.value }}</div>
       <div v-if="card.sub" class="wall-sub">{{ card.sub }}</div>
