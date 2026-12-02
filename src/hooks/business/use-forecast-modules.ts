@@ -1,18 +1,47 @@
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useClusters } from '@/hooks/business/use-clusters';
 import { fetchGetForecastModules } from '@/service/api';
 import { decisionModeOf } from '@/utils/decision-mode';
 
-/** The forecast modules a list page filters by: the options for a select and the name of a module id. */
-export function useForecastModules() {
+/**
+ * The forecast modules a list page filters by: the options for a select and the name of a module id. Two clusters may each have a module of the same name, so once there is more than
+ * one cluster a module is named with its cluster, and the options can be narrowed to one cluster (`cluster`). A page passes how its chosen module is read and set: a module that is not
+ * in the cluster chosen is let go.
+ */
+export function useForecastModules(selected?: {
+  get: () => number | null | undefined;
+  set: (id: number | null) => void;
+}) {
   const modules = ref<Api.Forecast.Module[]>([]);
+  const cluster = ref<string | null>(null);
+  const { clusterOptions, multiple, nameOf, labelOf, loadClusters } = useClusters();
 
-  const moduleOptions = computed(() => modules.value.map(item => ({ label: item.name, value: item.id })));
+  /** the modules of the cluster chosen (all of them when none is) */
+  const visible = computed(() =>
+    cluster.value ? modules.value.filter(item => nameOf(item.cluster) === cluster.value) : modules.value
+  );
+  const moduleOptions = computed(() =>
+    visible.value.map(item => ({ label: labelOf(item.name, item.cluster), value: item.id }))
+  );
 
-  const moduleName = (id: number) => modules.value.find(item => item.id === id)?.name || String(id);
+  const moduleName = (id: number) => {
+    const found = modules.value.find(item => item.id === id);
+    return found ? labelOf(found.name, found.cluster) : String(id);
+  };
+  /** the ids of the modules of the cluster chosen; undefined when no cluster is chosen (nothing to narrow by) */
+  const clusterModuleIds = computed(() => (cluster.value ? visible.value.map(item => item.id) : undefined));
+
+  if (selected) {
+    watch(cluster, () => {
+      const id = selected.get();
+      if (id && !visible.value.some(item => item.id === id)) selected.set(null);
+    });
+  }
 
   async function loadModules() {
     const all: Api.Forecast.Module[] = [];
+    await loadClusters();
     // page by page until all of them are read (twenty pages are 4000 modules)
     for (let page = 1; page <= 20; page += 1) {
       const { data } = await fetchGetForecastModules({ page, page_size: 200 });
@@ -23,7 +52,16 @@ export function useForecastModules() {
     return modules.value;
   }
 
-  return { modules, moduleOptions, moduleName, loadModules };
+  return {
+    modules,
+    moduleOptions,
+    moduleName,
+    loadModules,
+    cluster,
+    clusterOptions,
+    clusterModuleIds,
+    multipleClusters: multiple
+  };
 }
 
 /** The module a page about forecasts opens on: the first that forecasts now, else the first. */

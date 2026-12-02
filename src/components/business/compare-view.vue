@@ -47,13 +47,16 @@ defineOptions({ name: 'CompareView' });
  */
 const { t } = useI18n();
 const message = useMessage();
-const { modules, moduleOptions, loadModules } = useForecastModules();
 const search = reactive({
   moduleId: null as number | null,
   metric: null as string | null,
   algorithms: [] as string[],
   range: lastHours(3) as [number, number] | null,
   lineType: 'line' as LineType
+});
+const { modules, moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
 });
 const lineTypeOptions = computed(() =>
   (['line', 'step'] as const).map(value => ({ label: t(`page.forecast.compare.lineType_${value}`), value }))
@@ -534,6 +537,21 @@ onActivated(async () => {
 <template>
   <div class="h-full flex-col gap-12px overflow-y-auto">
     <ListSearchCard :model="search" :action-span="6" @search="load" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="6" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

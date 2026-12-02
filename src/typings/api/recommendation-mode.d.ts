@@ -188,6 +188,8 @@ declare namespace Api {
       keyword?: string;
       state?: string;
       module_id?: number;
+      /** only the modules of this cluster */
+      cluster?: string;
       caliber?: string;
       covered?: string;
       adopted?: boolean;

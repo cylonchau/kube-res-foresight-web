@@ -23,10 +23,13 @@ defineOptions({ name: 'ForecastEffect' });
  * replicas were and who decided. One view of stacked sections, no list. A part with too few samples says so instead of showing a number.
  */
 const { t, locale } = useI18n();
-const { moduleOptions, modules, loadModules } = useForecastModules();
 const route = useRoute();
 
 const search = reactive({ moduleId: null as number | null, range: lastHours(24) as RangeValue | null });
+const { moduleOptions, modules, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
+});
 const report = ref<Api.Forecast.EffectReport | null>(null);
 const previewing = ref(false);
 
@@ -478,6 +481,21 @@ function indicatorFigure(item: Api.Forecast.DelayIndicator, value: number) {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="4" @search="load" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="9" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

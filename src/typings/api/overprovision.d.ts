@@ -211,6 +211,8 @@ declare namespace Api {
     interface ReplicaNeed {
       resource: string;
       needed: number;
+      /** what the use asks for before it is rounded up to whole replicas (absent in a result stored before it was kept) */
+      exact?: number;
       request: number;
       limit: number;
       parts: ReplicaPart[];
@@ -321,6 +323,8 @@ declare namespace Api {
       caliber: string;
       node?: NodeAdvice;
       module_id: number;
+      /** the cluster of the module (empty: the default cluster) */
+      cluster?: string;
       name: string;
       namespace: string;
       workload_kind: string;

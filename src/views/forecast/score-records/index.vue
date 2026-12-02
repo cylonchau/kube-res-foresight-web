@@ -21,7 +21,6 @@ defineOptions({ name: 'ForecastScoreRecords' });
  * never a row per evaluation. The detail of a row shows what the grade was computed from and the earlier grades of that algorithm.
  */
 const { t } = useI18n();
-const { moduleOptions, loadModules } = useForecastModules();
 const percent = (value: number | undefined) =>
   value === undefined || value < 0 ? '-' : `${(value * 100).toFixed(2)}%`;
 
@@ -30,6 +29,10 @@ const search = reactive({
   algorithm: '',
   /** the resource graded: null = every resource, one row each */
   metric: null as string | null
+});
+const { moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
 });
 const metricOptions = computed(() =>
   (['cpu', 'memory', 'gpu', 'overall'] as const).map(value => ({
@@ -161,6 +164,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="6" @search="list.search" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="8" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

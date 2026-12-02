@@ -50,12 +50,15 @@ defineOptions({ name: 'MonitoringDatasets' });
 const { t, te } = useI18n();
 const message = useMessage();
 const route = useRoute();
-const { modules, moduleOptions, loadModules } = useForecastModules();
 
 const search = reactive({
   moduleId: null as number | null,
   category: null as Api.Forecast.MetricCategory | null,
   keyword: ''
+});
+const { modules, moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
 });
 const rows = ref<Api.Forecast.DatasetSource[]>([]);
 const loading = ref(false);
@@ -473,6 +476,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="6" @search="load" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="8" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

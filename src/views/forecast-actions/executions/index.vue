@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NDescriptions, NDescriptionsItem, NFormItemGi, NInput, NModal, NSelect, NTag } from 'naive-ui';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
 import BatchActions from '@/components/business/batch-actions.vue';
@@ -25,7 +26,7 @@ import { useAuth } from '@/hooks/business/auth';
 defineOptions({ name: 'ForecastActionsExecutions' });
 
 const { t } = useI18n();
-const { moduleOptions, moduleName, loadModules } = useForecastModules();
+const route = useRoute();
 const search = reactive({
   moduleId: null as number | null,
   source: null as string | null,
@@ -33,6 +34,10 @@ const search = reactive({
   action: null as string | null,
   keyword: '',
   range: lastHours(24 * 7) as [number, number] | null
+});
+const { moduleOptions, moduleName, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
 });
 
 /** who changed the replicas */
@@ -55,6 +60,7 @@ const { handleSorterChange, sortParams } = useTableSort(() => searchList());
 const list = usePagedList<Api.Forecast.Execution>(async (page, pageSize) => {
   const { data } = await fetchGetExecutions({
     module_id: search.moduleId ?? undefined,
+    cluster: cluster.value ?? undefined,
     source: search.source ?? undefined,
     result: search.result ?? undefined,
     action: search.action ?? undefined,
@@ -334,9 +340,14 @@ function openSnapshot(row: Api.Forecast.Execution) {
   snapshotOf.value = { moduleId: row.module_id, version: row.decision_version };
 }
 
+watch(cluster, () => list.search());
+
 onMounted(async () => {
   cfg.initColumnConfig();
-  await loadModules();
+  const modules = await loadModules();
+  // the home page opens the records of one module: ?module=<id>
+  const asked = Number(route.query.module);
+  if (asked && modules.some(item => item.id === asked)) search.moduleId = asked;
   list.search();
 });
 </script>
@@ -344,6 +355,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="4" @search="list.search" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="6" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

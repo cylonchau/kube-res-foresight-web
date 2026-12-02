@@ -284,6 +284,8 @@ interface ListWindow {
   to?: string;
   sort_by?: string;
   sort_order?: string;
+  /** only the modules of this cluster */
+  cluster?: string;
 }
 
 export function fetchSearchBacktests(

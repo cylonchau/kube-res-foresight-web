@@ -105,8 +105,14 @@ const checkedRowKeys = ref<number[]>([]);
 const editing = ref<Api.Forecast.Module>();
 const visible = ref(false);
 
-const searchParams = reactive<{ keyword: string; mode: Api.Forecast.Mode | null; enabled: 'true' | 'false' | null }>({
+const searchParams = reactive<{
+  keyword: string;
+  cluster: string | null;
+  mode: Api.Forecast.Mode | null;
+  enabled: 'true' | 'false' | null;
+}>({
   keyword: '',
+  cluster: null,
   mode: null,
   enabled: null
 });
@@ -119,6 +125,8 @@ const clusterOptions = computed(() =>
     value: c.is_default ? '' : c.name
   }))
 );
+/** the cluster to search in: the name of one (the default cluster's too holds the modules that name none) */
+const clusterFilterOptions = computed(() => clusters.value.map(c => ({ label: c.name, value: c.name })));
 async function loadClusters() {
   const { data } = await fetchGetClusters();
   clusters.value = data?.list || [];
@@ -182,6 +190,7 @@ async function load() {
       page: pagination.page,
       page_size: pagination.pageSize,
       keyword: searchParams.keyword.trim() || undefined,
+      cluster: searchParams.cluster ?? undefined,
       mode: searchParams.mode ?? undefined,
       enabled: searchParams.enabled === null ? undefined : searchParams.enabled === 'true'
     });
@@ -199,6 +208,7 @@ function search() {
 
 function resetSearch() {
   searchParams.keyword = '';
+  searchParams.cluster = null;
   searchParams.mode = null;
   searchParams.enabled = null;
   search();
@@ -1492,6 +1502,21 @@ onMounted(() => {
           clearable
           :placeholder="t('page.forecast.modules.keywordPlaceholder')"
           @keyup.enter="search"
+        />
+      </NFormItemGi>
+      <NFormItemGi
+        v-if="clusters.length > 1"
+        class="list-search-select-field list-search-short-field"
+        :span="5"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="searchParams.cluster"
+          clearable
+          filterable
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+          :options="clusterFilterOptions"
         />
       </NFormItemGi>
       <NFormItemGi

@@ -7,6 +7,8 @@ import { reactive } from 'vue';
  */
 const state = reactive({
   namespace: null as string | null,
+  /** the cluster the list is narrowed to (a module of the same name may be in another cluster) */
+  cluster: null as string | null,
   keyword: '',
   /** the basis the resource classes of the list are shown at ('' = the basis of each module) */
   classCaliber: '' as '' | Api.Forecast.ClassCaliber,

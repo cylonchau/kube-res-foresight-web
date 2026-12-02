@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NFormItemGi, NModal, NSelect, NSpace, NTag } from 'naive-ui';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -27,7 +27,6 @@ import { basisDetailOf, caliberText, sourceOfDecision, windowText } from '@/util
 defineOptions({ name: 'ForecastActionsRecommendations' });
 
 const { t } = useI18n();
-const { modules, moduleOptions, moduleName, loadModules } = useForecastModules();
 const route = useRoute();
 
 /** the module whose snapshot history is open over the page */
@@ -40,6 +39,8 @@ const search = reactive({
   source: null as string | null,
   degraded: null as string | null
 });
+const { modules, moduleOptions, moduleName, loadModules, cluster, clusterOptions, multipleClusters } =
+  useForecastModules({ get: () => search.moduleId, set: id => (search.moduleId = id) });
 const detail = ref<Api.Forecast.Recommendation | null>(null);
 /** the versions of the module of the open snapshot: the page lists the current one, the older ones are read here */
 const versions = ref<Api.Forecast.Recommendation[]>([]);
@@ -80,6 +81,7 @@ const { handleSorterChange, sortParams } = useTableSort(() => searchList());
 function filters() {
   return {
     module_id: search.moduleId ?? undefined,
+    cluster: cluster.value ?? undefined,
     source: search.source ?? undefined,
     degraded: search.degraded === null ? undefined : search.degraded === 'true',
     // one row per module: the current snapshot
@@ -393,6 +395,8 @@ const cfg = useTableColumnConfig({
   columnMinWidths: { operate: 150 }
 });
 
+watch(cluster, () => list.search());
+
 onMounted(async () => {
   cfg.initColumnConfig();
   await loadModules();
@@ -410,6 +414,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="5" @search="list.search" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="6" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

@@ -192,8 +192,26 @@ declare namespace Api {
     /** the home page: the modules by what they are, the ones that need a look, and what the operator applied */
     type DashboardFlag = 'failing' | 'degraded' | 'stale' | 'no_recommendation' | 'bypass';
 
+    /** a module whose replicas the operator changed in the window, with what it did */
+    interface DashboardScaled {
+      id: number;
+      cluster: string;
+      name: string;
+      namespace: string;
+      workload: string;
+      ups: number;
+      downs: number;
+      last_at: string;
+      last_action: 'ScaleUp' | 'ScaleDown';
+      last_from: number;
+      last_to: number;
+      decision_source?: string;
+    }
+
     interface DashboardModule {
       id: number;
+      /** the cluster of the module (empty: the default cluster) */
+      cluster: string;
       name: string;
       namespace: string;
       workload: string;
@@ -230,6 +248,9 @@ declare namespace Api {
       totals: { scale_ups: number; scale_downs: number; failed_runs: number };
       attention: DashboardModule[];
       activity: Array<{ at: string; ups: number; downs: number }>;
+      /** the modules the operator scaled in the window, the one scaled last first, and how many there were in all */
+      scaled: DashboardScaled[];
+      scaled_modules: number;
     }
 
     type PredictMode = 'none' | 'fixed' | 'dynamic';
@@ -730,6 +751,8 @@ declare namespace Api {
       page: number;
       page_size: number;
       keyword?: string;
+      /** only the modules of this cluster (the default cluster's name also holds the modules that name none) */
+      cluster?: string;
       namespace?: string;
       mode?: Mode;
       enabled?: boolean;

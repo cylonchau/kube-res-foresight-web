@@ -4,6 +4,7 @@ import { NButton, NCard, NInput, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import OverprovisionAiAdvice from '@/components/business/overprovision-ai-advice.vue';
+import { useClusters } from '@/hooks/business/use-clusters';
 import { useRouterPush } from '@/hooks/common/router';
 import { useOverprovisionListState } from '@/hooks/business/use-overprovision-list-state';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
@@ -34,6 +35,7 @@ const p = (key: string, named?: Record<string, unknown>) => t(`page.overprovisio
 const assistant = useAskAi();
 const { routerPushByKey } = useRouterPush();
 const keep = useOverprovisionListState();
+const { clusterOptions, multiple: multipleClusters, nameOf, labelOf, loadClusters } = useClusters();
 
 const modules = ref<Api.Forecast.Module[]>([]);
 const modulesLoading = ref(false);
@@ -116,6 +118,7 @@ const listRows = computed(() => {
   return modules.value.filter(
     row =>
       (!keep.namespace || row.namespace === keep.namespace) &&
+      (!keep.cluster || nameOf(row.cluster) === keep.cluster) &&
       (!keyword || `${row.name} ${row.namespace} ${row.workload}`.toLowerCase().includes(keyword))
   );
 });
@@ -138,7 +141,7 @@ const pagination = reactive({
   }
 });
 watch(
-  () => [keep.namespace, keep.keyword],
+  () => [keep.namespace, keep.cluster, keep.keyword],
   () => {
     pagination.page = 1;
     keep.page = 1;
@@ -162,6 +165,7 @@ function factsOf(row: Api.Forecast.Module) {
   };
   return [
     `${p('colName')}: ${row.name}`,
+    ...(multipleClusters.value ? [`${t('page.forecast.modules.cluster')}: ${nameOf(row.cluster)}`] : []),
     `${p('colWorkload')}: ${row.namespace}/${row.workload_kind}/${row.workload}`,
     `${p('colCpuRequest')}: ${amount('cpu_request')}`,
     `${p('colCpuLimit')}: ${amount('cpu_limit')}`,
@@ -172,7 +176,12 @@ function factsOf(row: Api.Forecast.Module) {
 /** the width of the icon-only "ask AI" button of a row (a round tiny button) */
 const ICON_BUTTON = 24;
 function askModule(row: Api.Forecast.Module) {
-  assistant.ask({ topic: 'resources', moduleId: row.id, moduleName: row.name, facts: factsOf(row) });
+  assistant.ask({
+    topic: 'resources',
+    moduleId: row.id,
+    moduleName: labelOf(row.name, row.cluster),
+    facts: factsOf(row)
+  });
 }
 
 /** the resource class of every row at one basis, or each at the basis of its module */
@@ -215,6 +224,13 @@ const columnMap: Record<string, any> = {
         { class: 'whitespace-nowrap', title: `${row.namespace}/${row.workload_kind}/${row.workload}` },
         row.enabled ? row.name : `${row.name} (${p('disabled')})`
       )
+  },
+  cluster: {
+    title: t('page.forecast.modules.cluster'),
+    key: 'cluster',
+    minWidth: 120,
+    ellipsis: { tooltip: true },
+    render: (row: Api.Forecast.Module) => nameOf(row.cluster) || '-'
   },
   module_class: {
     title: () => helpTitle(p('colClass'), p('colClassHelp')),
@@ -271,6 +287,7 @@ const cfg = useTableColumnConfig({
   columnMap,
   defaultKeys: [
     'name',
+    'cluster',
     'module_class',
     'cpu_request',
     'cpu_limit',
@@ -285,6 +302,7 @@ const cfg = useTableColumnConfig({
 
 onMounted(() => {
   cfg.initColumnConfig();
+  loadClusters();
   reload();
 });
 </script>
@@ -301,6 +319,17 @@ onMounted(() => {
           class="w-180px"
           :placeholder="p('namespace')"
           :options="namespaceOptions"
+        />
+        <NSelect
+          v-if="multipleClusters"
+          v-model:value="keep.cluster"
+          clearable
+          filterable
+          size="small"
+          class="w-180px"
+          data-cluster-filter
+          :placeholder="t('page.forecast.modules.cluster')"
+          :options="clusterOptions"
         />
         <span class="w-260px">
           <NInput v-model:value="keep.keyword" clearable size="small" :placeholder="p('keyword')" />

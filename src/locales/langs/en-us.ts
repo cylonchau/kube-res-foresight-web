@@ -543,7 +543,30 @@ const local = {
       enabledHelp: 'Enabled modules / all modules.',
       modeHelp: 'Enabled modules running in this mode.',
       attention: 'Need a look',
-      attentionHelp: 'Enabled modules with at least one problem; the list below has the details.',
+      attentionHelp:
+        'Enabled modules that meet any of the following (click the card to see which modules and why): the scheduled runs failed 3 times in a row; the newest recommendation fell back (to the module default or the original value); the newest recommendation is past its validity; a recommendation is asked of the module and has never been made; the module is on bypass (its default configuration). The data is the run state and the newest recommendation of each module.',
+      attentionOpen: 'Modules that need a look',
+      attentionWhy:
+        'Basis: an enabled module that meets any of the following. The data is the run state and the newest recommendation of each module; nothing is changed.',
+      flagHelp_failing:
+        'The scheduled runs failed 3 or more times in a row (one failure is often a hiccup of the data source and does not count)',
+      flagHelp_degraded:
+        'A field of the newest recommendation fell back to the module default or the original value, not the calculated one',
+      flagHelp_stale: 'The newest recommendation is past its validity and nothing has replaced it',
+      flagHelp_no_recommendation:
+        'A recommendation is asked of the module (it forecasts, or follows the recommendation mode, and is not only observed) and none has ever been made',
+      flagHelp_bypass: 'An administrator switched the module to bypass: its default configuration',
+      scaledList: 'Recently scaled modules',
+      scaledListHelp:
+        'The modules whose replicas the operator really changed in the chosen time (only scale-ups and scale-downs that were applied; not those of an HPA or the held ones), the one changed last first. It is the same data as "Recommendations and execution -> Scaling records"; open them for the reason of each change.',
+      scaledNone: 'No module was scaled in this time',
+      scaledCount: '{n} modules in all, the latest {m} are listed',
+      colUps: 'Scale-ups',
+      colDowns: 'Scale-downs',
+      colLastAt: 'Last change',
+      colLastChange: 'Last change',
+      colSource: 'Followed',
+      openRecords: 'Scaling records',
       scaleUps: 'Scale-ups',
       scaleDowns: 'Scale-downs',
       scaleHelp:
@@ -1249,6 +1272,8 @@ const local = {
         'The CPU was throttled or the memory was OOM-killed: the use understates the need, so no replica is taken away.',
       reason_replicas_limit:
         'The guard of the Limits asks for more replicas: with fewer, the P99 of a Pod would come near its Limits.',
+      reason_replicas_band:
+        'Scale-in tolerance: the use is not clearly under the count it would be lowered to (the need must be within (1 - tolerance) of that count), so the replicas stay and do not move back and forth on a small change.',
       formulaRequests: 'Recommended Requests',
       formulaLimits: 'Recommended Limits',
       formulaRecommended: 'Recommended Requests',
@@ -2367,6 +2392,8 @@ const local = {
       cycles: 'Cycles (ok / uncertain / failed)',
       cycleCounts: '{computed} / {uncertain} / {failed}',
       actualCoverage: 'Fitted in practice',
+      actualCoverageHelp:
+        'Source: the actual evaluation records of the recommendation results (after each cycle has made its results, once the time set in the system parameter "Recommendation Mode: Evaluated Over" has passed (1 hour by default), the real use of that time is held against them). This column counts only the records of the chosen basis whose cycle was calculated in the chosen time range.\nWhat is shown is "fitted / evaluations (rate)": the evaluations are the denominator; fitted is the numerator, the evaluations in which the recommended figure held the use that followed. Rate = fitted / evaluations; with no evaluation record it says "No evaluation yet".\nAn evaluation fits when every resource it checked passes:\nCPU: the P99 of the sum of the use of all the Pods / (recommended CPU x the replicas that ran) is at most 100% (when the replicas are not known, the P99 of one Pod against the recommended CPU).\nMemory: the peak memory of one Pod / the memory Limits (the recommended Limits, else the recommended memory) is at most 100%.\nFor example, 4 evaluations of which 1 passed show 1/4 (25%); none passed is 0/4 (0%). An evaluation whose time had data for less than half of it is not counted.\nIt says whether the figure recommended on this basis would have held the use that followed; it is not the share of the data that is there, nor the accuracy of a forecast, and it changes nothing in the recommendations or the scaling.',
       coveredOf: '{covered}/{total} ({rate})',
       notEvaluated: 'Not evaluated',
       cpuSpare: 'CPU spare',
@@ -4411,6 +4438,54 @@ const local = {
         hours: '{n} h',
         causeNow: 'now: {cause}',
         causeLast: 'before recovery: {cause}'
+      },
+      replicaCalc: {
+        title: 'How the replicas were worked out',
+        help: 'The use of the chosen basis is turned into replicas: the sum of the use of all the Pods / (the Requests of one Pod x the share wanted) = how many replicas are needed, rounded up; the CPU and the memory are each worked out and the largest counts. Then the least and most replicas of the module, the scale-in tolerance and the step of one action apply, and last the settings of higher priority in the decision (periods, a bypass).',
+        caliberMax: 'Basis MAX: P90, P95 and P99 each give a need, the largest counts',
+        caliberOne:
+          'Basis {caliber}: only the use at {caliber} decides the replicas, the other percentiles take no part',
+        current: 'Replicas now',
+        needed: 'Replicas the use asks for',
+        decided: 'Replicas decided',
+        colResource: 'Resource',
+        colFormula: 'Calculation (the figures that went into it)',
+        colNeed: 'Replicas needed',
+        decides: 'decides the count',
+        useOfAll: 'use of all Pods',
+        requestOfOne: 'Requests of one Pod',
+        share: 'share wanted',
+        guard: 'Limits guard: the {caliber} peak of all the Pods against the Limits',
+        roundUp: 'rounded up',
+        why_binding:
+          '{resource} needs {exact} replicas, rounded up to {raw}: it asks for the most of the resources, so the use asks for {raw}.',
+        why_least: 'The need of {resource} is only {exact}, under 1: at least 1 replica stays.',
+        why_floor: 'The count may not be below the least replicas of the module, {min}, so it is raised to it.',
+        why_ceiling: 'The count may not be above the most replicas of the module, {max}, so it is held to it.',
+        why_guard:
+          'The Limits guard asks for more: with fewer replicas the P99 peak of all the Pods would come near the Limits.',
+        why_limited:
+          'The CPU was throttled or the memory was OOM-killed, so the use understates the need: no replica is taken away.',
+        why_band:
+          'Scale-in tolerance {tolerance}%: the need is {exact}; lowering to {count} asks for a need of at most {count} x (1 - {tolerance}%) = {limit}, which it is not, so {needed} stay and the count does not move back and forth on a small change.',
+        why_step:
+          'The module limits how many replicas one action changes: this time the count goes to {round}, and the next analysis goes on to {needed}.',
+        why_nocooldown:
+          'The scale-down cooldown is not set (0): a scale-in does not wait. Set one in module management so the replicas do not move back and forth.',
+        why_provisional:
+          'The statistics are shorter than the platform asks for (the result is provisional): replicas may be added, never taken below the {running} that run.',
+        why_final:
+          'The decision is {decided} replicas, not the {needed} the calculation gave: a setting of higher priority (a fixed period, a bypass, a fixed count) changed it.',
+        settings: 'Settings that held the decision:',
+        setMin: 'Least replicas',
+        setMax: 'Most replicas',
+        setStepUp: 'Most added at once',
+        setStepDown: 'Most removed at once',
+        setCoolUp: 'Scale-up cooldown',
+        setCoolDown: 'Scale-down cooldown',
+        setTolerance: 'Scale-in tolerance',
+        unset: 'not set',
+        none: 'none'
       },
       explain: {
         spec: 'Pod resource spec',

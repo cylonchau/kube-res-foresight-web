@@ -19,11 +19,14 @@ import { helpTitle } from '@/utils/help-title';
 defineOptions({ name: 'ForecastResultsLeaderboard' });
 
 const { t } = useI18n();
-const { modules, moduleOptions, loadModules } = useForecastModules();
 const search = reactive({
   moduleId: null as number | null,
   metric: null as string | null,
   range: lastHours(24 * 7) as [number, number] | null
+});
+const { modules, moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
 });
 const checkedRowKeys = ref<string[]>([]);
 const pagination = reactive({
@@ -294,6 +297,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="4" @search="load" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="8" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NFormItemGi, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
@@ -32,10 +32,13 @@ const stateType = {
 } as const;
 
 const { t } = useI18n();
-const { moduleOptions, loadModules } = useForecastModules();
 const search = reactive({
   moduleId: null as number | null,
   state: null as Api.RecommendationMode.ModuleState | null
+});
+const { moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
 });
 const counts = ref<Api.RecommendationMode.ModulePage['counts'] | null>(null);
 /** how many modules follow the mode at all, to tell "none matches" from "none uses the mode" */
@@ -49,6 +52,7 @@ const stateOptions = computed(() =>
 const list = usePagedList<Row>(async (page, pageSize) => {
   const { data } = await fetchGetRecommendationModules({
     module_id: search.moduleId ?? undefined,
+    cluster: cluster.value ?? undefined,
     state: search.state ?? undefined,
     page,
     page_size: pageSize
@@ -213,6 +217,8 @@ const cfg = useTableColumnConfig({
   ]
 });
 
+watch(cluster, () => list.search());
+
 onMounted(async () => {
   cfg.initColumnConfig();
   await loadModules();
@@ -223,6 +229,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="6" @search="list.search" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="9" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

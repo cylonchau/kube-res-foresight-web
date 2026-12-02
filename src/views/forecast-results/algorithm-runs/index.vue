@@ -23,11 +23,14 @@ defineOptions({ name: 'ForecastAlgorithmRuns' });
  * not produce a forecast. Every figure is counted from the training records, the record of the real task executions.
  */
 const { t } = useI18n();
-const { moduleOptions, moduleName, loadModules } = useForecastModules();
 /** the algorithm whose training records are open over the page */
 const records = ref<string | null>(null);
 
 const search = reactive({ moduleId: null as number | null, range: lastHours(24 * 7) as [number, number] | null });
+const { moduleOptions, moduleName, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
+});
 const loading = ref(false);
 const summary = ref<Api.Forecast.TrainingSummary | null>(null);
 const enabled = ref<string[]>([]);
@@ -212,6 +215,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="6" @search="load" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="9" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

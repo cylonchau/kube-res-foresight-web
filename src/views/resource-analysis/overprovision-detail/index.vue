@@ -10,6 +10,7 @@ import OverprovisionModulePanel from '@/components/business/overprovision-module
 import TimeRangeField from '@/components/business/time-range-field.vue';
 import HelpLabel from '@/components/common/help-label.vue';
 import type { RangeValue } from '@/hooks/business/use-forecast-modules';
+import { useClusters } from '@/hooks/business/use-clusters';
 import { useOverprovisionAi } from '@/hooks/business/use-overprovision-ai';
 import { useRouterPush } from '@/hooks/common/router';
 import { fetchGetGrafanaSettings, fetchGetModuleOverprovision } from '@/service/api';
@@ -31,6 +32,7 @@ defineOptions({ name: 'ForecastResultsOverprovisionDetail' });
  * it asks nothing until the user opens it and presses "analyse".
  */
 const { t, locale } = useI18n();
+const { nameOf, labelOf, loadClusters } = useClusters();
 const p = (key: string, named?: Record<string, unknown>) => t(`page.overprovision.${key}`, named ?? {});
 const route = useRoute();
 const router = useRouter();
@@ -155,6 +157,7 @@ async function analyzeWithAi() {
 }
 
 onMounted(() => {
+  loadClusters();
   ai.checkReady();
   ai.show(moduleId.value);
   fetchGetGrafanaSettings().then(({ data }) => {
@@ -173,7 +176,9 @@ onMounted(() => {
           <template #icon><SvgIcon icon="carbon:arrow-left" /></template>
           {{ p('backToList') }}
         </NButton>
-        <span class="module-title">{{ detail?.name ?? '' }}</span>
+        <span class="module-title" :title="detail?.cluster ? nameOf(detail.cluster) : undefined">
+          {{ detail ? labelOf(detail.name, detail.cluster) : '' }}
+        </span>
         <span class="filter-item">
           <HelpLabel :label="p('window')" :help="p('windowHelp')" class="filter-help" />
           <span class="w-250px"><TimeRangeField v-model="range" :clearable="false" size="small" /></span>

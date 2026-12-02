@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
-import { NButton, NCard, NRadioButton, NRadioGroup, NSpin, NTag } from 'naive-ui';
+import { NButton, NCard, NModal, NRadioButton, NRadioGroup, NSpin, NTable, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import HelpLabel from '@/components/common/help-label.vue';
 import SvgIcon from '@/components/custom/svg-icon.vue';
 import { type ECOption, useEcharts } from '@/hooks/common/echarts';
+import { useClusters } from '@/hooks/business/use-clusters';
 import { useRouterPush } from '@/hooks/common/router';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetDashboard } from '@/service/api';
@@ -25,6 +26,7 @@ defineOptions({ name: 'Dashboard' });
 const { t } = useI18n();
 const theme = useThemeStore();
 const { routerPushByKey } = useRouterPush();
+const { labelOf, nameOf, loadClusters } = useClusters();
 const p = (key: string, named?: Record<string, unknown>) => t(`page.dashboard.${key}`, named ?? {});
 
 /** the window of the figures, in hours: a day, a week or a month back from now */
@@ -215,104 +217,90 @@ const flagType: Record<string, 'error' | 'warning' | 'info' | 'default'> = {
   bypass: 'default'
 };
 
+/** the modules that need a look are opened from their card: which ones, and for which reason */
+const showAttention = ref(false);
+const FLAGS = ['failing', 'degraded', 'stale', 'no_recommendation', 'bypass'] as const;
+
+// ---- the recently scaled modules: what the operator changed in the window, one row for each module
+const actionType = (action: string) => (action === 'ScaleUp' ? 'info' : 'success');
 const columnMap = {
   name: {
     title: t('page.forecast.modules.name'),
     key: 'name',
-    minWidth: 140,
-    ellipsis: { tooltip: true }
+    minWidth: 200,
+    ellipsis: { tooltip: true },
+    render: (row: Api.Forecast.DashboardScaled) => labelOf(row.name, row.cluster)
+  },
+  cluster: {
+    title: t('page.forecast.modules.cluster'),
+    key: 'cluster',
+    minWidth: 120,
+    ellipsis: { tooltip: true },
+    render: (row: Api.Forecast.DashboardScaled) => nameOf(row.cluster) || '-'
   },
   workload: {
     title: t('page.forecast.modules.workload'),
     key: 'workload',
-    minWidth: 160,
-    ellipsis: { tooltip: true },
-    render: (row: Api.Forecast.DashboardModule) => `${row.namespace}/${row.workload}`
-  },
-  mode: {
-    title: t('page.forecast.modules.mode'),
-    key: 'mode',
-    width: 96,
-    align: 'center',
-    render: (row: Api.Forecast.DashboardModule) => t(`page.forecast.modules.mode_${row.mode}`)
-  },
-  flags: {
-    title: p('flags'),
-    key: 'flags',
-    minWidth: 200,
-    render: (row: Api.Forecast.DashboardModule) =>
-      h(
-        'span',
-        { class: 'inline-flex flex-wrap gap-4px' },
-        row.flags.map(flag =>
-          h(NTag, { size: 'small', bordered: false, type: flagType[flag] ?? 'default' }, () => p(`flag_${flag}`))
-        )
-      )
-  },
-  algorithm: {
-    title: t('page.forecast.effect.algorithmInUse'),
-    key: 'algorithm',
-    minWidth: 120,
-    ellipsis: { tooltip: true },
-    render: (row: Api.Forecast.DashboardModule) => row.algorithm || '-'
-  },
-  replicas: {
-    title: p('recommended'),
-    key: 'replicas',
-    width: 100,
-    align: 'center',
-    render: (row: Api.Forecast.DashboardModule) => (row.recommended_at ? String(row.replicas) : '-')
-  },
-  recommended_at: {
-    title: p('recommendedAt'),
-    key: 'recommended_at',
-    width: 170,
-    render: (row: Api.Forecast.DashboardModule) => formatDateTime(row.recommended_at)
-  },
-  last_run_at: {
-    title: p('lastRunAt'),
-    key: 'last_run_at',
-    width: 170,
-    render: (row: Api.Forecast.DashboardModule) => formatDateTime(row.last_run_at)
-  },
-  last_error: {
-    title: p('lastError'),
-    key: 'last_error',
     minWidth: 200,
     ellipsis: { tooltip: true },
-    render: (row: Api.Forecast.DashboardModule) =>
-      row.last_error
-        ? `${reasonText(row.last_error)}${inParens(p('failuresInRow', { n: row.consecutive_failures }))}`
-        : '-'
+    render: (row: Api.Forecast.DashboardScaled) => `${row.namespace}/${row.workload}`
+  },
+  ups: { title: p('colUps'), key: 'ups', width: 100, align: 'center' },
+  downs: { title: p('colDowns'), key: 'downs', width: 100, align: 'center' },
+  last_at: {
+    title: p('colLastAt'),
+    key: 'last_at',
+    width: 170,
+    render: (row: Api.Forecast.DashboardScaled) => formatDateTime(row.last_at)
+  },
+  last_change: {
+    title: p('colLastChange'),
+    key: 'last_change',
+    width: 190,
+    render: (row: Api.Forecast.DashboardScaled) =>
+      h('span', { class: 'inline-flex items-center gap-6px whitespace-nowrap' }, [
+        h(NTag, { size: 'small', bordered: false, type: actionType(row.last_action) }, () =>
+          t(`page.forecast.executions.action_${row.last_action}`)
+        ),
+        `${row.last_from} → ${row.last_to}`
+      ])
+  },
+  source: {
+    title: p('colSource'),
+    key: 'source',
+    width: 130,
+    render: (row: Api.Forecast.DashboardScaled) =>
+      row.decision_source ? t(`page.forecast.executions.source_${row.decision_source}`, row.decision_source) : '-'
   },
   operate: {
     title: t('common.operate'),
     key: 'operate',
-    width: operateWidth([p('openEffect')]),
+    width: operateWidth([p('openRecords')]),
     fixed: 'right',
     align: 'center',
-    render: (row: Api.Forecast.DashboardModule) =>
+    render: (row: Api.Forecast.DashboardScaled) =>
       h(
         NButton,
         {
           size: 'tiny',
           type: 'primary',
           secondary: true,
-          onClick: () => routerPushByKey('forecast-results_effect', { query: { module: String(row.id) } })
+          onClick: () => routerPushByKey('forecast-actions_executions', { query: { module: String(row.id) } })
         },
-        () => p('openEffect')
+        () => p('openRecords')
       )
   }
 };
 const cfg = useTableColumnConfig({
-  pageCode: 'dashboard_attention',
+  pageCode: 'dashboard_scaled',
   columnMap,
-  defaultKeys: ['name', 'workload', 'mode', 'flags', 'algorithm', 'replicas', 'last_error', 'operate'],
+  defaultKeys: ['name', 'ups', 'downs', 'last_at', 'last_change', 'workload', 'source', 'operate'],
   columnMinWidths: { operate: 100 }
 });
 
 onMounted(() => {
   cfg.initColumnConfig();
+  loadClusters();
   load();
 });
 </script>
@@ -354,8 +342,12 @@ onMounted(() => {
           :bordered="false"
           size="small"
           class="stat rounded-16px shadow-sm"
-          :class="{ 'stat-alert': (data?.modules.attention ?? 0) > 0 }"
+          :class="{
+            'stat-alert': (data?.modules.attention ?? 0) > 0,
+            'stat-click': (data?.modules.attention ?? 0) > 0
+          }"
           data-home-card="attention"
+          @click="(data?.modules.attention ?? 0) > 0 && (showAttention = true)"
         >
           <div class="stat-head">
             <span
@@ -449,22 +441,95 @@ onMounted(() => {
       </div>
     </NSpin>
 
-    <div class="attention-list flex-shrink-0">
+    <div class="attention-list flex-shrink-0" data-home-scaled>
       <ListTablePanel
-        :title="p('attentionList')"
-        :help="p('attentionListHelp')"
+        :title="p('scaledList')"
+        :help="p('scaledListHelp')"
         :cfg="cfg"
         :loading="loading"
-        :data="data?.attention ?? []"
+        :data="data?.scaled ?? []"
         :remote="false"
         :pagination="pagination"
-        :empty-hint="p('allGood')"
-      />
+        :empty-hint="p('scaledNone')"
+      >
+        <template v-if="data && data.scaled_modules > data.scaled.length" #suffix>
+          <span class="text-12px opacity-70">
+            {{ p('scaledCount', { n: data.scaled_modules, m: data.scaled.length }) }}
+          </span>
+        </template>
+      </ListTablePanel>
     </div>
+
+    <!-- the modules that need a look: which, and the basis of each reason -->
+    <NModal
+      v-model:show="showAttention"
+      preset="card"
+      :title="p('attentionOpen')"
+      style="width: min(900px, 94vw)"
+      data-attention-modal
+    >
+      <div class="flex-col gap-10px">
+        <div class="text-13px opacity-80">{{ p('attentionWhy') }}</div>
+        <ul class="flag-help">
+          <li v-for="flag in FLAGS" :key="flag">
+            <NTag size="small" :bordered="false" :type="flagType[flag]">{{ p(`flag_${flag}`) }}</NTag>
+            {{ p(`flagHelp_${flag}`) }}
+          </li>
+        </ul>
+        <div class="overflow-x-auto">
+          <NTable size="small" :single-line="false">
+            <thead>
+              <tr>
+                <th>{{ t('page.forecast.modules.name') }}</th>
+                <th>{{ t('page.forecast.modules.mode') }}</th>
+                <th>{{ p('flags') }}</th>
+                <th>{{ p('lastError') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in data?.attention ?? []" :key="row.id">
+                <td>
+                  {{ labelOf(row.name, row.cluster) }}
+                  <div class="text-12px opacity-65">{{ row.namespace }}/{{ row.workload }}</div>
+                </td>
+                <td>{{ t(`page.forecast.modules.mode_${row.mode}`) }}</td>
+                <td>
+                  <span class="inline-flex flex-wrap gap-4px">
+                    <NTag v-for="flag in row.flags" :key="flag" size="small" :bordered="false" :type="flagType[flag]">
+                      {{ p(`flag_${flag}`) }}
+                    </NTag>
+                  </span>
+                </td>
+                <td>
+                  {{
+                    row.last_error
+                      ? `${reasonText(row.last_error)}${inParens(p('failuresInRow', { n: row.consecutive_failures }))}`
+                      : '-'
+                  }}
+                </td>
+              </tr>
+            </tbody>
+          </NTable>
+        </div>
+      </div>
+    </NModal>
   </div>
 </template>
 
 <style scoped>
+.stat-click {
+  cursor: pointer;
+}
+.flag-help {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 22px;
+}
 .home :deep(.home-spin) {
   min-height: 120px;
 }

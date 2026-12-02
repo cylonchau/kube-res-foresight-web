@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NFormItemGi, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import BatchActions from '@/components/business/batch-actions.vue';
@@ -26,12 +26,15 @@ defineOptions({ name: 'RecommendationModeEvaluations' });
 type Row = Api.RecommendationMode.Evaluation;
 
 const { t } = useI18n();
-const { moduleOptions, loadModules } = useForecastModules();
 const search = reactive({
   moduleId: null as number | null,
   caliber: null as string | null,
   covered: null as string | null,
   range: lastHours(24 * 30) as [number, number] | null
+});
+const { moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
 });
 const caliberOptions = CALIBERS.map(value => ({ label: value, value }));
 const coveredOptions = computed(() => [
@@ -41,6 +44,7 @@ const coveredOptions = computed(() => [
 const list = usePagedList<Row>(async (page, pageSize) => {
   const { data } = await fetchGetRecommendationEvaluations({
     module_id: search.moduleId ?? undefined,
+    cluster: cluster.value ?? undefined,
     caliber: search.caliber ?? undefined,
     covered: search.covered ?? undefined,
     ...rangeParams(search.range),
@@ -174,6 +178,8 @@ const cfg = useTableColumnConfig({
   )
 });
 
+watch(cluster, () => list.search());
+
 onMounted(async () => {
   cfg.initColumnConfig();
   await loadModules();
@@ -184,6 +190,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="4" @search="list.search" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="6" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

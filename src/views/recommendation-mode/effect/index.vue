@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
+import { h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NFormItemGi, NSelect, NTag, NTooltip } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
@@ -10,6 +10,7 @@ import { usePagedList } from '@/hooks/business/use-paged-list';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetRecommendationEffect } from '@/service/api';
 import { copyCell } from '@/utils/copy-cell';
+import { helpTitle } from '@/utils/help-title';
 import { formatDateTime } from '@/utils/date';
 import { formatBytes, formatMilli, formatPercent, roundedBytes, roundedMilli } from '@/utils/format';
 import { reasonText } from '@/utils/reason';
@@ -23,14 +24,18 @@ type Row = Api.RecommendationMode.Effect;
 const { t, locale } = useI18n();
 /** the platform writes its reasons in English: the Chinese page translates the ones it knows */
 const said = (text: string) => (locale.value === 'zh-CN' ? reasonText(text) : text);
-const { moduleOptions, loadModules } = useForecastModules();
 const search = reactive({
   moduleId: null as number | null,
   range: lastHours(24 * 7) as [number, number] | null
 });
+const { moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
+});
 const list = usePagedList<Row>(async (page, pageSize) => {
   const { data } = await fetchGetRecommendationEffect({
     module_id: search.moduleId ?? undefined,
+    cluster: cluster.value ?? undefined,
     ...rangeParams(search.range),
     page,
     page_size: pageSize
@@ -150,7 +155,8 @@ const columnMap: Record<string, any> = {
       })
   },
   actual: {
-    title: t('page.recommendationMode.actualCoverage'),
+    title: () =>
+      helpTitle(t('page.recommendationMode.actualCoverage'), t('page.recommendationMode.actualCoverageHelp')),
     key: 'actual',
     width: 170,
     align: 'center',
@@ -210,6 +216,8 @@ const cfg = useTableColumnConfig({
   ]
 });
 
+watch(cluster, () => list.search());
+
 onMounted(async () => {
   cfg.initColumnConfig();
   await loadModules();
@@ -220,6 +228,21 @@ onMounted(async () => {
 <template>
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="4" @search="list.search" @reset="resetSearch">
+      <NFormItemGi
+        v-if="multipleClusters"
+        class="list-search-select-field list-search-short-field"
+        :span="4"
+        :label="t('page.forecast.modules.cluster')"
+        data-cluster-filter
+      >
+        <NSelect
+          v-model:value="cluster"
+          filterable
+          clearable
+          :options="clusterOptions"
+          :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+        />
+      </NFormItemGi>
       <NFormItemGi class="list-search-select-field" :span="7" :label="t('page.forecast.modules.name')">
         <NSelect
           v-model:value="search.moduleId"

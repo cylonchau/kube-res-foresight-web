@@ -8,6 +8,8 @@ import { directionOf, sourceType, sourceWord } from '@/utils/source-tag';
 import { spanOf } from '@/utils/module-report';
 import { type BasisDetail, caliberText, sourceOfDecision, windowText } from '@/utils/recommendation-basis';
 import { inParens } from '@/utils/punctuation';
+import { parseReplicaCalc } from '@/utils/replica-calc';
+import ReplicaCalcView from '@/components/business/replica-calc-view.vue';
 
 defineOptions({ name: 'DecisionSummary' });
 
@@ -34,7 +36,11 @@ interface Detail extends BasisDetail {
   need?: Api.Forecast.NeedDetail;
   degraded?: Record<string, string>;
   degrade_notes?: Record<string, string>;
-  rule?: { replicas_first?: boolean; calculation?: { caliber?: string; period?: string } | null };
+  rule?: {
+    replicas_taken?: boolean;
+    replicas_first?: boolean;
+    calculation?: { caliber?: string; period?: string; replicas_plan?: string } | null;
+  };
 }
 
 const props = defineProps<{ detail: Detail }>();
@@ -146,6 +152,9 @@ const twoWays = computed(() => {
   return running > 0 && replicas.value !== running;
 });
 
+/** how the replicas of a result of the fixed formula were worked out, when the platform kept it with the result */
+const replicaCalc = computed(() => parseReplicaCalc(props.detail.rule?.calculation?.replicas_plan));
+
 /** what the need was worked out from names the figure that differs from the decision */
 const neededLabel = computed(() => {
   const from = props.detail.need?.basis;
@@ -221,9 +230,14 @@ const currentFrom = computed(() => {
           {{ t('page.forecast.modules.algorithm') }} · {{ card.algorithm }}
         </div>
         <div v-if="card.note" class="text-12px leading-18px text-error">{{ card.note }}</div>
-        <div v-if="card.reason" class="why" :title="card.reason">{{ card.reason }}</div>
+        <div v-if="card.reason" class="why">{{ card.reason }}</div>
       </div>
     </div>
+    <ReplicaCalcView
+      v-if="replicaCalc && detail.rule?.replicas_taken !== false"
+      :calc="replicaCalc"
+      :decided="detail.replicas?.set ? detail.replicas.value : null"
+    />
   </section>
 </template>
 
@@ -280,15 +294,13 @@ const currentFrom = computed(() => {
   font-size: 20px;
   line-height: 28px;
 }
-/* a long formula is written out in full below: the card keeps its first lines */
+/* the formula is written out in full: nothing is cut off, a long line wraps */
 .why {
-  display: -webkit-box;
-  overflow: hidden;
   font-size: 12px;
   line-height: 18px;
-  opacity: 0.75;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .one-way {
   padding: 8px 12px;

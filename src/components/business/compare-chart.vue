@@ -9,7 +9,7 @@ import { valueAxisFor } from '@/utils/chart-axis';
 import { formatDecimal, formatMeasured } from '@/utils/format';
 import type { RuleCurve } from '@/utils/recommendation-mode';
 import { breakAfter, brokenLine, heldLine, holes, standsFor } from '@/utils/series-gaps';
-import { DASHES, LINE_COLORS, type LineKind, dashArray } from '@/utils/chart-lines';
+import { LINE_COLORS, type LineKind, dashArray, lookOf, sampleOf } from '@/utils/chart-lines';
 import { useThemeStore } from '@/store/modules/theme';
 
 defineOptions({ name: 'CompareChart' });
@@ -216,6 +216,8 @@ interface Entry {
   meaning: string;
   tip?: string;
   idle?: boolean;
+  /** the base (P90, P95, P99, MAX) a recommended line is made of: it decides how the line is drawn */
+  caliber?: string;
 }
 const say = (key: string, named?: Record<string, unknown>) => t(`page.forecast.compare.${key}`, named ?? {});
 const names = computed(() => ({
@@ -239,7 +241,8 @@ function ruleEntry(rule: RuleCurve): Entry {
     label: amount ? `${props.metric?.short ?? ''} ${rule.name}`.trim() : rule.name,
     kind: running ? 'configured' : 'recommended',
     color: colors.value.caliber[rule.caliber],
-    meaning
+    meaning,
+    caliber: rule.caliber
   };
 }
 const entries = computed<Entry[]>(() => {
@@ -357,7 +360,7 @@ const markOf = (shown: boolean) => (shown ? { symbol: 'circle' } : {});
 
 /** adds one line: how it is drawn follows its kind, so a measured value is never taken for a worked out one */
 function addLine(series: Record<string, unknown>[], entry: Entry, data: unknown[], extra: Record<string, unknown>) {
-  const { width, type } = DASHES[entry.kind];
+  const { width, type, opacity } = lookOf(entry.kind, entry.caliber);
   picks.push({ name: entry.name, kind: entry.kind, axis: Number(extra.yAxisIndex ?? 0), data });
   series.push({
     name: entry.name,
@@ -366,8 +369,8 @@ function addLine(series: Record<string, unknown>[], entry: Entry, data: unknown[
     showSymbol: true,
     symbol: 'none',
     symbolSize: 4,
-    lineStyle: { width, type, color: entry.color },
-    itemStyle: { color: entry.color },
+    lineStyle: { width, type, color: entry.color, opacity },
+    itemStyle: { color: entry.color, opacity },
     // pointing at one line brings it forward and dims the others
     emphasis: { focus: 'series', blurScope: 'coordinateSystem', lineStyle: { width: width + 0.8 } },
     blur: { lineStyle: { opacity: 0.25 }, itemStyle: { opacity: 0.25 } },
@@ -448,7 +451,11 @@ function visibleLines() {
     if (!entry) continue;
     const few = rule.data.length <= FEW_POINTS;
     const data = points.map(point => ({ value: [point.at, point.value], ...markOf(point.made && few) }));
-    addLine(series, entry, data, { step: 'end', yAxisIndex: rule.axis === 1 ? 1 : undefined, z: 8 });
+    addLine(series, entry, data, {
+      step: 'end',
+      yAxisIndex: rule.axis === 1 ? 1 : undefined,
+      z: lookOf(entry.kind, entry.caliber).z
+    });
   }
   // the forecasts are drawn in front, so a forecast is never hidden behind what happened
   for (const alg of props.algorithms) {
@@ -603,7 +610,7 @@ function nearestTooltip(at: number) {
     const entry = entryOf(line.name);
     const figure = entry && figureAt(line, at);
     if (!entry || !figure) continue;
-    const sample = `<svg width="22" height="8" style="display:inline-block;margin-right:6px;vertical-align:middle"><line x1="0" y1="4" x2="22" y2="4" stroke="${entry.color}" stroke-width="2" stroke-dasharray="${dashArray(entry.kind)}"/></svg>`;
+    const sample = `<svg width="22" height="8" style="display:inline-block;margin-right:6px;vertical-align:middle"><line x1="0" y1="4" x2="22" y2="4" stroke="${entry.color}" stroke-opacity="${sampleOf(entry.kind, entry.caliber).opacity}" stroke-width="${sampleOf(entry.kind, entry.caliber).width}" stroke-dasharray="${dashArray(entry.kind, entry.caliber)}"/></svg>`;
     const count = line.axis === 1 || !props.unit;
     const text = count ? formatDecimal(figure.value, 0) : formatMeasured(figure.value, props.unit);
     const needs =
@@ -792,8 +799,9 @@ watch(
                 x2="26"
                 y2="4"
                 :stroke="item.color"
-                stroke-width="2"
-                :stroke-dasharray="dashArray(item.kind)"
+                :stroke-opacity="sampleOf(item.kind, item.caliber).opacity"
+                :stroke-width="sampleOf(item.kind, item.caliber).width"
+                :stroke-dasharray="dashArray(item.kind, item.caliber)"
               />
             </svg>
             {{ item.label }}
