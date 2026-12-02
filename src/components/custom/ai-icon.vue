@@ -1,23 +1,34 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import { useThemeVars } from 'naive-ui';
+
 defineOptions({ name: 'AiIcon' });
 
 /**
- * The mark of "问 AI", made of the three things the product is: the heptagon of the system logo (Kubernetes), its wheel of seven spokes, and the AI's spark. As an `orb` the
- * heptagon is filled with colours that turn under a fixed light and a glow that breathes, the wheel turns slowly, a small light runs around it (the dot of the logo) and the
- * spark in the middle twinkles; it is the mark of every entry of a page and of the windows. As a `spark` it is the two sparks of the same colours alone, small, beside one item,
- * moving gently and faster when pointed at. Under the system setting for less movement the colours and the wheel stand still and the lights go on moving.
+ * The mark of "问 AI", made of the three things the product is: the wheel of seven spokes of the system logo (Kubernetes) and the AI's spark, on a circle. As an `orb` the circle is
+ * filled with the colours of the theme (its main colour, lighter and darker) that turn under a fixed light, with a glow that breathes, the wheel turns slowly, a small light runs
+ * around it (the dot of the logo) and the spark in the middle twinkles; it is the mark of every entry of a page and of the windows. As a `spark` it is the two sparks in the main colour
+ * of the theme alone, small, beside one item, moving gently and faster when pointed at. The colours are the theme's, so the mark changes with the theme colour chosen and with the dark
+ * mode. Under the system setting for less movement the colours and the wheel stand still and the lights go on moving.
  */
 withDefaults(defineProps<{ variant?: 'orb' | 'spark'; size?: number }>(), { variant: 'orb', size: 18 });
 
-/** the wheel: seven spokes between the rim and the edge of the heptagon, as in the logo */
+/** the wheel: seven spokes between the rim and the edge of the circle, as in the logo */
 const SPOKES = Array.from({ length: 7 }, (_, i) => (i * 360) / 7);
+
+const vars = useThemeVars();
+/** the theme's colours the mark is painted with */
+const colors = computed(() => ({
+  '--ai-c1': vars.value.primaryColor,
+  '--ai-c4': vars.value.primaryColorPressed
+}));
 </script>
 
 <template>
   <span
     class="ai-icon"
     :class="`is-${variant}`"
-    :style="{ width: `${size}px`, height: `${size}px` }"
+    :style="{ width: `${size}px`, height: `${size}px`, ...colors }"
     aria-hidden="true"
     data-ai-icon
   >
@@ -27,26 +38,26 @@ const SPOKES = Array.from({ length: 7 }, (_, i) => (i * 360) / 7);
     <span class="ai-icon-art">
       <svg v-if="variant === 'orb'" viewBox="0 0 64 64" width="100%" height="100%">
         <g class="ai-wheel">
-          <circle cx="32" cy="33.5" r="19" class="ai-rim" />
+          <circle cx="32" cy="32" r="18" class="ai-rim" />
           <path
             v-for="angle in SPOKES"
             :key="angle"
             class="ai-spoke"
-            d="M32 7.5V14.5"
-            :transform="`rotate(${angle} 32 33.5)`"
+            d="M32 7V13.5"
+            :transform="`rotate(${angle} 32 32)`"
           />
         </g>
         <g class="ai-orbit">
-          <circle cx="32" cy="33.5" r="19" fill="none" stroke="none" />
-          <circle class="ai-dot" cx="32" cy="14.5" r="3.4" />
+          <circle cx="32" cy="32" r="18" fill="none" stroke="none" />
+          <circle class="ai-dot" cx="32" cy="14" r="3.2" />
         </g>
         <path
           class="ai-spark-large"
-          d="M32 20.5c1.9 8.2 5.1 11.4 13.3 13.3-8.2 1.9-11.4 5.1-13.3 13.3-1.9-8.2-5.1-11.4-13.3-13.3 8.2-1.9 11.4-5.1 13.3-13.3Z"
+          d="M32 20.5c1.7 7.4 4.6 10.3 12 12-7.4 1.7-10.3 4.6-12 12-1.7-7.4-4.6-10.3-12-12 7.4-1.7 10.3-4.6 12-12Z"
         />
         <path
           class="ai-spark-small"
-          d="M46.5 14.5c.6 2.8 1.7 3.9 4.5 4.5-2.8.6-3.9 1.7-4.5 4.5-.6-2.8-1.7-3.9-4.5-4.5 2.8-.6 3.9-1.7 4.5-4.5Z"
+          d="M47 13c.6 2.8 1.7 3.9 4.5 4.5-2.8.6-3.9 1.7-4.5 4.5-.6-2.8-1.7-3.9-4.5-4.5 2.8-.6 3.9-1.7 4.5-4.5Z"
         />
       </svg>
       <svg v-else viewBox="0 0 24 24" width="100%" height="100%">
@@ -75,32 +86,38 @@ const SPOKES = Array.from({ length: 7 }, (_, i) => (i * 360) / 7);
   position: absolute;
   inset: 0;
 }
-/* the glow of the heptagon: a shadow that follows its outline and breathes */
+/* the glow of the circle: a shadow in the main colour that breathes */
 .ai-icon-glow {
+  border-radius: 50%;
   animation: ai-glow 2s ease-in-out infinite;
 }
-/* the heptagon of the logo, with colours that turn under a fixed light from the upper left */
+/* the circle, with the colours of the theme that turn under a fixed light from the upper left */
 .ai-icon-shape {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  clip-path: polygon(50% 0, 86.7% 19.8%, 95.8% 64.1%, 70.3% 100%, 29.7% 100%, 4.2% 64.1%, 13.3% 19.8%);
+  border-radius: 50%;
 }
 .ai-icon-shape::before {
   position: absolute;
   inset: -25%;
   content: '';
-  background: conic-gradient(from 0deg, #326ce5, #2f9bff, #12c2e9, #7c5cff, #b14cf0, #326ce5);
-  animation: ai-turn 2.6s linear infinite;
+  background: conic-gradient(
+    from 0deg,
+    var(--ai-c1),
+    color-mix(in srgb, var(--ai-c1) 58%, #fff),
+    var(--ai-c1),
+    var(--ai-c4),
+    color-mix(in srgb, var(--ai-c1) 80%, #fff),
+    var(--ai-c1)
+  );
+  animation: ai-turn 3s linear infinite;
 }
 .ai-icon-shape::after {
   position: absolute;
   inset: 0;
   content: '';
-  background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 55%);
-}
-.ai-icon-art {
-  overflow: visible;
+  background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%);
 }
 .ai-icon-art svg {
   overflow: visible;
@@ -108,25 +125,22 @@ const SPOKES = Array.from({ length: 7 }, (_, i) => (i * 360) / 7);
 .is-orb .ai-rim,
 .is-orb .ai-spoke {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.85);
+  stroke: rgba(255, 255, 255, 0.9);
   stroke-width: 3;
   stroke-linecap: round;
 }
-.is-orb .ai-spoke {
-  stroke-width: 3.2;
-}
 .is-orb .ai-spark-large,
-.is-orb .ai-spark-small {
+.is-orb .ai-spark-small,
+.is-orb .ai-dot {
   fill: #fff;
 }
 .is-orb .ai-dot {
-  fill: #8ff4ee;
-  filter: drop-shadow(0 0 2px #8ff4ee);
+  filter: drop-shadow(0 0 2px #fff);
 }
 .ai-wheel,
 .ai-orbit {
   transform-box: view-box;
-  transform-origin: 50% 52.3%;
+  transform-origin: 50% 50%;
 }
 .ai-wheel {
   animation: ai-turn 14s linear infinite reverse;
@@ -145,13 +159,13 @@ const SPOKES = Array.from({ length: 7 }, (_, i) => (i * 360) / 7);
 .is-orb .ai-spark-large {
   animation: ai-breathe 2.2s ease-in-out infinite;
 }
-/* beside one item: the two sparks in the colours of the mark, which move all the time (gently) and faster when pointed at */
+/* beside one item: the two sparks in the colours of the theme, which move all the time (gently) and faster when pointed at */
 .is-spark .ai-spark-large {
-  fill: #326ce5;
+  fill: var(--ai-c1);
   animation: ai-breathe 2.6s ease-in-out infinite;
 }
 .is-spark .ai-spark-small {
-  fill: #12a8d9;
+  fill: var(--ai-c4);
   animation: ai-twinkle 1.8s ease-in-out infinite;
 }
 .is-spark:hover .ai-spark-small {
@@ -168,10 +182,10 @@ const SPOKES = Array.from({ length: 7 }, (_, i) => (i * 360) / 7);
 @keyframes ai-glow {
   0%,
   100% {
-    filter: drop-shadow(0 0 1px rgba(50, 108, 229, 0.45));
+    box-shadow: 0 0 1px color-mix(in srgb, var(--ai-c1) 40%, transparent);
   }
   50% {
-    filter: drop-shadow(0 0 4px rgba(79, 140, 255, 0.95));
+    box-shadow: 0 0 7px 1px color-mix(in srgb, var(--ai-c1) 85%, transparent);
   }
 }
 @keyframes ai-twinkle {

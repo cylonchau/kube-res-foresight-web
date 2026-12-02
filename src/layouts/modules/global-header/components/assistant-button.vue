@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useEventListener } from '@vueuse/core';
+import { onClickOutside, useEventListener } from '@vueuse/core';
 import { NButton, useThemeVars } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import AssistantChat from '@/components/business/assistant-chat.vue';
@@ -110,6 +110,27 @@ function startResize(event: PointerEvent, horizontal: boolean, vertical: boolean
   window.addEventListener('pointerup', stop);
 }
 
+// a click on the page outside the window folds it away (the entry itself toggles it, and what the conversation opens over the page - a menu, a dialog, a side window - is not "outside")
+const panelRef = ref<HTMLElement | null>(null);
+onClickOutside(
+  panelRef,
+  () => {
+    if (store.panelOpen) store.panelOpen = false;
+  },
+  {
+    ignore: [
+      '.assistant-button',
+      '.n-popover',
+      '.n-dropdown-menu',
+      '.n-base-select-menu',
+      '.n-modal-container',
+      '.n-drawer-container',
+      '.n-dialog',
+      '.n-message-container'
+    ]
+  }
+);
+
 function refresh() {
   if (mayAsk.value) store.loadStatus();
 }
@@ -135,6 +156,7 @@ watch(mayAsk, refresh);
       <Transition name="assistant-panel">
         <section
           v-show="store.panelOpen"
+          ref="panelRef"
           class="assistant-panel"
           :class="{ 'is-mobile': appStore.isMobile, 'is-expanded': expanded && !appStore.isMobile }"
           :style="panelStyle"
