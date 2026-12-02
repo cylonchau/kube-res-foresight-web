@@ -1562,7 +1562,10 @@ const local = {
       aiStart: 'AI analysis',
       statPeak: 'Peak',
       sparseNote:
-        '{resource}: the {period} window of the recommendation should hold {expected} points at one per {step}; Prometheus gave only {points} ({share}, about {days} days of data), under {need}, so P90, P95 and P99 give no suggestion. The use is read from Prometheus: little of it means the module has too short a history there (it is new, was renamed or relabelled, or Prometheus keeps less). Wait for the data to build up, or shorten the "Statistics window" in the module parameters (for example to {shorter} days).'
+        '{resource}: the {period} window of the recommendation should hold {expected} points at one per {step}; Prometheus gave only {points} ({share}, about {days} days of data), under {need}, so P90, P95 and P99 give no suggestion. The use is read from Prometheus: little of it means the module has too short a history there (it is new, was renamed or relabelled, or Prometheus keeps less). Wait for the data to build up, or shorten the "Statistics window" in the module parameters (for example to {shorter} days).',
+      figureNoData: 'No data in the last hour',
+      figureNeedReplicas: 'Needs a replicas metric',
+      figureTimeout: 'Read timed out'
     },
     diagnostics: {
       title: 'System diagnostics',

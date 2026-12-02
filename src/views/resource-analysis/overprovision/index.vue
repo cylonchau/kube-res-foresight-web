@@ -17,6 +17,7 @@ import { operateProps } from '@/utils/operate-button';
 import { reasonText } from '@/utils/reason';
 import AssistantEntry from '@/components/business/assistant-entry.vue';
 import { useAskAi } from '@/hooks/business/use-ask-ai';
+import { figureKind } from '@/utils/figure-why';
 
 defineOptions({ name: 'ForecastResultsOverprovision' });
 
@@ -189,12 +190,7 @@ const figure = (row: Api.Forecast.Module, field: Field) => {
   // a figure that is not there says why in the cell, not only on hover: not set on the Pod, the metric the module has not bound, or the query that failed
   const why = got?.errors?.[field] || got?.errors?.all || '';
   if (!why) return text;
-  const kind = why.includes('Pod template sets none')
-    ? 'figureUnset'
-    : why.includes('has no k8s_')
-      ? 'figureNoMetric'
-      : 'figureFailed';
-  return h('span', { class: 'opacity-60', title: reasonText(why), 'data-no-copy': true }, p(kind));
+  return h('span', { class: 'opacity-60', title: reasonText(why), 'data-no-copy': true }, p(figureKind(why)));
 };
 
 const figureColumn = (key: Field, title: string) => ({
