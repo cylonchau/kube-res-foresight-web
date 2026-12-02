@@ -1135,8 +1135,8 @@ const local = {
       nodeTypeHelp:
         'The resource class from the memory and the CPU one Pod needs at the basis chosen on this page (a class set on the module wins); the module list, the dashboard and the node pool recommendation work it out the same way. Beside it is the pool of that type from the node pools.',
       nodePool_none: 'No node pool is switched on',
-      nodePool_picked: 'Recommended pool {name}',
-      nodePool_pickedNodes: 'Recommended pool {name} ({n} node(s) of the cluster carry its labels)',
+      nodePool_picked: 'Recommended pool {name}, node labels {labels}',
+      nodePool_pickedNodes: 'Recommended pool {name}, node labels {labels} ({n} node(s) of the cluster carry them)',
       nodePool_no_class: 'No pool yet: the resource class is not evaluated',
       nodePool_no_pool: 'No {kind} node pool is switched on',
       nodePool_no_node: 'No node of the cluster carries the labels of a {kind} pool',
@@ -1511,7 +1511,7 @@ const local = {
       applyDescReplicas:
         'Only the replicas are applied: the CPU and memory Requests and Limits of a Pod stay. The figures are those of the caliber chosen on the page ({caliber}).',
       applyDescConfig:
-        'Only the CPU and memory Requests and the Limits ratio of a Pod are applied: the replicas stay. The figures are those of the caliber chosen on the page ({caliber}).',
+        'Only the CPU and memory Requests, the Limits and the recommended node pool of a Pod are applied: the replicas stay. The Requests go in the request per Pod of the module and in the default it falls back to; the floor and the cap are ticked only when they would hold the recommendation off, and under each item it says what the module will in fact use. The figures are those of the caliber chosen on the page ({caliber}).',
       applyDesc:
         'Tick what to apply, and choose which parameter of the module each one goes in. What changes is the parameters of the module; the workload in the cluster is not touched.',
       applyEnabled: 'This module is switched on: the change takes part in the calculation as soon as it is saved.',
@@ -1530,11 +1530,11 @@ const local = {
       applyItem_replicas: 'Recommended replicas',
       applyItem_normalReplicas: 'Replicas of the normal hours',
       applyItem_peakReplicas: 'Replicas of the busy hours',
-      applyField_pod_cpu_request_milli: 'Stated Pod CPU request',
+      applyField_pod_cpu_request_milli: 'CPU request per Pod',
       applyField_min_cpu_milli: 'CPU floor value',
       applyField_max_cpu_milli: 'CPU cap value',
       applyField_fallback_cpu_milli: 'Fallback CPU',
-      applyField_pod_memory_request_bytes: 'Stated Pod memory request',
+      applyField_pod_memory_request_bytes: 'Memory request per Pod',
       applyField_min_memory_bytes: 'Memory floor value',
       applyField_max_memory_bytes: 'Memory cap value',
       applyField_fallback_memory_bytes: 'Fallback memory',
@@ -1544,6 +1544,28 @@ const local = {
       applyField_max_replicas: 'Most replicas',
       applyField_fallback_replicas: 'Fallback replicas',
       applyField_fixed_replicas: 'Fixed replicas (switched on with it)',
+      applyField_node_pool_enabled: 'Follow the recommended node pool (switch node pools on)',
+      applyItem_nodePool: 'Recommended node pool and node labels',
+      applyPoolOn: 'On',
+      applyPoolOff: 'Off',
+      applyPoolNone: 'No node pool can be applied',
+      applyPoolNote:
+        'Once on, admission and the auto mode put a new Pod on this node pool by the recommended resource class and write the Node Selector: {labels}. The recommendation mode only shows it. The pools and their labels are set on the node pool page.',
+      applyHeld_min:
+        'The module will in fact use {value}: its floor {bound} is above the recommendation. Tick the floor above to change it too, and what is used is the recommendation.',
+      applyHeld_floorRatio:
+        'The module will in fact use {value}: the floor coefficient times the request per Pod is {bound}, above the recommendation. Tick the request per Pod above to change it too.',
+      applyHeld_max:
+        'The module will in fact use {value}: its cap {bound} is below the recommendation. Tick the cap above to change it too, and what is used is the recommendation.',
+      applyHeldOk: 'After it is applied the module uses {value}, as recommended.',
+      applyLimitOk: 'After it is applied the Limits are {value} (Requests × {ratio}), as recommended.',
+      applyLimitDiffers:
+        'After it is applied the Limits will be {value}, not the {wanted} recommended: the Requests above are moved by the floor or the cap, or the limit coefficient cannot go beyond 10 times.',
+      applyLimitOff:
+        'The limit coefficient is not put in the module (it is 0 now): the Limits stay as the workload declares them and the recommended Limits do not take effect.',
+      applyFailed: 'Not applied: {reason}',
+      applyNotKept:
+        'The module was saved, but these parameters hold another value than the one applied: {fields}. Check them in the module management.',
       slowRead: 'Prometheus is slow: the platform keeps reading in the background, {n} s so far',
       slowReadProgress:
         'Prometheus is slow: the platform keeps reading in the background: {stage} {done}/{total} answered, {n} s so far',
@@ -3328,6 +3350,9 @@ const local = {
         fixedReplicas: 'Fixed replicas',
         headroom: 'Recommendation coefficient',
         more: 'More',
+        sectionPodSpec: 'Requests of one Pod',
+        descPodSpec:
+          'The module keeps the CPU and memory requests each Pod declares (0 = not kept): a recommendation of the resource dashboard applied to the module goes in them, and the floor coefficient takes them as its base. Changing them does not change the workload in the cluster.',
         sectionCapacity: 'Capacity and replicas',
         sectionReplicasHint:
           'How many requests one Pod carries safely and how the replicas are worked out. The capacity reserve coefficient is set under "Coefficients"; the least and most replicas under "Safety bounds > Replica bounds".',

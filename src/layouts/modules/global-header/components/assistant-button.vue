@@ -42,7 +42,7 @@ const colors = computed(() => ({ background: vars.value.modalColor, color: vars.
 // the size of the window: dragged from its left edge, bottom edge or corner, and kept for the next visit; "expanded" fills the right side
 const SIZE_KEY = 'assistant_panel_size';
 const MIN = { width: 360, height: 360 };
-const size = reactive({ width: 420, height: 620 });
+const size = reactive({ width: 520, height: 700 });
 const expanded = ref(false);
 try {
   const saved = JSON.parse(localStorage.getItem(SIZE_KEY) || '{}');
@@ -195,8 +195,8 @@ watch(mayAsk, refresh);
   z-index: 2000;
   display: flex;
   flex-direction: column;
-  width: 420px;
-  height: min(620px, calc(100vh - 80px));
+  width: 520px;
+  height: min(700px, calc(100vh - 80px));
   overflow: hidden;
   border-radius: 12px;
   box-shadow:

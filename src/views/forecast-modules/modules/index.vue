@@ -2320,6 +2320,21 @@ onMounted(() => {
           <div class="mod-group-title">{{ t('page.forecast.modules.groupSafety') }}</div>
           <div class="mod-group-desc">{{ t('page.forecast.modules.groupSafetyDesc') }}</div>
         </div>
+        <!-- the Pod request the module states, where the capacity section does not hold it (that one is of the forecast mode with dynamic replicas): a recommendation applied from the resource dashboard goes in it, and the floor coefficient takes it as its base -->
+        <section v-if="!(predicts && form.replica_mode === 'dynamic')" class="mod-sec" data-pod-spec>
+          <div class="mod-sec-title">
+            <span>{{ t('page.forecast.modules.sectionPodSpec') }}</span>
+          </div>
+          <div class="mod-sec-desc">{{ t('page.forecast.modules.descPodSpec') }}</div>
+          <NForm :model="form" label-placement="top">
+            <NFormItem :label="t('page.forecast.modules.podCpuRequest')">
+              <NInputNumber v-model:value="form.pod_cpu_request_milli" :min="0" class="w-full" />
+            </NFormItem>
+            <NFormItem :label="t('page.forecast.modules.podMemoryRequest')">
+              <NInputNumber v-model:value="form.pod_memory_request_mib" :min="0" class="w-full" />
+            </NFormItem>
+          </NForm>
+        </section>
         <section class="mod-sec">
           <div class="mod-sec-title">
             <span>{{ t('page.forecast.modules.sectionBounds') }}</span>

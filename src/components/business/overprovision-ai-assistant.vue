@@ -298,8 +298,8 @@ const lacksComparison = computed(
 .ai-window {
   display: flex;
   flex-direction: column;
-  width: min(420px, calc(100vw - 32px));
-  height: min(520px, calc(100vh - 150px));
+  width: min(560px, calc(100vw - 32px));
+  height: min(640px, calc(100vh - 150px));
   overflow: hidden;
   border-radius: 12px;
   box-shadow:
@@ -307,8 +307,8 @@ const lacksComparison = computed(
     0 0 0 1px rgba(128, 128, 128, 0.2);
 }
 .ai-window.is-expanded {
-  width: min(760px, calc(100vw - 32px));
-  height: min(760px, calc(100vh - 110px));
+  width: min(980px, calc(100vw - 32px));
+  height: min(860px, calc(100vh - 110px));
 }
 .ai-window-header,
 .ai-window-footer {

@@ -1088,8 +1088,8 @@ const local = {
       nodeTypeHelp:
         '按页面上选的口径比较单个 Pod 的内存和 CPU 需求得出资源类型（模块里指定的优先），模块列表、资源大盘和节点池推荐用同一套算法。下面是按这个类型从节点池管理里推荐的节点池。',
       nodePool_none: '没有启用的节点池',
-      nodePool_picked: '推荐节点池 {name}',
-      nodePool_pickedNodes: '推荐节点池 {name}（本集群有 {n} 个节点带它的标签）',
+      nodePool_picked: '推荐节点池 {name}，节点标签 {labels}',
+      nodePool_pickedNodes: '推荐节点池 {name}，节点标签 {labels}（本集群有 {n} 个节点带这些标签）',
       nodePool_no_class: '资源类型还没有评估，暂不推荐节点池',
       nodePool_no_pool: '没有启用的{kind}节点池',
       nodePool_no_node: '本集群没有节点带{kind}节点池的标签',
@@ -1442,7 +1442,7 @@ const local = {
       applyDescReplicas:
         '只应用副本数：单个 Pod 的 CPU、内存 Requests 和 Limits 不动。数字按页面上选的计算口径（{caliber}）。',
       applyDescConfig:
-        '只应用单个 Pod 的 CPU、内存 Requests 和 Limits 比例：副本数不动。数字按页面上选的计算口径（{caliber}）。',
+        '只应用单个 Pod 的 CPU、内存 Requests、Limits 和推荐的节点池：副本数不动。Requests 同时放进每个 Pod 的请求值和降级默认，保底值和封顶值只在会拦住推荐值时才勾上；每一项下面写着模块实际会按多少生效。数字按页面上选的计算口径（{caliber}）。',
       applyEnabled: '这个模块已启用，改动保存后会马上参与计算。',
       applyEmpty: '资源大盘还没有可应用的推荐（还没读到使用量，或数据不够）。',
       applyNone: '至少勾选一项',
@@ -1459,11 +1459,11 @@ const local = {
       applyItem_replicas: '推荐副本数',
       applyItem_normalReplicas: '常态时段的副本数',
       applyItem_peakReplicas: '高负载时段的副本数',
-      applyField_pod_cpu_request_milli: '声明的 Pod CPU 请求量',
+      applyField_pod_cpu_request_milli: '每个 Pod 的 CPU 请求值',
       applyField_min_cpu_milli: 'CPU 保底值',
       applyField_max_cpu_milli: 'CPU 封顶值',
       applyField_fallback_cpu_milli: '降级默认 CPU',
-      applyField_pod_memory_request_bytes: '声明的 Pod 内存请求量',
+      applyField_pod_memory_request_bytes: '每个 Pod 的内存请求值',
       applyField_min_memory_bytes: '内存保底值',
       applyField_max_memory_bytes: '内存封顶值',
       applyField_fallback_memory_bytes: '降级默认内存',
@@ -1473,6 +1473,26 @@ const local = {
       applyField_max_replicas: '最大副本数',
       applyField_fallback_replicas: '降级默认副本数',
       applyField_fixed_replicas: '固定副本数（同时开启）',
+      applyField_node_pool_enabled: '按推荐的节点池调度（开启节点池推荐）',
+      applyItem_nodePool: '推荐节点池与节点标签',
+      applyPoolOn: '已开启',
+      applyPoolOff: '未开启',
+      applyPoolNone: '没有可以应用的节点池',
+      applyPoolNote:
+        '开启后，准入和自动模式在创建 Pod 时按推荐的资源类型把它调度到这个节点池，并写入 Node Selector：{labels}；推荐模式只展示。节点池和它的标签在节点池页面里配置。',
+      applyHeld_min:
+        '模块实际会按 {value} 生效：保底值 {bound} 高于推荐值。勾选上面的保底值一并调整，生效的才是推荐值。',
+      applyHeld_floorRatio:
+        '模块实际会按 {value} 生效：保底系数乘以每个 Pod 的请求值是 {bound}，高于推荐值。勾选上面的每个 Pod 的请求值一并调整。',
+      applyHeld_max:
+        '模块实际会按 {value} 生效：封顶值 {bound} 低于推荐值。勾选上面的封顶值一并调整，生效的才是推荐值。',
+      applyHeldOk: '应用后模块实际按 {value} 生效，与推荐一致。',
+      applyLimitOk: '应用后 Limits 为 {value}（Requests × {ratio}），与推荐一致。',
+      applyLimitDiffers:
+        '应用后 Limits 会是 {value}，与推荐的 {wanted} 不同：上面的 Requests 被保底值或封顶值调整了，或者 limit 系数最多只能到 10 倍。',
+      applyLimitOff: 'limit 系数没有放进模块（现在是 0）：Limits 保持工作负载自己声明的，推荐的 Limits 不会生效。',
+      applyFailed: '没有应用：{reason}',
+      applyNotKept: '模块保存了，但这些参数的值和应用的不一样：{fields}。请到模块管理里核对。',
       slowRead: 'Prometheus 读取较慢，平台在后台继续读，读完自动显示，已等待 {n} 秒',
       slowReadProgress:
         'Prometheus 读取较慢，平台在后台继续读，读完自动显示：{stage} 已完成 {done}/{total}，已等待 {n} 秒',
@@ -3139,6 +3159,9 @@ const local = {
         headroom: '推荐值系数',
         more: '更多',
         sectionCapacity: '容量与副本',
+        sectionPodSpec: '单个 Pod 的请求值',
+        descPodSpec:
+          '模块里记着每个 Pod 声明的 CPU、内存请求值（0 = 没记）：资源大盘的推荐应用到模块时写在这里，保底系数也以它为基准。改它不会改集群里的工作负载。',
         sectionReplicasHint:
           '单个 Pod 能安全承载多少请求、副本数怎么求。容量保留系数在「计算系数」里设置；最小、最大副本数在「安全边界 > 副本边界」里。',
         descBasic: '这个模块管的是哪个工作负载，以及是否预测、以什么方式运行。',

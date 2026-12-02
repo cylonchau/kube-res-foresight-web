@@ -51,7 +51,8 @@ watch(
   <NDrawer
     :show="store.drawerOpen"
     placement="right"
-    width="min(520px, 100vw)"
+    :mask-closable="true"
+    width="min(680px, 100vw)"
     @update:show="value => !value && store.closeDrawer()"
   >
     <NDrawerContent closable body-content-style="display: flex; flex-direction: column; height: 100%; padding: 0">

@@ -18,6 +18,7 @@ import { reasonText } from '@/utils/reason';
 import AssistantEntry from '@/components/business/assistant-entry.vue';
 import { useAskAi } from '@/hooks/business/use-ask-ai';
 import { figureKind } from '@/utils/figure-why';
+import AiIcon from '@/components/custom/ai-icon.vue';
 
 defineOptions({ name: 'ForecastResultsOverprovision' });
 
@@ -168,6 +169,8 @@ function factsOf(row: Api.Forecast.Module) {
     `${p('colMemLimit')}: ${amount('memory_limit')}`
   ];
 }
+/** the width of the icon-only "ask AI" button of a row (a round tiny button) */
+const ICON_BUTTON = 24;
 function askModule(row: Api.Forecast.Module) {
   assistant.ask({ topic: 'resources', moduleId: row.id, moduleName: row.name, facts: factsOf(row) });
 }
@@ -239,14 +242,24 @@ const columnMap: Record<string, any> = {
   operate: {
     title: t('common.operate'),
     key: 'operate',
-    width: operateWidth([p('analyze'), t('page.assistant.askAi')]),
+    width: operateWidth([p('analyze')]) + 6 + ICON_BUTTON,
     fixed: 'right',
     align: 'center',
     render: (row: Api.Forecast.Module) =>
       h('span', { class: 'inline-flex items-center gap-6px' }, [
         assistant.available.value
-          ? h(NButton, { size: 'tiny', secondary: true, type: 'info', onClick: () => askModule(row) }, () =>
-              t('page.assistant.askAi')
+          ? h(
+              NButton,
+              {
+                size: 'tiny',
+                circle: true,
+                quaternary: true,
+                title: t('page.assistant.askAi'),
+                'aria-label': t('page.assistant.askAi'),
+                'data-assistant-entry': '',
+                onClick: () => askModule(row)
+              },
+              { icon: () => h(AiIcon, { size: 18 }) }
             )
           : null,
         h(NButton, { size: 'tiny', ...operateProps('run'), onClick: () => open(row) }, () => p('analyze'))

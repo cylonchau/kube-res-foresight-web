@@ -507,9 +507,14 @@ const poolLine = computed(() => {
   const pool = choice.pool;
   if (!pool) return p(`nodePool_${choice.code}`, { kind: choice.class ? t(`page.resourceClass.${choice.class}`) : '' });
   const nodes = pool.matched_nodes;
+  // the labels that select the nodes of the pool: the Node Selector a Pod is put on it with
+  const labels =
+    Object.entries(pool.node_selector ?? {})
+      .map(([key, value]) => `${key}=${value}`)
+      .join(', ') || '-';
   return nodes === undefined
-    ? p('nodePool_picked', { name: pool.name })
-    : p('nodePool_pickedNodes', { name: pool.name, n: nodes });
+    ? p('nodePool_picked', { name: pool.name, labels })
+    : p('nodePool_pickedNodes', { name: pool.name, labels, n: nodes });
 });
 /** the class and the pool in one line, for the question about them */
 const nodeLine = computed(() => {

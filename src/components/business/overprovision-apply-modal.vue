@@ -6,12 +6,14 @@ import OverprovisionApplyTable from '@/components/business/overprovision-apply-t
 import { fetchGetForecastModule, fetchUpdateForecastModule } from '@/service/api';
 import {
   type ApplyCaliber,
-  type ApplyField,
   type ApplyScheme,
   type ApplyTarget,
   applyItems,
+  figuresOf,
+  notWritten,
   payloadOf
 } from '@/utils/overprovision-apply';
+import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'OverprovisionApplyModal' });
 
@@ -39,37 +41,16 @@ const chosen = ref<ApplyTarget[]>([]);
 const module = ref<Api.Forecast.Module | null>(null);
 const saving = ref(false);
 
-const current = computed(() => {
-  const m = module.value;
-  const out: Partial<Record<ApplyField, number>> = {};
-  if (!m) return out;
-  for (const field of [
-    'pod_cpu_request_milli',
-    'min_cpu_milli',
-    'max_cpu_milli',
-    'fallback_cpu_milli',
-    'pod_memory_request_bytes',
-    'min_memory_bytes',
-    'max_memory_bytes',
-    'fallback_memory_bytes',
-    'limit_cpu_ratio',
-    'limit_memory_ratio',
-    'min_replicas',
-    'max_replicas',
-    'fallback_replicas'
-  ] as const) {
-    out[field] = m[field] as number;
-  }
-  // a fixed count that is switched off holds nothing
-  out.fixed_replicas = m.fixed_replicas_enabled ? m.fixed_replicas : 0;
-  return out;
-});
+const current = computed(() => figuresOf(module.value));
+/** why the last try was not kept, and the figures the module answered with that are not the ones put in */
+const failure = ref('');
 
 watch(
   () => props.show,
   async shown => {
     if (!shown) return;
     module.value = null;
+    failure.value = '';
     const { data } = await fetchGetForecastModule(props.moduleId);
     module.value = data ?? null;
   }
@@ -81,14 +62,30 @@ async function apply() {
     return;
   }
   saving.value = true;
+  failure.value = '';
   try {
-    const { error } = await fetchUpdateForecastModule(
+    const { data, error } = await fetchUpdateForecastModule(
       props.moduleId,
       payloadOf(chosen.value) as Api.Forecast.ModulePayload
     );
-    if (error) return;
-    message.success(t('page.overprovision.applyDone', { n: chosen.value.length }));
+    if (error) {
+      const response = (error as any)?.response?.data;
+      failure.value = t('page.overprovision.applyFailed', {
+        reason: reasonText(response?.msg || response?.message || (error as any)?.message)
+      });
+      return;
+    }
+    // what the module answered is read back against what was put in: a figure it kept as another is said, not reported as applied
+    const kept = notWritten(chosen.value, data);
+    module.value = data ?? module.value;
     emit('applied');
+    if (kept.length) {
+      failure.value = t('page.overprovision.applyNotKept', {
+        fields: kept.map(target => t(`page.overprovision.applyField_${target.field}`)).join('、')
+      });
+      return;
+    }
+    message.success(t('page.overprovision.applyDone', { n: chosen.value.length }));
     visible.value = false;
   } finally {
     saving.value = false;
@@ -115,6 +112,7 @@ async function apply() {
       <NAlert v-if="module?.enabled" type="warning" :show-icon="false">
         {{ t('page.overprovision.applyEnabled') }}
       </NAlert>
+      <NAlert v-if="failure" type="error" :show-icon="false" data-apply-failure>{{ failure }}</NAlert>
       <div v-if="!items.length" class="py-16px text-center opacity-70">{{ t('page.overprovision.applyEmpty') }}</div>
       <OverprovisionApplyTable v-else v-model="chosen" :items="items" :current="current" />
       <NSpace justify="end">
