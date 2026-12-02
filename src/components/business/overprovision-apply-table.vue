@@ -8,19 +8,17 @@ import {
   type ApplyTarget,
   type ModuleFigures,
   type Outcome,
-  firstTicked,
   outcomes
 } from '@/utils/overprovision-apply';
-import { formatBytes, formatCores, formatDecimal } from '@/utils/format';
+import { formatBytes, formatDecimal } from '@/utils/format';
 
 defineOptions({ name: 'OverprovisionApplyTable' });
 
 /**
- * What the resource dashboard recommends, one group of rows for each, with the fields of the module it goes in and what those fields hold now. The Requests of the Pod go in
- * several fields at once, each ticked on its own (the Pod request the module states and the default it falls back to; the floor and the cap too when they would hold the
- * recommendation off); the rest goes in the one field that is chosen. Under a Requests or a Limits recommendation the table says what the module will make of it once the ticked
- * fields are put in, so a figure that does not become the recommended one is said before it is saved. The rows that are ticked are what the parent puts in the module; nothing is
- * changed here.
+ * What the resource dashboard recommends, with the fields of the module it goes in and what those fields hold now. The CPU and the memory are two cards side by side, each with the
+ * fields its Requests go in (the Pod request the module states and the default it falls back to), the ratio of its Limits, and under them what is applied and why; what has no
+ * resource (the node pool, the replicas) is below, one row to each. The floor and the cap of the module are not fields to put a recommendation in: the figure that is applied is already
+ * held to them, and the card says when it was. The rows that are ticked are what the parent puts in the module; nothing is changed here.
  */
 interface Props {
   items: ApplyItem[];
@@ -36,20 +34,20 @@ interface State {
   checked: boolean;
   /** the field a row of the one-field kind goes in */
   field: ApplyField;
-  /** the fields ticked of a Requests row */
+  /** the fields ticked of a Requests item */
   fields: ApplyField[];
 }
 const state = ref<Record<string, State>>({});
 
 watch(
-  [() => props.items, () => props.current],
+  () => props.items,
   () => {
     const next: Record<string, State> = {};
     for (const item of props.items) {
       next[item.key] = {
         checked: item.targets.length > 0,
         field: item.targets[0]?.field ?? 'node_pool_enabled',
-        fields: item.multi ? firstTicked(item, props.current) : []
+        fields: item.multi ? [...(item.usual ?? [])] : []
       };
     }
     state.value = next;
@@ -57,31 +55,26 @@ watch(
   { immediate: true }
 );
 
-/** a value of a field as the page writes it: millicores as cores, bytes as GiB or MiB, a ratio as a multiple, the rest as a count */
+/** a value of a field as the page writes it: CPU in millicores as the module keeps it, bytes as GiB or MiB, a ratio as a multiple, the rest as a count */
 function fieldText(field: ApplyField, value: number | undefined) {
-  if (field === 'node_pool_enabled')
+  if (field === 'node_pool_enabled') {
     return value ? t('page.overprovision.applyPoolOn') : t('page.overprovision.applyPoolOff');
+  }
   if (value === undefined || value === null || !Number.isFinite(value) || value <= 0) return '-';
-  if (field.endsWith('_milli')) return `${formatCores(value / 1000, 3)}`;
+  if (field.endsWith('_milli')) return `${formatDecimal(value, 0)}m`;
   if (field.endsWith('_bytes')) return formatBytes(value, 3);
   if (field.endsWith('_ratio')) return `× ${formatDecimal(value, 2)}`;
   return formatDecimal(value, 0);
 }
 
-function recommendedText(item: ApplyItem) {
-  switch (item.kind) {
-    case 'cpu':
-      return formatCores(item.recommended, 3);
-    case 'memory':
-      return formatBytes(item.recommended, 3);
-    case 'ratio':
-      return `${item.key === 'cpuLimits' ? formatCores(item.recommended, 3) : formatBytes(item.recommended, 3)} (${fieldText(item.targets[0].field, item.targets[0].value)})`;
-    case 'pool':
-      return item.pool?.name ?? '';
-    default:
-      return formatDecimal(item.recommended, 0);
-  }
-}
+/** a figure of the dashboard (cores, bytes) as the module keeps it: millicores, bytes */
+const figure = (item: ApplyItem, value: number) =>
+  item.kind === 'memory' || item.key === 'memoryLimits'
+    ? formatBytes(value, 3)
+    : `${formatDecimal(Math.round(value * 1000), 0)}m`;
+/** a figure already in millicores or bytes */
+const unitFigure = (kind: string, value: number) =>
+  kind === 'memory' ? formatBytes(value, 3) : `${formatDecimal(value, 0)}m`;
 
 /** the labels of a node pool as the Node Selector writes them */
 const selectorText = (selector: Record<string, string>) =>
@@ -89,12 +82,7 @@ const selectorText = (selector: Record<string, string>) =>
     .map(([key, value]) => `${key}=${value}`)
     .join(', ');
 
-/** the field a one-field row goes in, with the value it puts there */
-function picked(item: ApplyItem): ApplyTarget {
-  return item.targets.find(candidate => candidate.field === state.value[item.key]?.field) ?? item.targets[0];
-}
-
-/** a field of a Requests row is ticked or not */
+/** a field of a Requests item is ticked or not */
 function tick(key: string, field: ApplyField, on: boolean) {
   const pick = state.value[key];
   if (!pick) return;
@@ -103,13 +91,18 @@ function tick(key: string, field: ApplyField, on: boolean) {
     : pick.fields.filter(name => name !== field);
 }
 
+/** the field a one-field row goes in, with the value it puts there */
+function picked(item: ApplyItem): ApplyTarget {
+  return item.targets.find(candidate => candidate.field === state.value[item.key]?.field) ?? item.targets[0];
+}
+
 /** what a chosen field of an item is, as the parent puts it in the module */
 function targetsOf(item: ApplyItem): ApplyTarget[] {
   const pick = state.value[item.key];
   if (!pick) return [];
   if (item.multi) return item.targets.filter(target => pick.fields.includes(target.field));
   if (!pick.checked) return [];
-  const target = item.targets.find(candidate => candidate.field === pick.field) ?? item.targets[0];
+  const target = picked(item);
   return target ? [target] : [];
 }
 
@@ -123,47 +116,54 @@ watch(
 
 const results = computed<Record<string, Outcome>>(() => outcomes(props.items, props.current, chosen.value));
 
+const find = (key: string) => props.items.find(item => item.key === key);
+/** the CPU and the memory: the Requests item and the Limits item of each */
+const resources = computed(() =>
+  (['cpu', 'memory'] as const)
+    .map(kind => ({ kind, requests: find(`${kind}Requests`), limits: find(`${kind}Limits`) }))
+    .filter(card => card.requests || card.limits)
+);
+/** what is not a resource: the node pool and the replicas */
+const others = computed(() => props.items.filter(item => !/^(cpu|memory)(Requests|Limits)$/.test(item.key)));
+
 const label = (item: ApplyItem) => t(`page.overprovision.applyItem_${item.key}`);
 const fieldLabel = (field: ApplyField) => t(`page.overprovision.applyField_${field}`);
-const cell = (item: ApplyItem, unit: number | null) =>
-  unit === null
-    ? '-'
-    : item.kind === 'memory' || item.key === 'memoryLimits'
-      ? formatBytes(unit, 3)
-      : formatCores(unit, 3);
 
-/** the sentence under a Requests or Limits row: what the module will make of the recommendation with the fields that are ticked */
-function note(item: ApplyItem): { text: string; warn: boolean } | null {
+/** the sentence under the Requests of a card: what was recommended, what is applied, and what the floor or the cap did to it */
+function requestsNote(item: ApplyItem): { text: string; warn: boolean } | null {
+  const bound = item.bound;
+  if (!bound) return null;
+  const named = {
+    raw: unitFigure(item.kind, bound.raw),
+    value: unitFigure(item.kind, bound.value),
+    floor: unitFigure(item.kind, bound.floor),
+    floorSet: unitFigure(item.kind, bound.floorSet),
+    cap: unitFigure(item.kind, bound.cap),
+    factor: formatDecimal(bound.factor, 2)
+  };
+  if (bound.by === 'floor') {
+    const key = bound.factor > 0 && bound.factor !== 1 ? 'applyBound_floorFactor' : 'applyBound_floor';
+    return { warn: true, text: t(`page.overprovision.${key}`, named) };
+  }
+  if (bound.by === 'cap') return { warn: true, text: t('page.overprovision.applyBound_cap', named) };
+  return { warn: false, text: t('page.overprovision.applyBound_none', named) };
+}
+
+/** the sentence under the Limits of a card */
+function limitsNote(item: ApplyItem): { text: string; warn: boolean } | null {
   const outcome = results.value[item.key];
   if (!outcome) return null;
-  if (item.kind === 'cpu' || item.kind === 'memory') {
-    if (outcome.held) {
-      return {
-        warn: true,
-        text: t(`page.overprovision.applyHeld_${outcome.held.by}`, {
-          value: cell(item, outcome.effective),
-          bound: cell(item, outcome.held.bound / (item.kind === 'cpu' ? 1000 : 1))
-        })
-      };
-    }
-    return { warn: false, text: t('page.overprovision.applyHeldOk', { value: cell(item, outcome.effective) }) };
-  }
-  if (item.kind === 'ratio') {
-    if (outcome.effective === null) return { warn: true, text: t('page.overprovision.applyLimitOff') };
-    const ratio = props.current[item.targets[0].field];
-    const param = { value: cell(item, outcome.effective), wanted: cell(item, item.recommended) };
-    if (outcome.differs) return { warn: true, text: t('page.overprovision.applyLimitDiffers', param) };
-    return {
-      warn: false,
-      text: t('page.overprovision.applyLimitOk', { ...param, ratio: formatDecimal(chosenRatio(item, ratio), 2) })
-    };
-  }
-  return null;
-}
-/** the ratio the Limits will be made with: the one put in when it is ticked, else the one the module holds */
-function chosenRatio(item: ApplyItem, now: number | undefined) {
+  if (outcome.effective === null) return { warn: true, text: t('page.overprovision.applyLimitOff') };
   const put = chosen.value.find(target => target.field === item.targets[0].field);
-  return put?.value ?? now ?? 0;
+  const ratio = put?.value ?? props.current[item.targets[0].field] ?? 0;
+  const param = {
+    value: figure(item, outcome.effective),
+    wanted: figure(item, item.recommended),
+    ratio: formatDecimal(ratio, 2)
+  };
+  return outcome.differs
+    ? { warn: true, text: t('page.overprovision.applyLimitDiffers', param) }
+    : { warn: false, text: t('page.overprovision.applyLimitOk', param) };
 }
 
 /** the row of a node pool that cannot be recommended: why */
@@ -174,99 +174,175 @@ const poolWhy = (item: ApplyItem) =>
 </script>
 
 <template>
-  <table class="apply-table">
-    <thead>
-      <tr>
-        <th></th>
-        <th>{{ t('page.overprovision.applyColumnRecommend') }}</th>
-        <th>{{ t('page.overprovision.applyColumnPut') }}</th>
-        <th>{{ t('page.overprovision.applyColumnNow') }}</th>
-        <th>{{ t('page.overprovision.applyColumnNew') }}</th>
-      </tr>
-    </thead>
-    <tbody v-for="item in items" :key="item.key" :data-apply-item="item.key">
-      <!-- the Requests of the Pod: one row to each field it can go in, each ticked on its own -->
-      <template v-if="item.multi && state[item.key]">
-        <tr v-for="(target, index) in item.targets" :key="target.field" :class="{ 'is-first': index === 0 }">
-          <td>
+  <div class="apply">
+    <!-- the CPU and the memory side by side: the fields the Requests go in, the ratio of the Limits, and what is applied -->
+    <div class="apply-cards">
+      <section v-for="card in resources" :key="card.kind" class="apply-card" :data-apply-card="card.kind">
+        <header class="apply-card-title">{{ t(`page.overprovision.applyCard_${card.kind}`) }}</header>
+        <div class="apply-head">
+          <span></span>
+          <span>{{ t('page.overprovision.applyColumnPut') }}</span>
+          <span>{{ t('page.overprovision.applyColumnNow') }}</span>
+          <span>{{ t('page.overprovision.applyColumnNew') }}</span>
+        </div>
+        <template v-if="card.requests && state[card.requests.key]">
+          <div v-for="target in card.requests.targets" :key="target.field" class="apply-row">
             <NCheckbox
-              :checked="state[item.key].fields.includes(target.field)"
+              :checked="state[card.requests.key].fields.includes(target.field)"
               :data-apply-field="target.field"
-              @update:checked="value => tick(item.key, target.field, value)"
+              @update:checked="value => tick(card.requests!.key, target.field, value)"
             />
-          </td>
-          <td>
-            <template v-if="index === 0">
+            <span>{{ fieldLabel(target.field) }}</span>
+            <span class="opacity-75">{{ fieldText(target.field, current[target.field]) }}</span>
+            <span class="font-medium">{{ fieldText(target.field, target.value) }}</span>
+          </div>
+          <div
+            v-if="requestsNote(card.requests)"
+            class="apply-note"
+            :class="{ 'is-warn': requestsNote(card.requests)?.warn }"
+            data-apply-note
+          >
+            {{ requestsNote(card.requests)?.text }}
+          </div>
+        </template>
+        <template v-if="card.limits && state[card.limits.key]">
+          <div class="apply-row">
+            <NCheckbox
+              v-model:checked="state[card.limits.key].checked"
+              :data-apply-field="card.limits.targets[0].field"
+            />
+            <span>{{ fieldLabel(card.limits.targets[0].field) }}</span>
+            <span class="opacity-75">
+              {{ fieldText(card.limits.targets[0].field, current[card.limits.targets[0].field]) }}
+            </span>
+            <span class="font-medium">
+              {{ fieldText(card.limits.targets[0].field, card.limits.targets[0].value) }}
+            </span>
+          </div>
+          <div
+            v-if="limitsNote(card.limits)"
+            class="apply-note"
+            :class="{ 'is-warn': limitsNote(card.limits)?.warn }"
+            data-apply-note
+          >
+            {{ limitsNote(card.limits)?.text }}
+          </div>
+        </template>
+      </section>
+    </div>
+
+    <!-- what is not a resource: one row to each -->
+    <table v-if="others.length" class="apply-table">
+      <tbody>
+        <template v-for="item in others" :key="item.key">
+          <tr v-if="state[item.key]" class="is-first" :data-apply-item="item.key">
+            <td class="apply-check">
+              <NCheckbox v-if="item.targets.length" v-model:checked="state[item.key].checked" />
+            </td>
+            <td>
               <div class="font-medium">{{ label(item) }}</div>
-              <div class="opacity-75">{{ recommendedText(item) }}</div>
+              <template v-if="item.kind === 'pool'">
+                <div v-if="item.pool" class="pool-labels">
+                  <span class="opacity-75">{{ item.pool.name }}</span>
+                  <NTag
+                    v-for="(value, key) in item.pool.selector"
+                    :key="key"
+                    size="small"
+                    :bordered="false"
+                    type="info"
+                  >
+                    {{ key }}={{ value }}
+                  </NTag>
+                </div>
+                <div v-else class="opacity-75">{{ poolWhy(item) }}</div>
+              </template>
+              <div v-else class="opacity-75">{{ formatDecimal(item.recommended, 0) }}</div>
+            </td>
+            <template v-if="item.targets.length">
+              <td>
+                <NSelect
+                  v-if="item.kind !== 'pool' && item.targets.length > 1"
+                  v-model:value="state[item.key].field"
+                  size="small"
+                  :options="
+                    item.targets.map(candidate => ({ label: fieldLabel(candidate.field), value: candidate.field }))
+                  "
+                  class="w-220px"
+                />
+                <span v-else>{{ fieldLabel(item.targets[0].field) }}</span>
+              </td>
+              <td class="opacity-75">{{ fieldText(picked(item).field, current[picked(item).field]) }}</td>
+              <td class="font-medium">{{ fieldText(picked(item).field, picked(item).value) }}</td>
             </template>
-          </td>
-          <td>{{ fieldLabel(target.field) }}</td>
-          <td>{{ fieldText(target.field, current[target.field]) }}</td>
-          <td class="font-medium">{{ fieldText(target.field, target.value) }}</td>
-        </tr>
-      </template>
-      <!-- the node pool: its labels, and the switch of the module that follows it -->
-      <template v-else-if="item.kind === 'pool' && state[item.key]">
-        <tr class="is-first">
-          <td><NCheckbox v-if="item.targets.length" v-model:checked="state[item.key].checked" /></td>
-          <td>
-            <div class="font-medium">{{ label(item) }}</div>
-            <template v-if="item.pool">
-              <div class="opacity-75">{{ item.pool.name }}</div>
-              <div class="pool-labels">
-                <NTag v-for="(value, key) in item.pool.selector" :key="key" size="small" :bordered="false" type="info">
-                  {{ key }}={{ value }}
-                </NTag>
-              </div>
-            </template>
-            <div v-else class="opacity-75">{{ poolWhy(item) }}</div>
-          </td>
-          <template v-if="item.targets.length">
-            <td>{{ fieldLabel('node_pool_enabled') }}</td>
-            <td>{{ fieldText('node_pool_enabled', current.node_pool_enabled) }}</td>
-            <td class="font-medium">{{ fieldText('node_pool_enabled', 1) }}</td>
-          </template>
-          <td v-else colspan="3" class="opacity-75">{{ t('page.overprovision.applyPoolNone') }}</td>
-        </tr>
-        <tr v-if="item.pool" class="note-row">
-          <td></td>
-          <td colspan="4" class="note">
-            {{ t('page.overprovision.applyPoolNote', { labels: selectorText(item.pool.selector) }) }}
-          </td>
-        </tr>
-      </template>
-      <!-- the rest: one field, chosen from a list -->
-      <tr v-else-if="state[item.key]" class="is-first">
-        <td><NCheckbox v-model:checked="state[item.key].checked" /></td>
-        <td>
-          <div class="font-medium">{{ label(item) }}</div>
-          <div class="opacity-75">{{ recommendedText(item) }}</div>
-        </td>
-        <td>
-          <NSelect
-            v-if="item.targets.length > 1"
-            v-model:value="state[item.key].field"
-            size="small"
-            :options="item.targets.map(candidate => ({ label: fieldLabel(candidate.field), value: candidate.field }))"
-            class="w-220px"
-          />
-          <span v-else>{{ fieldLabel(item.targets[0].field) }}</span>
-        </td>
-        <td>{{ fieldText(picked(item).field, current[picked(item).field]) }}</td>
-        <td class="font-medium">{{ fieldText(picked(item).field, picked(item).value) }}</td>
-      </tr>
-      <tr v-if="note(item)" class="note-row">
-        <td></td>
-        <td colspan="4" class="note" :class="{ 'is-warn': note(item)?.warn }" data-apply-note>
-          {{ note(item)?.text }}
-        </td>
-      </tr>
-    </tbody>
-  </table>
+            <td v-else colspan="3" class="opacity-75">{{ t('page.overprovision.applyPoolNone') }}</td>
+          </tr>
+          <tr v-if="item.kind === 'pool' && item.pool" class="note-row">
+            <td></td>
+            <td colspan="4" class="apply-note-cell">
+              {{ t('page.overprovision.applyPoolNote', { labels: selectorText(item.pool.selector) }) }}
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
 </template>
 
 <style scoped>
+.apply {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.apply-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 10px;
+}
+
+.apply-card {
+  padding: 8px 12px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.apply-card-title {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.apply-head,
+.apply-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 84px 84px;
+  align-items: center;
+  column-gap: 8px;
+  padding: 3px 0;
+}
+
+.apply-head {
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.apply-row {
+  border-top: 1px solid rgba(128, 128, 128, 0.15);
+}
+
+.apply-note {
+  margin: 2px 0 4px 32px;
+  opacity: 0.75;
+}
+
+.apply-note.is-warn {
+  color: #c77d0a;
+  opacity: 1;
+}
+
 .apply-table {
   width: 100%;
   border-collapse: collapse;
@@ -274,42 +350,29 @@ const poolWhy = (item: ApplyItem) =>
   line-height: 20px;
 }
 
-.apply-table th,
 .apply-table td {
-  padding: 6px 8px;
+  padding: 4px 8px;
   border-top: 1px solid rgba(128, 128, 128, 0.2);
-  text-align: left;
   vertical-align: middle;
 }
 
-.apply-table th {
-  border-top: 0;
-  font-weight: 600;
-  opacity: 0.8;
+.apply-check {
+  width: 24px;
 }
 
-/* the rows of one recommendation belong together: only the first has a line above it */
-.apply-table tbody tr:not(.is-first) td {
-  border-top-color: transparent;
-}
-
-.apply-table tbody tr.note-row td {
+.apply-table tr.note-row td {
   padding-top: 0;
   border-top-color: transparent;
 }
 
-.note {
+.apply-note-cell {
   opacity: 0.75;
-}
-
-.note.is-warn {
-  color: #c77d0a;
-  opacity: 1;
 }
 
 .pool-labels {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   margin-top: 2px;
 }

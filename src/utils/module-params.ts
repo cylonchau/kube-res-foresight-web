@@ -191,6 +191,8 @@ const GROUPS: Array<{ key: string; rows: Descriptor[] }> = [
       { field: 'rec_memory_limit_factor', kind: 'multiple', system: 'limitFactor' },
       { field: 'rec_limit_guard', kind: 'share', system: 'limitGuard' },
       { field: 'floor_ratio', kind: 'share' },
+      { field: 'floor_cpu_factor', kind: 'multiple' },
+      { field: 'floor_memory_factor', kind: 'multiple' },
       { field: 'baseline', kind: 'days', system: 'baseline', systemOnly: true },
       { field: 'severe', kind: 'share', system: 'severe', systemOnly: true },
       { field: 'moderate', kind: 'share', system: 'moderate', systemOnly: true }
@@ -291,6 +293,8 @@ const ASKED: Record<string, { kind: AskKind; variant?: AskVariant }> = {
   rec_memory_limit_factor: { kind: 'setting' },
   rec_limit_guard: { kind: 'setting' },
   floor_ratio: { kind: 'setting' },
+  floor_cpu_factor: { kind: 'setting' },
+  floor_memory_factor: { kind: 'setting' },
   oom_memory_uplift: { kind: 'setting' },
   oom_weight: { kind: 'setting' },
   oom_calc_working_set_ratio: { kind: 'setting' },

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { NAlert, NButton, NModal, NSpace, useMessage } from 'naive-ui';
+import { NAlert, NButton, NModal, NSpace, NTag, useMessage } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import OverprovisionApplyTable from '@/components/business/overprovision-apply-table.vue';
 import { fetchGetForecastModule, fetchUpdateForecastModule } from '@/service/api';
@@ -35,13 +35,14 @@ const { t } = useI18n();
 const message = useMessage();
 
 const visible = computed({ get: () => props.show, set: value => emit('update:show', value) });
-const items = computed(() => applyItems(props.detail, props.scheme, props.caliber));
+const module = ref<Api.Forecast.Module | null>(null);
+/** what the module holds now: the floor and the cap hold the Requests that are applied, so the items are made from it (and made again when it is read) */
+const current = computed(() => figuresOf(module.value));
+const items = computed(() => applyItems(props.detail, props.scheme, props.caliber, current.value));
 const caliberName = computed(() => (props.caliber === 'all' ? 'MAX' : props.caliber));
 const chosen = ref<ApplyTarget[]>([]);
-const module = ref<Api.Forecast.Module | null>(null);
 const saving = ref(false);
 
-const current = computed(() => figuresOf(module.value));
 /** why the last try was not kept, and the figures the module answered with that are not the ones put in */
 const failure = ref('');
 
@@ -97,20 +98,50 @@ async function apply() {
   <NModal
     v-model:show="visible"
     preset="card"
-    :title="
-      t(`page.overprovision.applyTitle${scheme === 'replicas' ? 'Replicas' : 'Config'}`, { caliber: caliberName })
-    "
-    class="w-880px max-w-95vw"
+    :style="{ width: 'min(1240px, 94vw)' }"
+    :content-style="{ maxHeight: 'calc(100vh - 220px)', overflowY: 'auto' }"
   >
-    <div class="flex-col gap-10px">
-      <div class="text-12px leading-20px opacity-75">
+    <template #header>
+      <span class="inline-flex items-center gap-6px">
         {{
-          t(`page.overprovision.applyDesc${scheme === 'replicas' ? 'Replicas' : 'Config'}`, { caliber: caliberName })
+          t(`page.overprovision.applyTitle${scheme === 'replicas' ? 'Replicas' : 'Config'}`, { caliber: caliberName })
         }}
-        {{ t('page.overprovision.applyDesc') }}
-      </div>
-      <NAlert v-if="module?.enabled" type="warning" :show-icon="false">
-        {{ t('page.overprovision.applyEnabled') }}
+        <IconTooltip icon="mdi-help-circle" placement="bottom">
+          <div class="max-w-460px leading-22px">
+            {{
+              t(`page.overprovision.applyDesc${scheme === 'replicas' ? 'Replicas' : 'Config'}`, {
+                caliber: caliberName
+              })
+            }}
+            {{ t('page.overprovision.applyDesc') }}
+          </div>
+        </IconTooltip>
+      </span>
+    </template>
+    <div class="flex-col gap-10px">
+      <!-- what this applies will change, and what it leaves alone, in colours that stand out -->
+      <NAlert type="warning" :show-icon="false" class="impact" data-apply-impact>
+        <div class="impact-line">
+          <NTag size="small" type="warning" :bordered="false" class="impact-tag">
+            {{ t('page.overprovision.applyImpactChange') }}
+          </NTag>
+          <span>{{ t(`page.overprovision.applyImpact_${scheme}_change`) }}</span>
+        </div>
+        <div class="impact-line">
+          <NTag size="small" type="success" :bordered="false" class="impact-tag">
+            {{ t('page.overprovision.applyImpactKeep') }}
+          </NTag>
+          <span>{{ t(`page.overprovision.applyImpact_${scheme}_keep`) }}</span>
+        </div>
+        <div class="impact-line">
+          <NTag size="small" type="info" :bordered="false" class="impact-tag">
+            {{ t('page.overprovision.applyImpactWhen') }}
+          </NTag>
+          <span>
+            {{ module?.enabled ? `${t('page.overprovision.applyEnabled')} ` : ''
+            }}{{ t(`page.overprovision.applyImpact_${scheme}_when`) }}
+          </span>
+        </div>
       </NAlert>
       <NAlert v-if="failure" type="error" :show-icon="false" data-apply-failure>{{ failure }}</NAlert>
       <div v-if="!items.length" class="py-16px text-center opacity-70">{{ t('page.overprovision.applyEmpty') }}</div>
@@ -124,3 +155,17 @@ async function apply() {
     </div>
   </NModal>
 </template>
+
+<style scoped>
+.impact-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 22px;
+}
+
+.impact-tag {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+</style>

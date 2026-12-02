@@ -32,6 +32,21 @@ export interface ApplyTarget {
   value: number;
 }
 
+/** how a Requests recommendation was held to the floor and the cap of the module: the figure the dashboard worked out, the figure that is applied, and what moved it */
+export interface BoundInfo {
+  /** the recommendation as the dashboard worked it out (millicores, bytes) */
+  raw: number;
+  /** the figure that is applied: MIN(MAX(raw, effective floor), cap) */
+  value: number;
+  /** the effective floor (the floor set times its coefficient) and the cap; 0 = not set */
+  floor: number;
+  cap: number;
+  /** the floor the person set and its coefficient (0 = none), so the effective floor can be explained */
+  floorSet: number;
+  factor: number;
+  by: 'floor' | 'cap' | null;
+}
+
 export interface ApplyItem {
   /** cpuRequests, memoryRequests, cpuLimits, memoryLimits, replicas, normalReplicas or peakReplicas */
   key: string;
@@ -41,10 +56,12 @@ export interface ApplyItem {
   /** where it can go; the first is the usual one */
   targets: ApplyTarget[];
   /**
-   * the Requests of the Pod are put in several fields at once (the Pod request the module states and the default it falls back to), each ticked on its own; the guardrails
-   * (the floor and the cap) are ticked only when they would hold the recommendation off. The rest is put in one field, chosen from a list.
+   * the Requests of the Pod are put in two fields at once (the Pod request the module states and the default it falls back to), each ticked on its own; the floor and the cap
+   * of the module are never a field to put them in (they are the person's, and the figure put in is already held to them). The rest is put in one field, chosen from a list.
    */
   multi?: boolean;
+  /** how the floor and the cap held a Requests figure */
+  bound?: BoundInfo;
   /** the fields ticked at first of a `multi` item */
   usual?: ApplyField[];
   /** the node pool recommended, with the labels that select its nodes (a `pool` item); absent with `why` when none is */
@@ -77,7 +94,8 @@ export type ApplyCaliber = 'all' | 'P90' | 'P95' | 'P99';
 export function applyItems(
   detail: Api.Overprovision.Detail | null | undefined,
   scheme?: ApplyScheme,
-  caliber: ApplyCaliber = 'all'
+  caliber: ApplyCaliber = 'all',
+  module: ModuleFigures = {}
 ): ApplyItem[] {
   const window = detail?.recommend ?? detail?.windows?.[0];
   if (!window) return [];
@@ -95,15 +113,15 @@ export function applyItems(
   const c = scheme === 'replicas' ? null : figures('cpu');
   if (c) {
     const milli = cpu(c.suggested);
+    const bound = boundOf('cpu', milli, module);
     items.push({
       key: 'cpuRequests',
       kind: 'cpu',
       recommended: c.suggested,
       multi: true,
+      bound,
       usual: ['pod_cpu_request_milli', 'fallback_cpu_milli'],
-      targets: (['pod_cpu_request_milli', 'fallback_cpu_milli', 'min_cpu_milli', 'max_cpu_milli'] as const).map(
-        field => ({ field, value: milli })
-      )
+      targets: (['pod_cpu_request_milli', 'fallback_cpu_milli'] as const).map(field => ({ field, value: bound.value }))
     });
     if (c.suggested_limit >= c.suggested) {
       const ratio = Math.min(Math.max(ratioOf(c.suggested_limit, milli / 1000), 1), 10);
@@ -119,15 +137,18 @@ export function applyItems(
   const m = scheme === 'replicas' ? null : figures('memory');
   if (m) {
     const bytes = memory(m.suggested);
+    const bound = boundOf('memory', bytes, module);
     items.push({
       key: 'memoryRequests',
       kind: 'memory',
       recommended: m.suggested,
       multi: true,
+      bound,
       usual: ['pod_memory_request_bytes', 'fallback_memory_bytes'],
-      targets: (
-        ['pod_memory_request_bytes', 'fallback_memory_bytes', 'min_memory_bytes', 'max_memory_bytes'] as const
-      ).map(field => ({ field, value: bytes }))
+      targets: (['pod_memory_request_bytes', 'fallback_memory_bytes'] as const).map(field => ({
+        field,
+        value: bound.value
+      }))
     });
     if (m.suggested_limit >= m.suggested) {
       const ratio = Math.min(Math.max(ratioOf(m.suggested_limit, bytes), 1), 10);
@@ -208,48 +229,54 @@ export function payloadOf(
   return out;
 }
 
-/** what the module holds in the fields a recommendation is put in, in the unit it keeps them in, and the coefficient of its floor */
-export type ModuleFigures = Partial<Record<ApplyField, number>> & { floor_ratio?: number };
+/** what the module holds in the fields a recommendation is put in, in the unit it keeps them in, and the coefficients of its floors */
+export type ModuleFigures = Partial<Record<ApplyField, number>> & {
+  floor_cpu_factor?: number;
+  floor_memory_factor?: number;
+};
 
-/** the fields of a module that hold the figures of one resource: the Pod request it states, the floor and the cap of a recommendation */
+/** the fields of a module that hold the figures of one resource: the floor set, the cap, the coefficient of the floor, the ratio of the Limits */
 const BOUND_FIELDS = {
-  cpu: { pod: 'pod_cpu_request_milli', min: 'min_cpu_milli', max: 'max_cpu_milli', ratio: 'limit_cpu_ratio' },
+  cpu: { min: 'min_cpu_milli', max: 'max_cpu_milli', factor: 'floor_cpu_factor', ratio: 'limit_cpu_ratio' },
   memory: {
-    pod: 'pod_memory_request_bytes',
     min: 'min_memory_bytes',
     max: 'max_memory_bytes',
+    factor: 'floor_memory_factor',
     ratio: 'limit_memory_ratio'
   }
 } as const;
 
-/** what holds a recommendation off the figure it was made at: the floor the module sets, the floor its coefficient makes of the Pod request it states, or the cap */
-export interface Held {
-  by: 'min' | 'floorRatio' | 'max';
-  bound: number;
+/**
+ * A Requests recommendation held to the floor and the cap of the module, by the rule the platform holds its own recommendations and what it writes on the Pods to:
+ * effective floor = the floor set x its coefficient (no coefficient = 1), and the figure = MIN(MAX(recommended, effective floor), cap). The floor set is never an output: it is the base
+ * every time, so applying again and again gives the same figure. Memory is put in whole MiB (up, not over the cap).
+ */
+export function boundOf(resource: 'cpu' | 'memory', raw: number, module: ModuleFigures): BoundInfo {
+  const fields = BOUND_FIELDS[resource];
+  const floorSet = module[fields.min] ?? 0;
+  const factor = module[fields.factor] ?? 0;
+  const cap = module[fields.max] ?? 0;
+  const floor = floorSet > 0 ? Math.max(Math.ceil(floorSet * (factor > 0 ? factor : 1)), 1) : 0;
+  let value = raw;
+  if (floor > 0 && value < floor) value = floor;
+  if (cap > 0 && value > cap) value = cap;
+  if (resource === 'memory' && value % MIB !== 0) {
+    const up = Math.ceil(value / MIB) * MIB;
+    value = cap > 0 && up > cap ? cap : up;
+  }
+  return { raw, value, floor, cap, floorSet, factor, by: value > raw ? 'floor' : value < raw ? 'cap' : null };
 }
 
-/**
- * What a Requests recommendation becomes under the floor and the cap of the module, as the platform's own calculation holds it (the cap first, then the floor; the floor is the
- * module's minimum or the Pod request it states times the floor coefficient, whichever is more). `held` says what moved it, nothing when it stands as it was recommended.
- */
-export function effectOf(
-  resource: 'cpu' | 'memory',
-  recommended: number,
-  figures: ModuleFigures
-): { value: number; held: Held | null } {
-  const fields = BOUND_FIELDS[resource];
-  const minimum = figures[fields.min] ?? 0;
-  const cap = figures[fields.max] ?? 0;
-  const stated = figures[fields.pod] ?? 0;
-  const ratio = figures.floor_ratio ?? 0;
-  const byRatio = ratio > 0 && stated > 0 ? Math.ceil(stated * ratio) : 0;
-  const floor = Math.max(minimum, byRatio);
-  if (cap > 0 && recommended > cap) return { value: cap, held: { by: 'max', bound: cap } };
-  if (floor > 0 && recommended < floor) {
-    return { value: floor, held: { by: byRatio > minimum ? 'floorRatio' : 'min', bound: floor } };
-  }
-  return { value: recommended, held: null };
+/** what the module will do with a Requests or Limits recommendation once it is applied */
+export interface Outcome {
+  /** the Requests (or the Limits) as the module will have them, in the unit of the dashboard (cores, bytes); null when the module does not decide the Limits */
+  effective: number | null;
+  /** the Limits come out at another figure than the one recommended (the Requests were raised or cut, or the ratio is held at its greatest) */
+  differs: boolean;
 }
+
+/** the most a ratio of the Limits to the Requests can be (see the validation of the module) */
+export const RATIO_MAX = 10;
 
 /** the module as it will be once the chosen fields are put in */
 export function afterApply(current: ModuleFigures, chosen: ApplyTarget[]): ModuleFigures {
@@ -258,62 +285,26 @@ export function afterApply(current: ModuleFigures, chosen: ApplyTarget[]): Modul
   return out;
 }
 
-/**
- * The fields of a `multi` item that are ticked at first: the usual ones, and the floor or the cap too when it would hold the recommendation off (a recommendation that the module
- * then calculates at another figure is not the one that was applied).
- */
-export function firstTicked(item: ApplyItem, current: ModuleFigures): ApplyField[] {
-  const ticked: ApplyField[] = [...(item.usual ?? [])];
-  if (item.kind !== 'cpu' && item.kind !== 'memory') return ticked;
-  const resource = item.kind;
-  const fields = BOUND_FIELDS[resource];
-  const value = item.targets[0]?.value ?? 0;
-  const after = afterApply(
-    current,
-    item.targets.filter(target => ticked.includes(target.field))
-  );
-  const held = effectOf(resource, value, after).held;
-  if (held?.by === 'min') ticked.push(fields.min);
-  if (held?.by === 'max') ticked.push(fields.max);
-  return ticked;
-}
-
-/** what the module will do with a Requests or Limits recommendation once the chosen fields are put in */
-export interface Outcome {
-  /** the Requests (or the Limits) as the module will have them, in the unit of the dashboard (cores, bytes); null when the module does not decide them */
-  effective: number | null;
-  /** what moved a Requests figure off the recommendation */
-  held: Held | null;
-  /** the Limits come out at another figure than recommended (the Requests were moved, or the ratio is held at its greatest) */
-  differs: boolean;
-}
-
-/** the least a ratio is, and the most (see the module's validation) */
-export const RATIO_MAX = 10;
-
-/** the outcome of each Requests and Limits item for the fields chosen, so a figure that does not become what was recommended is said before it is put in */
+/** the outcome of each Limits item for the fields chosen: the Limits are the Requests that are applied times the ratio, and the table says when that is not the recommended Limits */
 export function outcomes(items: ApplyItem[], current: ModuleFigures, chosen: ApplyTarget[]): Record<string, Outcome> {
   const after = afterApply(current, chosen);
   const out: Record<string, Outcome> = {};
   for (const resource of ['cpu', 'memory'] as const) {
     const requests = items.find(item => item.key === `${resource}Requests`);
-    if (!requests) continue;
+    if (!requests?.bound) continue;
     const unit = resource === 'cpu' ? 1000 : 1;
-    const recommended = requests.targets[0].value;
-    const result = effectOf(resource, recommended, after);
-    out[requests.key] = { effective: result.value / unit, held: result.held, differs: result.value !== recommended };
+    out[requests.key] = { effective: requests.bound.value / unit, differs: requests.bound.by !== null };
     const limits = items.find(item => item.key === `${resource}Limits`);
     if (!limits) continue;
     const ratio = after[BOUND_FIELDS[resource].ratio] ?? 0;
     if (ratio <= 0) {
-      out[limits.key] = { effective: null, held: null, differs: false };
+      out[limits.key] = { effective: null, differs: false };
       continue;
     }
-    // the Limits are the Requests as the floor and the cap leave them, times the ratio
     const wanted = limits.recommended;
-    const effective = (result.value / unit) * ratio;
+    const effective = (requests.bound.value / unit) * ratio;
     const wide = Math.abs(effective - wanted) > Math.max(wanted * 0.005, resource === 'cpu' ? 0.001 : 1024 * 1024);
-    out[limits.key] = { effective, held: null, differs: wide };
+    out[limits.key] = { effective, differs: wide };
   }
   return out;
 }
@@ -349,7 +340,8 @@ export function figuresOf(module: Api.Forecast.Module | null | undefined): Modul
   }
   out.fixed_replicas = module.fixed_replicas_enabled ? module.fixed_replicas : 0;
   out.node_pool_enabled = module.node_pool_enabled ? 1 : 0;
-  out.floor_ratio = module.floor_ratio;
+  out.floor_cpu_factor = module.floor_cpu_factor;
+  out.floor_memory_factor = module.floor_memory_factor;
   return out;
 }
 

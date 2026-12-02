@@ -3,9 +3,8 @@ import test from 'node:test';
 import {
   afterApply,
   applyItems,
-  effectOf,
+  boundOf,
   figuresOf,
-  firstTicked,
   formField,
   notWritten,
   outcomes,
@@ -37,7 +36,8 @@ test('the recommendations of the dashboard become items with the fields of the m
   assert.equal(memory.targets[0].value, 7 * GIB);
   assert.deepEqual(
     memory.targets.map(target => target.field),
-    ['pod_memory_request_bytes', 'fallback_memory_bytes', 'min_memory_bytes', 'max_memory_bytes']
+    ['pod_memory_request_bytes', 'fallback_memory_bytes'],
+    "the floor and the cap are the person's, never a field a recommendation is put in"
   );
 });
 
@@ -127,54 +127,87 @@ test('a caliber takes the figures of that percentile alone, not the largest of t
   assert.deepEqual(applyItems(withCaliber, 'config', 'P95'), [], 'a percentile with no figure offers nothing');
 });
 
-test('the Requests go in the Pod request and the default at once, and the floor and the cap only when they hold the recommendation off', () => {
+test('the Requests go in the Pod request and the default at once, and never in the floor or the cap', () => {
   const cpu = applyItems(detail).find(item => item.key === 'cpuRequests')!;
   assert.equal(cpu.multi, true);
-  assert.deepEqual(firstTicked(cpu, { min_cpu_milli: 100, max_cpu_milli: 8000 }), [
-    'pod_cpu_request_milli',
-    'fallback_cpu_milli'
-  ]);
-  // a floor above the recommendation (4450m) is ticked too: the module would otherwise use the floor
-  assert.deepEqual(firstTicked(cpu, { min_cpu_milli: 6000 }), [
-    'pod_cpu_request_milli',
-    'fallback_cpu_milli',
-    'min_cpu_milli'
-  ]);
-  // so is a cap under it
-  assert.deepEqual(firstTicked(cpu, { max_cpu_milli: 2000 }), [
-    'pod_cpu_request_milli',
-    'fallback_cpu_milli',
-    'max_cpu_milli'
-  ]);
-});
-
-test('what the module makes of a recommendation under its floor, its floor coefficient and its cap', () => {
-  assert.deepEqual(effectOf('cpu', 300, { min_cpu_milli: 500 }), { value: 500, held: { by: 'min', bound: 500 } });
-  assert.deepEqual(effectOf('cpu', 300, { max_cpu_milli: 200 }), { value: 200, held: { by: 'max', bound: 200 } });
-  // the Pod request it states times the floor coefficient is a floor of its own, when it is more than the minimum
-  assert.deepEqual(effectOf('cpu', 300, { pod_cpu_request_milli: 1000, floor_ratio: 0.5, min_cpu_milli: 100 }), {
-    value: 500,
-    held: { by: 'floorRatio', bound: 500 }
-  });
-  assert.deepEqual(effectOf('memory', 2 * GIB, { min_memory_bytes: GIB, max_memory_bytes: 4 * GIB }), {
-    value: 2 * GIB,
-    held: null
-  });
-});
-
-test('the outcome of the Limits follows the Requests the module will use, and says when it is not the recommended one', () => {
-  const items = applyItems(detail, 'config');
-  const put = items.flatMap(item =>
-    item.targets.filter(target => target.field === 'pod_cpu_request_milli' || target.field === 'limit_cpu_ratio')
+  assert.deepEqual(cpu.usual, ['pod_cpu_request_milli', 'fallback_cpu_milli']);
+  assert.deepEqual(
+    cpu.targets.map(target => target.field),
+    ['pod_cpu_request_milli', 'fallback_cpu_milli']
   );
-  const ok = outcomes(items, { min_cpu_milli: 100 }, put);
-  assert.equal(ok.cpuRequests.held, null);
-  assert.equal(ok.cpuLimits.differs, false);
-  assert.ok(Math.abs((ok.cpuLimits.effective ?? 0) - 8.9) < 1e-9);
-  // the floor holds the Requests at 6 cores: the Limits are 12 cores, not the 8.9 recommended
-  const held = outcomes(items, { min_cpu_milli: 6000 }, put);
-  assert.equal(held.cpuRequests.held?.by, 'min');
-  assert.equal(held.cpuLimits.differs, true);
+});
+
+test('a recommendation is held to the effective floor (the floor set times its coefficient) and the cap', () => {
+  // CPU: floor 1000m x 0.5 = 500m; 80m is raised to it, 800m stands, 9000m is cut to a cap of 2000m
+  const cpu = { min_cpu_milli: 1000, floor_cpu_factor: 0.5 };
+  assert.deepEqual(boundOf('cpu', 80, cpu), {
+    raw: 80,
+    value: 500,
+    floor: 500,
+    cap: 0,
+    floorSet: 1000,
+    factor: 0.5,
+    by: 'floor'
+  });
+  assert.equal(boundOf('cpu', 800, cpu).value, 800);
+  assert.equal(boundOf('cpu', 800, cpu).by, null);
+  assert.equal(boundOf('cpu', 9000, { ...cpu, max_cpu_milli: 2000 }).value, 2000);
+  assert.equal(boundOf('cpu', 9000, { ...cpu, max_cpu_milli: 2000 }).by, 'cap');
+  // memory: floor 2 GiB x 0.75 = 1.5 GiB; 1 GiB is raised to it
+  const memory = { min_memory_bytes: 2 * GIB, floor_memory_factor: 0.75 };
+  assert.equal(boundOf('memory', GIB, memory).value, 1.5 * GIB);
+  assert.equal(boundOf('memory', GIB, memory).floor, 1.5 * GIB);
+  // no coefficient is a coefficient of 1; no floor is no floor
+  assert.equal(boundOf('cpu', 80, { min_cpu_milli: 1000 }).value, 1000);
+  assert.equal(boundOf('cpu', 80, { floor_cpu_factor: 0.5 }).value, 80);
+  // memory goes in whole MiB, up, and never over the cap
+  assert.equal(boundOf('memory', GIB, {}).value, GIB, 'a whole number of MiB stays');
+  assert.equal(boundOf('memory', GIB, { min_memory_bytes: GIB + 1 }).value, GIB + 1024 * 1024);
+  assert.equal(boundOf('memory', GIB, { min_memory_bytes: GIB + 1, max_memory_bytes: GIB + 1 }).value, GIB + 1);
+});
+
+test('the items are made of the bounded figure, and applying again gives the same figure', () => {
+  const small = {
+    recommend: { cpu: { suggested: 0.08, suggested_limit: 0.12 }, memory: { suggested: GIB, suggested_limit: GIB } },
+    windows: []
+  } as unknown as Api.Overprovision.Detail;
+  let module: Record<string, number> = {
+    min_cpu_milli: 1000,
+    floor_cpu_factor: 0.5,
+    min_memory_bytes: 2 * GIB,
+    floor_memory_factor: 0.75
+  };
+  for (let round = 0; round < 4; round += 1) {
+    const items = applyItems(small, 'config', 'all', module);
+    const cpu = items.find(item => item.key === 'cpuRequests')!;
+    const memory = items.find(item => item.key === 'memoryRequests')!;
+    assert.equal(cpu.targets[0].value, 500, `round ${round + 1}`);
+    assert.equal(cpu.bound?.raw, 80);
+    assert.equal(memory.targets[0].value, 1.5 * GIB, `round ${round + 1}`);
+    // what is applied goes to the Pod request and the default; the floor set stays as it is
+    module = { ...afterApply(module, [...cpu.targets, ...memory.targets]) } as Record<string, number>;
+    assert.equal(module.min_cpu_milli, 1000);
+    assert.equal(module.min_memory_bytes, 2 * GIB);
+  }
+});
+
+test('the Limits are the Requests that are applied times the ratio, and the table says when that is not the recommended Limits', () => {
+  const small = {
+    recommend: { cpu: { suggested: 0.08, suggested_limit: 0.12 } },
+    windows: []
+  } as unknown as Api.Overprovision.Detail;
+  const held = { min_cpu_milli: 1000, floor_cpu_factor: 0.5 };
+  const items = applyItems(small, 'config', 'all', held);
+  const ratio = items.find(item => item.key === 'cpuLimits')!.targets[0];
+  assert.equal(ratio.value, 1.5, 'the ratio is the one of the recommendation: 120m over 80m');
+  const result = outcomes(items, held, [ratio]);
+  assert.equal(result.cpuRequests.effective, 0.5);
+  assert.equal(result.cpuLimits.effective, 0.75, '500m x 1.5');
+  assert.equal(result.cpuLimits.differs, true, 'the recommended Limits were 120m');
+  // not held: the Limits are the recommended ones
+  const free = applyItems(small, 'config', 'all', {});
+  const same = outcomes(free, {}, [free.find(item => item.key === 'cpuLimits')!.targets[0]]);
+  assert.equal(same.cpuLimits.differs, false);
   // a module with no limit ratio leaves the Limits to the workload
   assert.equal(outcomes(items, {}, []).cpuLimits.effective, null);
 });

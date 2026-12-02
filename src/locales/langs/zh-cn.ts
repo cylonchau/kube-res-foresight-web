@@ -1442,8 +1442,8 @@ const local = {
       applyDescReplicas:
         '只应用副本数：单个 Pod 的 CPU、内存 Requests 和 Limits 不动。数字按页面上选的计算口径（{caliber}）。',
       applyDescConfig:
-        '只应用单个 Pod 的 CPU、内存 Requests、Limits 和推荐的节点池：副本数不动。Requests 同时放进每个 Pod 的请求值和降级默认，保底值和封顶值只在会拦住推荐值时才勾上；每一项下面写着模块实际会按多少生效。数字按页面上选的计算口径（{caliber}）。',
-      applyEnabled: '这个模块已启用，改动保存后会马上参与计算。',
+        '只应用单个 Pod 的 CPU、内存 Requests、Limits 和推荐的节点池：副本数不动。Requests 同时放进每个 Pod 的请求值和降级默认；应用的数已经按有效保底值（保底值 × 保底系数）和封顶值取过：低于有效保底值的按有效保底值，高于封顶值的按封顶值。保底值、封顶值和保底系数是你填的，应用不会改它们，所以重复应用结果不变。数字按页面上选的计算口径（{caliber}）。',
+      applyEnabled: '这个模块已启用。',
       applyEmpty: '资源大盘还没有可应用的推荐（还没读到使用量，或数据不够）。',
       applyNone: '至少勾选一项',
       applyDone: '已把 {n} 项应用到模块',
@@ -1480,16 +1480,30 @@ const local = {
       applyPoolNone: '没有可以应用的节点池',
       applyPoolNote:
         '开启后，准入和自动模式在创建 Pod 时按推荐的资源类型把它调度到这个节点池，并写入 Node Selector：{labels}；推荐模式只展示。节点池和它的标签在节点池页面里配置。',
-      applyHeld_min:
-        '模块实际会按 {value} 生效：保底值 {bound} 高于推荐值。勾选上面的保底值一并调整，生效的才是推荐值。',
-      applyHeld_floorRatio:
-        '模块实际会按 {value} 生效：保底系数乘以每个 Pod 的请求值是 {bound}，高于推荐值。勾选上面的每个 Pod 的请求值一并调整。',
-      applyHeld_max:
-        '模块实际会按 {value} 生效：封顶值 {bound} 低于推荐值。勾选上面的封顶值一并调整，生效的才是推荐值。',
-      applyHeldOk: '应用后模块实际按 {value} 生效，与推荐一致。',
-      applyLimitOk: '应用后 Limits 为 {value}（Requests × {ratio}），与推荐一致。',
+      applyCard_cpu: 'CPU',
+      applyCard_memory: '内存',
+      applyBound_none: '推荐 {raw}，按 {value} 应用。',
+      applyBound_floor: '推荐 {raw}，低于有效保底值 {floor}（保底值 {floorSet}），按 {floor} 应用。保底值本身不改。',
+      applyBound_floorFactor:
+        '推荐 {raw}，低于有效保底值 {floor}（保底值 {floorSet} × 保底系数 {factor}），按 {floor} 应用。保底值本身不改。',
+      applyBound_cap: '推荐 {raw}，高于封顶值 {cap}，按封顶值 {cap} 应用。',
+      applyLimitOk: '应用后 Limits 为 {value}（应用的 Requests × {ratio}），与推荐一致。',
       applyLimitDiffers:
-        '应用后 Limits 会是 {value}，与推荐的 {wanted} 不同：上面的 Requests 被保底值或封顶值调整了，或者 limit 系数最多只能到 10 倍。',
+        '应用后 Limits 为 {value}（应用的 Requests × {ratio}），推荐的 Limits 是 {wanted}：Requests 被保底值抬高或被封顶值压低时 Limits 随它变，limit 系数最多 10 倍。',
+      applyImpactChange: '会修改',
+      applyImpactKeep: '不会修改',
+      applyImpactWhen: '生效时间',
+      applyImpact_config_change:
+        '模块的参数：勾上的“每个 Pod 的 CPU / 内存请求值”“降级默认 CPU / 内存”“CPU / 内存 limit 系数”，和“节点池推荐”开关。',
+      applyImpact_config_keep:
+        '副本数（最小、最大、降级默认、固定副本数）、保底值、封顶值、保底系数，以及集群里正在运行的 Deployment 和 Pod。',
+      applyImpact_config_when:
+        '保存后马上参与推荐计算。写到集群里的 Pod 看运行模式：准入模式在 Pod 新建时由 Kyverno 写入，自动模式由 Operator 每 30 秒左右同步并写 Pod 模板（要开启 adjustPodSpec，会滚动更新），推荐模式只展示。',
+      applyImpact_replicas_change: '模块的副本数参数：勾上的“降级默认 / 最小 / 最大副本数”或“固定副本数”。',
+      applyImpact_replicas_keep:
+        '每个 Pod 的 CPU、内存 Requests，limit 系数，保底值、封顶值、保底系数，节点池，以及集群里正在运行的 Pod 规格。',
+      applyImpact_replicas_when:
+        '保存后马上参与推荐计算。自动模式下 Operator 每 30 秒左右同步，扩缩容受冷却时间和单次步长限制，缩容要等全部副本 Ready；其他模式不会改集群里的副本数。',
       applyLimitOff: 'limit 系数没有放进模块（现在是 0）：Limits 保持工作负载自己声明的，推荐的 Limits 不会生效。',
       applyFailed: '没有应用：{reason}',
       applyNotKept: '模块保存了，但这些参数的值和应用的不一样：{fields}。请到模块管理里核对。',
@@ -2741,7 +2755,11 @@ const local = {
           f_rec_limit_guard: 'Limits 峰值占比上限',
           d_rec_limit_guard:
             '推荐副本数下，所有 Pod 的 P99 使用量总和不超过 Limits 总和的这个比例，防止副本被减得太少。0 跟随系统设置。',
-          f_floor_ratio: '保底系数',
+          f_floor_ratio: '按声明请求量的保底系数',
+          f_floor_cpu_factor: 'CPU 保底系数',
+          d_floor_cpu_factor: '有效保底值 = CPU 保底值 × 它，推荐和应用都不低于有效保底值；0 表示保底值照原样。',
+          f_floor_memory_factor: '内存保底系数',
+          d_floor_memory_factor: '有效保底值 = 内存保底值 × 它，推荐和应用都不低于有效保底值；0 表示保底值照原样。',
           d_floor_ratio: '开启保底后，推荐的 CPU、内存不低于模块填写的 Pod 请求量 × 它；关闭时为 0。',
           f_baseline: '推荐分析周期',
           d_baseline: '判断和推荐值用的时间范围，不随图表窗口变化。仅系统设置。',
@@ -3182,7 +3200,13 @@ const local = {
         coeffOomWorkingSet: 'OOM 计算系数 · 工作集',
         coeffOomLimit: 'OOM 计算系数 · 内存上限',
         coeffOomHistory: 'OOM 计算系数 · 内存历史',
-        coeffFloor: '保底系数',
+        coeffFloor: '按声明请求量的保底系数',
+        floorCpuFactor: 'CPU 保底系数',
+        floorMemoryFactor: '内存保底系数',
+        floorFactorHint:
+          '有效保底值 = 上面填的保底值 × 这个系数；推荐、应用到模块、准入和 Operator 都不会低于有效保底值（再受封顶值限制）。填的保底值本身不会被推荐或应用改动，所以重复应用不会越降越低。0 表示不用系数，保底值照原样。例如 CPU 保底值 1000m、系数 0.5，有效保底值 500m；内存 2 GiB、系数 0.75，有效保底值 1.5 GiB。',
+        floorFactorNote:
+          '有效保底值：CPU {cpuSet}m × {cpuFactor} = {cpu}m；内存 {memorySet} MiB × {memoryFactor} = {memory} MiB。推荐值低于它时按它给，高于封顶值时按封顶值给。',
         coeffFloorHint:
           '开启后，推荐的 CPU 和内存不低于「模块声明的 Pod 请求量 × 保底系数」，防止一次推荐把 Pod 压得太小。声明的 Pod 请求量在「容量与副本」里填，没填时这条保底不起作用。范围 0.05 到 1，例：声明 4000 m、系数 0.5，推荐值不低于 2000 m。',
         coeffShortfall: '预测偏差上限',

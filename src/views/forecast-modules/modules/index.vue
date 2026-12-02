@@ -247,6 +247,8 @@ function emptyForm() {
     oom_calc_limit_ratio: 1,
     oom_calc_history_ratio: 1,
     floor_ratio: 0,
+    floor_cpu_factor: 0,
+    floor_memory_factor: 0,
     max_shortfall: 0.5,
     ttl_seconds: 900,
     min_cpu_milli: 0,
@@ -639,13 +641,37 @@ const boundsNote = computed(() => {
   return m('boundsFixed', { min, max });
 });
 
+/** a floor set times its coefficient, rounded up (0 = no floor; no coefficient = 1) */
+function scaledFloor(floor: number, factor: number) {
+  if (!(floor > 0)) return 0;
+  return Math.ceil(floor * (factor > 0 ? factor : 1));
+}
+
+/** the effective floors with the figures of the form: the floor set times its coefficient (0 = the floor as it is), as the platform works them out; the floor set is not changed by it */
+const effectiveFloor = computed(() => ({
+  cpu: scaledFloor(form.min_cpu_milli, form.floor_cpu_factor),
+  memory: scaledFloor(form.min_memory_mib, form.floor_memory_factor)
+}));
+const floorFactorNote = computed(() => {
+  const m = (key: string, named?: Record<string, unknown>) => t(`page.forecast.modules.${key}`, named ?? {});
+  const factor = (value: number) => formatNumber(value > 0 ? value : 1);
+  return m('floorFactorNote', {
+    cpuSet: form.min_cpu_milli || 0,
+    cpuFactor: factor(form.floor_cpu_factor),
+    cpu: effectiveFloor.value.cpu,
+    memorySet: form.min_memory_mib || 0,
+    memoryFactor: factor(form.floor_memory_factor),
+    memory: formatNumber(effectiveFloor.value.memory)
+  });
+});
+
 /** the floor coefficient with the figures of the form: the stated Pod request times it, against the fixed floor value, the larger is the lower bound */
 const floorNote = computed(() => {
   const m = (key: string, named?: Record<string, unknown>) => t(`page.forecast.modules.${key}`, named ?? {});
   const stated = form.pod_cpu_request_milli;
   if (!(stated > 0)) return m('floorNoteNoRequest');
   const byRatio = Math.ceil(stated * form.floor_ratio);
-  const fixed = form.min_cpu_milli;
+  const fixed = effectiveFloor.value.cpu;
   return m('floorNote', {
     stated,
     ratio: formatNumber(form.floor_ratio),
@@ -950,6 +976,8 @@ function payloadFromForm(): Api.Forecast.ModulePayload {
     oom_calc_limit_ratio: form.oom_calc_limit_ratio,
     oom_calc_history_ratio: form.oom_calc_history_ratio,
     floor_ratio: form.floor_ratio,
+    floor_cpu_factor: form.floor_cpu_factor || 0,
+    floor_memory_factor: form.floor_memory_factor || 0,
     max_shortfall: form.max_shortfall,
     ttl_seconds: form.ttl_seconds,
     min_cpu_milli: form.min_cpu_milli,
@@ -2130,6 +2158,29 @@ onMounted(() => {
                 class="w-full"
               />
             </NFormItem>
+            <NFormItem data-floor-factor="cpu">
+              <template #label>
+                <span class="inline-flex items-center gap-4px">
+                  {{ t('page.forecast.modules.floorCpuFactor') }}
+                  <IconTooltip icon="mdi-help-circle" placement="top">
+                    <div class="max-w-360px leading-22px">{{ t('page.forecast.modules.floorFactorHint') }}</div>
+                  </IconTooltip>
+                </span>
+              </template>
+              <NInputNumber v-model:value="form.floor_cpu_factor" :min="0" :max="1" :step="0.05" class="w-full" />
+            </NFormItem>
+            <NFormItem data-floor-factor="memory">
+              <template #label>
+                <span class="inline-flex items-center gap-4px">
+                  {{ t('page.forecast.modules.floorMemoryFactor') }}
+                  <IconTooltip icon="mdi-help-circle" placement="top">
+                    <div class="max-w-360px leading-22px">{{ t('page.forecast.modules.floorFactorHint') }}</div>
+                  </IconTooltip>
+                </span>
+              </template>
+              <NInputNumber v-model:value="form.floor_memory_factor" :min="0" :max="1" :step="0.05" class="w-full" />
+            </NFormItem>
+            <div class="live-note form-note" data-floor-factor-note>{{ floorFactorNote }}</div>
             <NFormItem data-ask="setting">
               <template #label>
                 <span class="inline-flex items-center gap-4px">

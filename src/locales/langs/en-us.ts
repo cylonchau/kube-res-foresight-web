@@ -1511,10 +1511,10 @@ const local = {
       applyDescReplicas:
         'Only the replicas are applied: the CPU and memory Requests and Limits of a Pod stay. The figures are those of the caliber chosen on the page ({caliber}).',
       applyDescConfig:
-        'Only the CPU and memory Requests, the Limits and the recommended node pool of a Pod are applied: the replicas stay. The Requests go in the request per Pod of the module and in the default it falls back to; the floor and the cap are ticked only when they would hold the recommendation off, and under each item it says what the module will in fact use. The figures are those of the caliber chosen on the page ({caliber}).',
+        'Only the CPU and memory Requests, the Limits and the recommended node pool of a Pod are applied: the replicas stay. The Requests go in the request per Pod of the module and in the default it falls back to; the figure applied is already held to the effective floor (the floor x its coefficient) and the cap: one below the effective floor is applied as it, one above the cap as the cap. The floor, the cap and the floor coefficient are yours and applying does not change them, so applying again gives the same figures. The figures are those of the caliber chosen on the page ({caliber}).',
       applyDesc:
         'Tick what to apply, and choose which parameter of the module each one goes in. What changes is the parameters of the module; the workload in the cluster is not touched.',
-      applyEnabled: 'This module is switched on: the change takes part in the calculation as soon as it is saved.',
+      applyEnabled: 'This module is switched on.',
       applyEmpty: 'The resource dashboard has no recommendation to apply yet (no use read, or not enough data).',
       applyNone: 'Tick at least one',
       applyDone: '{n} applied to the module',
@@ -1551,16 +1551,32 @@ const local = {
       applyPoolNone: 'No node pool can be applied',
       applyPoolNote:
         'Once on, admission and the auto mode put a new Pod on this node pool by the recommended resource class and write the Node Selector: {labels}. The recommendation mode only shows it. The pools and their labels are set on the node pool page.',
-      applyHeld_min:
-        'The module will in fact use {value}: its floor {bound} is above the recommendation. Tick the floor above to change it too, and what is used is the recommendation.',
-      applyHeld_floorRatio:
-        'The module will in fact use {value}: the floor coefficient times the request per Pod is {bound}, above the recommendation. Tick the request per Pod above to change it too.',
-      applyHeld_max:
-        'The module will in fact use {value}: its cap {bound} is below the recommendation. Tick the cap above to change it too, and what is used is the recommendation.',
-      applyHeldOk: 'After it is applied the module uses {value}, as recommended.',
-      applyLimitOk: 'After it is applied the Limits are {value} (Requests × {ratio}), as recommended.',
+      applyCard_cpu: 'CPU',
+      applyCard_memory: 'Memory',
+      applyBound_none: 'Recommended {raw}, applied as {value}.',
+      applyBound_floor:
+        'Recommended {raw}, below the effective floor {floor} (floor {floorSet}): applied as {floor}. The floor itself is not changed.',
+      applyBound_floorFactor:
+        'Recommended {raw}, below the effective floor {floor} (floor {floorSet} x coefficient {factor}): applied as {floor}. The floor itself is not changed.',
+      applyBound_cap: 'Recommended {raw}, above the cap {cap}: applied as the cap {cap}.',
+      applyLimitOk: 'After it is applied the Limits are {value} (the Requests applied x {ratio}), as recommended.',
       applyLimitDiffers:
-        'After it is applied the Limits will be {value}, not the {wanted} recommended: the Requests above are moved by the floor or the cap, or the limit coefficient cannot go beyond 10 times.',
+        'After it is applied the Limits are {value} (the Requests applied x {ratio}); {wanted} is recommended: the Limits follow the Requests when the floor raises them or the cap lowers them, and the limit coefficient is 10 at most.',
+      applyImpactChange: 'Changes',
+      applyImpactKeep: 'Does not change',
+      applyImpactWhen: 'When',
+      applyImpact_config_change:
+        'Parameters of the module, those ticked: "CPU / memory request per Pod", "Degraded default CPU / memory", "CPU / memory limit coefficient", and the "node pool recommendation" switch.',
+      applyImpact_config_keep:
+        'The replicas (least, most, degraded default, fixed count), the floors, the caps and the floor coefficients, and the Deployments and Pods that run in the cluster.',
+      applyImpact_config_when:
+        'It takes part in the recommendation as soon as it is saved. What reaches the Pods depends on the run mode: admission writes it when a Pod is created (Kyverno), auto has the operator, which syncs about every 30 seconds, write the Pod template (adjustPodSpec has to be on, and the Pods are rolled), and the recommendation mode only shows it.',
+      applyImpact_replicas_change:
+        'Parameters of the module for the replicas, those ticked: "Degraded default / least / most replicas" or "Fixed replicas".',
+      applyImpact_replicas_keep:
+        'The CPU and memory Requests per Pod, the limit coefficients, the floors, the caps and the floor coefficients, the node pool, and the Pod spec that runs in the cluster.',
+      applyImpact_replicas_when:
+        'It takes part in the recommendation as soon as it is saved. In auto mode the operator syncs about every 30 seconds, scaling is held by the cooldown and the largest step, and a scale-in waits until every replica is Ready; the other modes do not change the replicas in the cluster.',
       applyLimitOff:
         'The limit coefficient is not put in the module (it is 0 now): the Limits stay as the workload declares them and the recommended Limits do not take effect.',
       applyFailed: 'Not applied: {reason}',
@@ -2888,7 +2904,13 @@ const local = {
           f_rec_limit_guard: 'Peak share of the Limits',
           d_rec_limit_guard:
             'At the recommended replicas the P99 use of all the Pods stays under this share of their Limits, so the replicas are never taken too low. 0 follows the system setting.',
-          f_floor_ratio: 'Floor coefficient',
+          f_floor_ratio: 'Floor coefficient (by the stated request)',
+          f_floor_cpu_factor: 'CPU floor coefficient',
+          d_floor_cpu_factor:
+            'The effective floor = the CPU floor x this; a recommendation and applying it are not below it. 0 = the floor as it is.',
+          f_floor_memory_factor: 'Memory floor coefficient',
+          d_floor_memory_factor:
+            'The effective floor = the memory floor x this; a recommendation and applying it are not below it. 0 = the floor as it is.',
           d_floor_ratio:
             'With the floor on, the recommended CPU and memory are not below the Pod requests the module states x this; 0 when it is off.',
           f_baseline: 'Recommendation period',
@@ -3379,7 +3401,13 @@ const local = {
         coeffOomWorkingSet: 'OOM calculation coefficient: working set',
         coeffOomLimit: 'OOM calculation coefficient: memory limit',
         coeffOomHistory: 'OOM calculation coefficient: memory history',
-        coeffFloor: 'Floor coefficient',
+        coeffFloor: 'Floor coefficient (by the stated request)',
+        floorCpuFactor: 'CPU floor coefficient',
+        floorMemoryFactor: 'Memory floor coefficient',
+        floorFactorHint:
+          'The effective floor = the floor entered above x this coefficient; a recommendation, applying it to the module, admission and the operator are never below the effective floor (and then held to the cap). The floor entered is not changed by a recommendation or by applying one, so applying again and again does not lower it. 0 = no coefficient, the floor as it is. For example a CPU floor of 1000m with 0.5 is 500m; a memory floor of 2 GiB with 0.75 is 1.5 GiB.',
+        floorFactorNote:
+          'Effective floor: CPU {cpuSet}m x {cpuFactor} = {cpu}m; memory {memorySet} MiB x {memoryFactor} = {memory} MiB. A recommendation below it is given as it, one above the cap as the cap.',
         coeffFloorHint:
           'On, the recommended CPU and memory are never below the Pod request the module states x the floor coefficient, so one recommendation cannot squeeze a Pod too small. The stated Pod request is entered under capacity and replicas; without it the floor does nothing. 0.05 to 1; example: a stated 4000 m and a coefficient of 0.5 keep the recommendation at 2000 m or more.',
         coeffShortfall: 'Forecast shortfall cap',

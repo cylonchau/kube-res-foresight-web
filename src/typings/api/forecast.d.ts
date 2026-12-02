@@ -343,6 +343,9 @@ declare namespace Api {
       oom_calc_limit_ratio: number;
       oom_calc_history_ratio: number;
       floor_ratio: number;
+      /** the coefficients of the CPU and memory floors: the floor held to is the floor set times it (0 = the floor as it is) */
+      floor_cpu_factor: number;
+      floor_memory_factor: number;
       max_shortfall: number;
       /** the lowest score an algorithm instance may have for its forecast to be used */
       min_score: number;
