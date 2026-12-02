@@ -777,7 +777,7 @@ const sparseNotes = computed(() =>
         points: formatDecimal(result.usage.points, 0),
         share: formatPercent(result.coverage, 0),
         days: formatDecimal(days, 1),
-        need: formatPercent(props.detail?.params?.coverage_mid ?? 0.5, 0),
+        need: formatPercent(result.coverage_needed ?? props.detail?.params?.coverage_mid ?? 0.5, 0),
         shorter: Math.max(1, Math.floor(days))
       });
     })
@@ -1034,6 +1034,15 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           <NTag size="small" :bordered="false" :type="statusType[item.result.status]">
             {{ resName(item.resource) }}
             {{ item.result.status === 'over' ? p(`grade_${item.result.grade}`) : p(`health_${item.result.status}`) }}
+          </NTag>
+          <NTag
+            v-if="item.result.provisional"
+            size="small"
+            :bordered="false"
+            type="warning"
+            :title="p('provisionalHelp')"
+          >
+            {{ resName(item.resource) }} {{ p('provisionalTag') }}
           </NTag>
         </template>
         <span class="opacity-70">{{ p('recPeriod', { period: recLabel }) }}</span>

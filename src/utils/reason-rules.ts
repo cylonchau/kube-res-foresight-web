@@ -171,8 +171,13 @@ const RULES: Rule[] = [
     m => `${m[1] ? `${METRIC[m[1]]}：` : ''}统计窗口内没有用量数据`
   ],
   [
-    /^(?:(cpu|memory): )?not enough data over the window yet \((\d+)% of it has data\)$/,
-    m => `${m[1] ? `${METRIC[m[1]]}：` : ''}统计窗口内数据还不够（只有 ${m[2]}% 有数据）`
+    /^(?:(cpu|memory): )?not enough data over the window yet \((\d+)% of it has data(?:, (\d+)% is needed)?\)$/,
+    m =>
+      `${m[1] ? `${METRIC[m[1]]}：` : ''}统计窗口内数据还不够（只有 ${m[2]}% 有数据${m[3] ? `，要求 ${m[3]}%` : ''}）`
+  ],
+  [
+    /^provisional: (\d+)% of the window has data, (\d+)% accepted here, more is asked: raised, never lowered$/,
+    m => `暂定：统计窗口里只有 ${m[1]}% 有数据（模块接受 ${m[2]}% 起，系统要求更高）：数值只升不降`
   ],
   [/^partial: not answered in time: (.*)$/, m => `部分指标没有在时限内返回：${m[1]}`],
   [

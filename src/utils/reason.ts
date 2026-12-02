@@ -6,7 +6,9 @@ import { translateReason } from './reason-rules';
 
 export function reasonText(text: string | null | undefined): string {
   if (!text) return '';
-  return getLocale() === 'zh-CN' ? translateReason(text) : text.trim();
+  if (getLocale() !== 'zh-CN') return text.trim();
+  // the reasons of two sources of one figure are in one text, apart by " | "
+  return text.includes(' | ') ? text.split(' | ').map(translateReason).join('；') : translateReason(text);
 }
 
 /** The actions an operator reports, in the language of the page. */

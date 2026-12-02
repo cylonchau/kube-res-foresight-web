@@ -49,6 +49,8 @@ export interface SystemParams {
   sustain: number;
   throttle: number;
   baseline: number;
+  /** the share of the statistics window that must have data for a suggestion (0 to 1) */
+  coverage: number;
   severe: number;
   moderate: number;
 }
@@ -68,6 +70,7 @@ export const EMPTY_SYSTEM: SystemParams = {
   sustain: 0,
   throttle: 0,
   baseline: 0,
+  coverage: 0,
   severe: 0,
   moderate: 0
 };
@@ -121,6 +124,8 @@ interface Descriptor {
   zeroIsValue?: boolean;
   /** an enumerated value: the words name it */
   enumField?: boolean;
+  /** the module stores it in percent, the system in a share of 1 */
+  percent?: boolean;
 }
 
 const GROUPS: Array<{ key: string; rows: Descriptor[] }> = [
@@ -169,6 +174,7 @@ const GROUPS: Array<{ key: string; rows: Descriptor[] }> = [
     rows: [
       { field: 'rec_caliber', kind: 'text', enumField: true },
       { field: 'rec_window_minutes', kind: 'minutes' },
+      { field: 'rec_coverage_percent', kind: 'share', system: 'coverage', percent: true },
       { field: 'rec_p90_target', kind: 'share', system: 'p90' },
       { field: 'rec_p95_target', kind: 'share', system: 'p95' },
       { field: 'rec_p99_target', kind: 'share', system: 'p99' },
@@ -274,6 +280,7 @@ const ASKED: Record<string, { kind: AskKind; variant?: AskVariant }> = {
   target_utilization: { kind: 'setting' },
   headroom_ratio: { kind: 'setting' },
   rec_caliber: { kind: 'setting', variant: 'choice' },
+  rec_coverage_percent: { kind: 'setting' },
   rec_p90_target: { kind: 'setting' },
   rec_p95_target: { kind: 'setting' },
   rec_p99_target: { kind: 'setting' },
@@ -315,7 +322,8 @@ export function moduleParamGroups(m: Module, system: SystemParams, words: ParamW
   return GROUPS.map(group => ({
     key: group.key,
     rows: group.rows.map<ParamRow>(d => {
-      const raw = d.systemOnly ? 0 : pick(m, String(d.field));
+      const picked = d.systemOnly ? 0 : pick(m, String(d.field));
+      const raw = d.percent && typeof picked === 'number' ? picked / 100 : picked;
       if (d.enumField)
         return { key: String(d.field), value: words.enumName(String(d.field), String(raw ?? '')), source: 'module' };
       if (raw === null || raw === undefined) {

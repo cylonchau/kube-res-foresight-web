@@ -559,7 +559,17 @@ const local = {
       lastRunAt: '最近运行',
       lastError: '最近失败',
       failuresInRow: '连续 {n} 次',
-      openEffect: '效果报告'
+      openEffect: '效果报告',
+      updatedAt: '更新于 {at}',
+      window_24: '近 24 小时',
+      window_168: '近 7 天',
+      window_720: '近 30 天',
+      scaleTotal: '副本调整',
+      predicting: '预测中',
+      bypassed: '已旁路',
+      noActivity: '这段时间没有副本调整',
+      modesTitle: '运行模式分布',
+      modulesInModes: '已启用'
     },
     rule: {
       calcTitle: '推荐模式计算',
@@ -1491,10 +1501,16 @@ const local = {
       aiStart: 'AI 分析',
       statPeak: '峰值',
       sparseNote:
-        '{resource}：推荐用的 {period} 窗口按 {step} 一个点应有 {expected} 个点，Prometheus 只读到 {points} 个（{share}，约 {days} 天的数据），不到 {need}，所以 P90、P95、P99 都不给建议。使用量就是从 Prometheus 读到的，数据少说明这个模块在 Prometheus 里的历史不够长（刚上线，或改过名字、标签，或 Prometheus 的保留期更短）。可以等数据积累，或在模块参数里把“统计时间窗口”改短（例如 {shorter} 天）。',
+        '{resource}：推荐用的 {period} 窗口按 {step} 一个点应有 {expected} 个点，Prometheus 只读到 {points} 个（{share}，约 {days} 天的数据），不到要求的 {need}，所以 P90、P95、P99 都不给建议。使用量就是从 Prometheus 读到的，数据少说明这个模块在 Prometheus 里的历史不够长（刚上线，或改过名字、标签，或 Prometheus 的保留期更短）。可以等数据积累，或在模块参数里把“计算周期”改短（例如 {shorter} 天）、把“数据覆盖率”调低（调低后的推荐是暂定的，只升不降）。',
       figureNoData: '最近 1 小时没有数据',
       figureNeedReplicas: '缺副本数指标',
-      figureTimeout: '读取超时'
+      figureTimeout: '读取超时',
+      provisionalTag: '暂定：只升不降',
+      provisionalHelp:
+        '推荐用的窗口里数据比系统要求的少，是这个模块自己把数据覆盖率调低后才给出的。这样的推荐可以提高 Requests、Limits、副本数，但不会低于现在运行的，数据积累够了才会正常。',
+      figureNoSource: '两个来源都没有',
+      figureFrom_kubernetes_stale:
+        '来源：Operator 上报的 Pod 模板，但这份上报已超过 15 分钟没有更新（Prometheus 也没有给出这个数）'
     },
     diagnostics: {
       title: '系统诊断',
@@ -2804,7 +2820,10 @@ const local = {
           e_capacity_mode_estimate: '估算',
           e_predict_mode_none: '不预测',
           e_predict_mode_fixed: '固定算法',
-          e_predict_mode_dynamic: '动态算法'
+          e_predict_mode_dynamic: '动态算法',
+          f_rec_coverage_percent: '数据覆盖率',
+          d_rec_coverage_percent:
+            '计算周期里至少这么多时间有数据，推荐才给出；未设置跟随系统。低于系统要求时是暂定值，只升不降。'
         },
         sectionDecision: '决策方式',
         descDecision:
@@ -3057,8 +3076,9 @@ const local = {
         classCaliberHint:
           '资源类型和节点池推荐按这个口径计算（P90、P95、P99 或 MAX）。推荐模式的模块与推荐计算共用同一个口径。',
         classAfterSave: '保存后按实际用量评估',
-        recWindow: '统计时间窗口',
-        recWindowHint: 'P90、P95、P99 取自这段时间的实际使用量。跟随系统时用系统参数“推荐分析周期”。',
+        recWindow: '计算周期（统计时间窗口）',
+        recWindowHint:
+          'P90、P95、P99 取自这段时间的实际使用量。模块在这里选了就用模块的，没选（跟随系统设置）才用系统参数“推荐分析周期”（默认 7 天）。新模块可以选短一点的周期，不必等满 7 天。',
         recWindow_0: '跟随系统设置',
         recWindow_1440: '最近 1 天',
         recWindow_10080: '最近 7 天',
@@ -3361,7 +3381,13 @@ const local = {
         combine_weighted: '加权平均',
         combine_max: '取最大',
         combine_sum: '求和',
-        combine_primary: '主指标'
+        combine_primary: '主指标',
+        recCoverage: '数据覆盖率',
+        recCoverageHint:
+          '计算周期里有使用量数据的时间至少占多少，推荐模式才给出推荐；达到就计算，不必等满整个周期。没选（跟随系统设置）用系统参数“给出建议所需数据覆盖率”（默认 50%）。这是推荐模式自己的要求，和预测模式的数据要求互不影响。',
+        recCoverage_0: '跟随系统设置',
+        recCoverageNote:
+          '低于系统要求的覆盖率时，推荐是暂定的：只会提高 Requests、Limits 和副本数，不会比现在运行的更低；数据积累到系统要求后恢复正常。要求越低，越要小心自动执行。'
       },
       history: {
         title: '历史数据',

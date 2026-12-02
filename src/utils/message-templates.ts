@@ -846,6 +846,15 @@ export const MESSAGE_TEMPLATES: [string, string][] = [
   ],
   // forecastsvc/opresources.go
   ['the Pod template sets none for it', 'Pod 模板没有设置该项'],
+  ['the operator has not reported this workload', 'Operator 还没有上报这个工作负载'],
+  ['the operator did not find the workload in the cluster', 'Operator 在集群里找不到这个工作负载'],
+  ['the operator could not read the workload: %s', 'Operator 读取这个工作负载失败：{1}'],
+  [
+    'the report of the operator has no Pod template for this workload (an older operator does not send it)',
+    'Operator 的上报里没有这个工作负载的 Pod 模板（旧版本的 Operator 不上报）'
+  ],
+  ['the last report of the operator is %s old, older than %s', 'Operator 最近一次上报是 {1} 前的，已超过 {2}'],
+  ['no source gave this figure', '没有来源给出这个数'],
   [
     'the module has no %s metric and the operator reports no Pod template: add the metric to the display metrics of the module (metric template kind %s)',
     '模块没有 {1} 指标，Operator 也没有上报 Pod 模板：请把该指标加到模块的展示指标里（指标模板类型 {2}）'

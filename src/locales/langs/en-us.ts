@@ -568,7 +568,17 @@ const local = {
       lastRunAt: 'Last run',
       lastError: 'Last failure',
       failuresInRow: '{n} in a row',
-      openEffect: 'Effect report'
+      openEffect: 'Effect report',
+      updatedAt: 'Updated {at}',
+      window_24: 'Last 24 hours',
+      window_168: 'Last 7 days',
+      window_720: 'Last 30 days',
+      scaleTotal: 'Replica changes',
+      predicting: 'Forecasting',
+      bypassed: 'Bypassed',
+      noActivity: 'No replica change in this period',
+      modesTitle: 'How the modules run',
+      modulesInModes: 'enabled'
     },
     rule: {
       calcTitle: 'Recommendation mode calculation',
@@ -1562,10 +1572,16 @@ const local = {
       aiStart: 'AI analysis',
       statPeak: 'Peak',
       sparseNote:
-        '{resource}: the {period} window of the recommendation should hold {expected} points at one per {step}; Prometheus gave only {points} ({share}, about {days} days of data), under {need}, so P90, P95 and P99 give no suggestion. The use is read from Prometheus: little of it means the module has too short a history there (it is new, was renamed or relabelled, or Prometheus keeps less). Wait for the data to build up, or shorten the "Statistics window" in the module parameters (for example to {shorter} days).',
+        '{resource}: the {period} window of the recommendation should hold {expected} points at one per {step}; Prometheus gave only {points} ({share}, about {days} days of data), under the {need} that is asked for, so P90, P95 and P99 give no suggestion. The use is read from Prometheus: little of it means the module has too short a history there (it is new, was renamed or relabelled, or Prometheus keeps less). Wait for the data to build up, or in the module parameters shorten the "Calculation period" (for example to {shorter} days) or lower the "Data coverage" (a recommendation under it is provisional: raised, never lowered).',
       figureNoData: 'No data in the last hour',
       figureNeedReplicas: 'Needs a replicas metric',
-      figureTimeout: 'Read timed out'
+      figureTimeout: 'Read timed out',
+      provisionalTag: 'Provisional: raise only',
+      provisionalHelp:
+        'The window of the recommendation has less data than the system asks for; it is given only because the module lowered its data coverage. Such a recommendation may raise Requests, Limits and replicas but never goes below what runs now, until the data has built up.',
+      figureNoSource: 'Neither source has it',
+      figureFrom_kubernetes_stale:
+        'Source: the Pod template the operator reported, but that report is older than 15 minutes (Prometheus gave no figure either)'
     },
     diagnostics: {
       title: 'System diagnostics',
@@ -2958,7 +2974,10 @@ const local = {
           e_capacity_mode_estimate: 'Estimate',
           e_predict_mode_none: 'None',
           e_predict_mode_fixed: 'Fixed algorithm',
-          e_predict_mode_dynamic: 'Dynamic'
+          e_predict_mode_dynamic: 'Dynamic',
+          f_rec_coverage_percent: 'Data coverage',
+          d_rec_coverage_percent:
+            "The share of the calculation period that must have data for a recommendation; unset follows the system. Under the system's share the figures are provisional: raised, never lowered."
         },
         sectionDecision: 'Decision mode',
         descDecision:
@@ -3237,9 +3256,9 @@ const local = {
         classCaliberHint:
           'The resource class and the node pool recommendation are worked out at this basis (P90, P95, P99 or MAX). A module of the recommendation mode uses the same basis for its calculation.',
         classAfterSave: 'Evaluated from the use after saving',
-        recWindow: 'Statistics window',
+        recWindow: 'Calculation period (statistics window)',
         recWindowHint:
-          'P90, P95 and P99 are taken from the use of this stretch. Following the system uses the parameter "Recommendation Analysis Period".',
+          'P90, P95 and P99 are taken from the use over this period. What the module chooses here is used; left at "follow the system setting" it is the system parameter "Recommendation Analysis Period" (7 days by default). A new module can choose a shorter period instead of waiting for 7 days.',
         recWindow_0: 'Follow the system setting',
         recWindow_1440: 'Last day',
         recWindow_10080: 'Last 7 days',
@@ -3570,7 +3589,13 @@ const local = {
         combine_weighted: 'weighted mean',
         combine_max: 'largest',
         combine_sum: 'sum',
-        combine_primary: 'primary source'
+        combine_primary: 'primary source',
+        recCoverage: 'Data coverage',
+        recCoverageHint:
+          'How much of the calculation period must have data before the recommendation mode gives a recommendation; once it is reached the calculation runs, without waiting for the whole period. Left at "follow the system setting" it is the system parameter "Data Coverage For Any Suggestion" (50% by default). It is the recommendation mode\'s own requirement and has nothing to do with the forecast mode\'s.',
+        recCoverage_0: 'Follow the system setting',
+        recCoverageNote:
+          "Under the coverage the system asks for the recommendation is provisional: it may raise Requests, Limits and replicas but never goes below what runs now, and turns ordinary once the data reaches the system's share. The lower the requirement, the more careful automatic execution has to be."
       },
       history: {
         title: 'History data',

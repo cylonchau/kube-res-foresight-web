@@ -41,6 +41,10 @@ declare namespace Api {
       exceed_now?: Exceed;
       coverage: number;
       expected_points: number;
+      /** the share of the window that must have data for a suggestion (the module's own, else the system's), 0 to 1 */
+      coverage_needed?: number;
+      /** made on less of the window than the system asks for, because the module asked for less: fit to raise a request, not to lower one */
+      provisional?: boolean;
       /** the request the use supports (one Pod), with or without a request to compare with; 0 when none is made */
       suggested: number;
       /** what the use asks of the request by the bands (before it is kept, lowered or raised by the verdict); 0 when none is made */

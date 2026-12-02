@@ -273,6 +273,7 @@ function emptyForm() {
     scale_up_cooldown_seconds: 0,
     scale_down_cooldown_seconds: 0,
     rec_window_minutes: 0,
+    rec_coverage_percent: 0,
     resource_class: '' as Api.Forecast.Module['resource_class'],
     pod_capacity_rps: 0,
     timezone: 'Asia/Shanghai',
@@ -425,6 +426,7 @@ async function openParams(row: Api.Forecast.Module) {
     p99High: 'analysis.rec_p99_high_percent',
     throttle: 'analysis.throttle_percent',
     baseline: 'analysis.baseline_window_days',
+    coverage: 'analysis.coverage_medium_percent',
     severe: 'analysis.grade_severe_percent',
     moderate: 'analysis.grade_moderate_percent'
   } as const;
@@ -725,6 +727,13 @@ const classShown = computed<Api.Forecast.ModuleClass | null>(() => {
   }
   return editing.value?.resource_class ? null : measured;
 });
+/** the share of the window that must have data: the system's, or the module's own */
+const recCoverageOptions = computed(() =>
+  ([0, 10, 20, 25, 30, 40, 50, 60, 70, 80] as const).map(value => ({
+    label: value === 0 ? t('page.forecast.modules.recCoverage_0') : `${value}%`,
+    value
+  }))
+);
 const recWindowOptions = computed(() =>
   ([0, 1440, 10080, 21600, 43200] as const).map(value => ({
     label: t(`page.forecast.modules.recWindow_${value}`),
@@ -967,6 +976,7 @@ function payloadFromForm(): Api.Forecast.ModulePayload {
     scale_up_cooldown_seconds: form.scale_up_cooldown_seconds,
     scale_down_cooldown_seconds: form.scale_down_cooldown_seconds,
     rec_window_minutes: form.rec_window_minutes,
+    rec_coverage_percent: form.rec_coverage_percent,
     resource_class: form.resource_class,
     pod_capacity_rps: form.pod_capacity_rps,
     timezone: form.timezone.trim() || 'Asia/Shanghai',
@@ -1978,6 +1988,20 @@ onMounted(() => {
               </template>
               <NSelect v-model:value="form.rec_window_minutes" :options="recWindowOptions" />
             </NFormItem>
+            <NFormItem data-ask="setting">
+              <template #label>
+                <span class="inline-flex items-center gap-4px">
+                  {{ t('page.forecast.modules.recCoverage') }}
+                  <IconTooltip icon="mdi-help-circle" placement="top">
+                    <div class="max-w-360px leading-22px">{{ t('page.forecast.modules.recCoverageHint') }}</div>
+                  </IconTooltip>
+                </span>
+              </template>
+              <NSelect v-model:value="form.rec_coverage_percent" :options="recCoverageOptions" />
+            </NFormItem>
+            <div v-if="form.rec_coverage_percent > 0" class="live-note form-note">
+              {{ t('page.forecast.modules.recCoverageNote', { n: form.rec_coverage_percent }) }}
+            </div>
             <div class="sub-title">{{ t('page.forecast.modules.coeffGroupRequests') }}</div>
             <div class="group-note">{{ t('page.forecast.modules.coeffGroupRequestsNote') }}</div>
             <NFormItem data-ask="setting">

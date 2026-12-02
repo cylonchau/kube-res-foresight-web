@@ -285,6 +285,8 @@ declare namespace Api {
       /** the time window the changes are counted in, the most replicas added and removed within it and the least change acted on */
       /** the statistics window of the recommendation mode in minutes; 0 follows the system */
       rec_window_minutes: number;
+      /** the share of that window that must have data before the recommendation mode gives a figure, in percent; 0 follows the system */
+      rec_coverage_percent: number;
       /** the resource class set on the module; '' leaves it to the calculation */
       resource_class: '' | ResourceClassName;
       /** how many of the newest steps an algorithm trains on; 0 = the whole history range */

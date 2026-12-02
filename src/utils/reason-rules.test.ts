@@ -88,3 +88,19 @@ test('a wrapped error is translated inside the message that wraps it', () => {
     'Cron 表达式无效：expected 5 to 6 fields'
   );
 });
+
+test('the reasons a figure of the dashboard is missing, of the operator and of Prometheus, and the coverage that is asked for, are said in Chinese', () => {
+  assert.equal(translateReason('the operator has not reported this workload'), 'Operator 还没有上报这个工作负载');
+  assert.equal(
+    translateReason('the last report of the operator is 1h0m0s old, older than 15m0s'),
+    'Operator 最近一次上报是 1h0m0s 前的，已超过 15m0s'
+  );
+  assert.equal(
+    translateReason('cpu: not enough data over the window yet (18% of it has data, 50% is needed)'),
+    'CPU：统计窗口内数据还不够（只有 18% 有数据，要求 50%）'
+  );
+  assert.equal(
+    translateReason('provisional: 30% of the window has data, 25% accepted here, more is asked: raised, never lowered'),
+    '暂定：统计窗口里只有 30% 有数据（模块接受 25% 起，系统要求更高）：数值只升不降'
+  );
+});

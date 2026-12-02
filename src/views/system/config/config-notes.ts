@@ -42,9 +42,13 @@ const analysis: Record<string, ConfigNote> = {
     '推荐：持续时间窗口（分钟）',
     '推荐 Requests 和副本数用的 P90、P95、P99，取的是“持续使用量”：每个点是它之前这么多分钟的平均值（0-720）。比窗口短的峰值被摊开，不会抬高长期配置；持续超过窗口的高负载仍然算数。Limits 仍按原始峰值。0 表示按原始点取百分位。模块可以在模块管理的计算系数里设自己的值。'
   ),
+  'analysis.resource_source_order': note(
+    '资源大盘 Requests / Limits 的来源顺序',
+    '资源大盘列表里每个模块单 Pod 的 Requests、Limits 先问谁：operator（Operator 上报的 Pod 模板，就是 Kubernetes 里实际配置的值）或 prometheus（模块绑定的指标模板），写成 operator,prometheus（默认）或 prometheus,operator。一个来源给不出某个数就换另一个；两个都没有时用 Operator 最近一次的上报（哪怕已过期，会标明）；仍没有就写缺失和两个来源各自的原因，不会显示成 0，也不会用推荐值代替。'
+  ),
   'analysis.baseline_window_days': note(
     '推荐分析周期（天）',
-    '判定超配/欠配和算出推荐 Requests、Limits 用的周期，取 1、7、15、30 天之一。它不随资源大盘选的图表窗口变化：30 天里只有一天的高峰不会决定推荐值。周期比这短的结果可信度降一级。'
+    '判定超配/欠配和算出推荐 Requests、Limits 用的周期，取 1、7、15、30 天之一。它不随资源大盘选的图表窗口变化：30 天里只有一天的高峰不会决定推荐值。周期比这短的结果可信度降一级。模块在推荐模式的参数里选了“计算周期”就用模块的，没选才用这个。'
   ),
   'analysis.grade_severe_percent': note(
     '严重超配起点（百分比）',
@@ -72,7 +76,7 @@ const analysis: Record<string, ConfigNote> = {
   ),
   'analysis.coverage_medium_percent': note(
     '给出建议所需数据覆盖率（百分比）',
-    '窗口里有数据的时间低于这个比例时可信度低、不给建议；达到它起为中可信度（5-99）。'
+    '窗口里有数据的时间低于这个比例时可信度低、不给建议；达到它起为中可信度（5-99）。推荐模式的模块可以在自己的参数里选一个更低的“数据覆盖率”，低于这里的要求时它给出的是暂定值：只升不降。'
   ),
   'analysis.oom_uplift_percent': note(
     'OOM 上调系数（百分比）',
