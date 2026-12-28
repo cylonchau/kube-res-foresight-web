@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
+import { recommendationHits } from '@/utils/recommendation-hit';
 import { NButton, NCheckbox, NEmpty, NPopover } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
@@ -496,6 +498,9 @@ function visibleLines() {
 }
 
 async function draw() {
+  clearInspection();
+  // A retained axis tooltip may still reference series removed by replaceMerge.
+  if (chart.value && !chart.value.isDisposed()) chart.value.dispatchAction({ type: 'hideTip' });
   // A new set of lines starts with the first few forecasts drawn; the others are one click away in the legend. The
   // choice is made only when the set changes, so a line the user switched off stays off on refresh.
   const allNames = entries.value.map(item => item.name).join('|');
@@ -528,6 +533,7 @@ async function draw() {
       trigger: 'axis',
       axisPointer: { type: 'line' },
       confine: true,
+      className: 'compare-axis-tooltip',
       formatter: (params: any) => {
         const first = Array.isArray(params) ? params[0] : params;
         return nearestTooltip(Number(first?.axisValue ?? first?.value?.[0]));
@@ -680,9 +686,77 @@ function pickAt(x: number, y: number) {
   }
   if (best) emit('pick', best.point);
 }
+const inspectable = computed(() =>
+  heldRules.value.filter(({ rule }) => !isHidden(rule.name) && entryOf(rule.name)?.kind === 'recommended')
+);
+function inspectAt(x: number, y: number) {
+  const c = chart.value;
+  if (!c || !inspectable.value.length || !c.containPixel({ gridIndex: 0 }, [x, y])) return null;
+  const at = Number(c.convertFromPixel({ xAxisIndex: 0 }, x));
+  const hits = recommendationHits(inspectable.value, at, x, y, (axis, ms, value) =>
+    c.convertToPixel({ xAxisIndex: 0, yAxisIndex: axis }, [ms, value])
+  );
+  if (!hits.length) return null;
+  const focus = hits[0];
+  const rows = hits.map(hit => {
+    const entry = entryOf(hit.name)!;
+    const amount = hit.axis === 1 || !props.unit ? formatDecimal(hit.value, 0) : formatMetric(hit.value, props.unit);
+    return { entry, amount };
+  });
+  const right = focus.x > c.getWidth() / 2;
+  const below = focus.y < c.getHeight() / 2;
+  return {
+    rows,
+    focus,
+    style: {
+      left: focus.x + (right ? -14 : 14) + 'px',
+      top: focus.y + (below ? 12 : -12) + 'px',
+      transform: 'translate(' + (right ? '-100%' : '0') + ',' + (below ? '0' : '-100%') + ')',
+      maxWidth: Math.max(120, (right ? focus.x : c.getWidth() - focus.x) - 18) + 'px',
+      maxHeight: Math.max(100, (below ? c.getHeight() - focus.y : focus.y) - 16) + 'px'
+    }
+  };
+}
+const inspection = shallowRef<ReturnType<typeof inspectAt>>(null);
+const pinned = ref(false);
+function clearInspection() {
+  inspection.value = null;
+  pinned.value = false;
+}
+useEventListener('keydown', e => {
+  if (e.key === 'Escape') clearInspection();
+});
+useResizeObserver(domRef, clearInspection);
+type PointerPosition = { offsetX: number; offsetY: number };
 watch(chart, c => {
-  c?.getZr().on('click', (e: { offsetX: number; offsetY: number }) => pickAt(e.offsetX, e.offsetY));
+  clearInspection();
+  const zr = c?.getZr();
+  zr?.on('mousemove', ({ offsetX: x, offsetY: y }: PointerPosition) => {
+    if (!pinned.value) inspection.value = inspectAt(x, y);
+  });
+  zr?.on('globalout', () => {
+    if (!pinned.value) clearInspection();
+  });
+  zr?.on('click', ({ offsetX: x, offsetY: y }: PointerPosition) => {
+    const hit = inspectAt(x, y);
+    if (hit) {
+      if (
+        pinned.value &&
+        inspection.value &&
+        Math.hypot(inspection.value.focus.x - hit.focus.x, inspection.value.focus.y - hit.focus.y) < 8
+      ) {
+        clearInspection();
+        return;
+      }
+      inspection.value = hit;
+      pinned.value = true;
+      return;
+    }
+    clearInspection();
+    pickAt(x, y);
+  });
   c?.on('datazoom', (e: unknown) => {
+    clearInspection();
     const zoom = e as { start?: number; end?: number; batch?: Array<{ start?: number; end?: number }> };
     const range = zoom.batch?.[0] ?? zoom;
     if (typeof range.start === 'number' && typeof range.end === 'number') {
@@ -764,7 +838,7 @@ watch(
             </div>
           </div>
         </NPopover>
-        <span class="chart-hint">{{ t('page.forecast.compare.clickHint') }}</span>
+        <span class="chart-hint">{{ say(inspectable.length ? 'ruleClickHint' : 'clickHint') }}</span>
         <IconTooltip icon="mdi-help-circle" placement="bottom">
           <div class="max-w-460px leading-22px" data-gap-rules>
             <div class="font-medium">{{ t('page.forecast.compare.gapRulesTitle') }}</div>
@@ -813,7 +887,10 @@ watch(
             :key="item.name"
             type="button"
             class="legend-item"
-            :class="{ 'is-off': isHidden(item.name) }"
+            :class="{
+              'is-off': isHidden(item.name),
+              'is-hit': inspection?.rows.some(row => row.entry.name === item.name)
+            }"
             :aria-pressed="!isHidden(item.name)"
             :title="[item.meaning, item.tip].filter(Boolean).join('\n')"
             @click="toggle(item.name, isHidden(item.name))"
@@ -849,11 +926,44 @@ watch(
         </span>
       </div>
       <div
-        ref="domRef"
-        :style="fill || full ? undefined : { height: `${height}px` }"
-        :data-series="seriesOrder"
         class="chart-plot min-h-280px w-full"
-      ></div>
+        :class="{ 'is-inspecting': inspection, 'is-pinned': pinned }"
+        :style="fill || full ? undefined : { height: height + 'px' }"
+      >
+        <div ref="domRef" class="plot-canvas" :data-series="seriesOrder"></div>
+        <template v-if="inspection">
+          <span
+            class="line-anchor"
+            :style="{
+              left: inspection.focus.x + 'px',
+              top: inspection.focus.y + 'px',
+              borderColor: inspection.rows[0].entry.color
+            }"
+          ></span>
+          <div class="line-info" :style="inspection.style" data-rule-inspection>
+            <header>
+              <b>{{ stamp(inspection.focus.at) }}</b>
+              <button v-if="pinned" type="button" :aria-label="say('unpin')" @click="clearInspection">×</button>
+            </header>
+            <div v-for="{ entry, amount } in inspection.rows" :key="entry.name" class="line-info-row">
+              <svg width="22" height="8" aria-hidden="true">
+                <line
+                  x1="0"
+                  y1="4"
+                  x2="22"
+                  y2="4"
+                  :stroke="entry.color"
+                  stroke-width="3"
+                  :stroke-dasharray="dashArray(entry.kind, entry.caliber)"
+                />
+              </svg>
+              <span>{{ entry.label }}</span>
+              <strong>{{ amount }}</strong>
+            </div>
+            <small>{{ say(pinned ? 'pinnedHint' : 'pinHint', { n: inspection.rows.length }) }}</small>
+          </div>
+        </template>
+      </div>
     </div>
   </div>
 </template>
@@ -896,7 +1006,77 @@ watch(
   opacity: 0.55;
 }
 .chart-plot {
-  flex: 1;
+  position: relative;
+  flex: 1 1 auto;
+}
+.plot-canvas {
+  position: absolute;
+  inset: 0;
+}
+.is-inspecting :deep(.compare-axis-tooltip) {
+  display: none !important;
+}
+.is-inspecting:not(.is-pinned) :deep(canvas) {
+  cursor: pointer !important;
+}
+.legend-item.is-hit {
+  background: rgba(77, 132, 255, 0.16);
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(77, 132, 255, 0.16);
+}
+.line-anchor,
+.line-info {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+.line-anchor {
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: white;
+  border: 3px solid;
+  box-shadow: 0 0 0 3px rgba(77, 132, 255, 0.2);
+}
+.line-info {
+  width: max-content;
+  overflow: auto;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: #fff;
+  color: #1e293b;
+  box-shadow: 0 3px 18px #0f172a30;
+  border: 1px solid #94a3b855;
+  font-size: 12px;
+  line-height: 21px;
+  font-variant-numeric: tabular-nums;
+}
+:global(.dark) .line-info {
+  background: #222733;
+  color: #f1f5f9;
+}
+.is-pinned .line-info {
+  pointer-events: auto;
+}
+.line-info header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.line-info button {
+  font-size: 18px;
+  cursor: pointer;
+}
+.line-info-row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: 22px 1fr auto;
+}
+.line-info small {
+  opacity: 0.7;
 }
 .chart-legend {
   display: flex;

@@ -5419,6 +5419,11 @@ const local = {
         actualMissing: 'Prometheus has no data of this metric in the chosen range (history missing)',
         curves: 'Curves',
         firstOnly: 'First {n} only',
+        ruleClickHint:
+          'Hover to see overlapping recommendations. Click to pin, Esc to dismiss. Scroll to zoom, double-click to reset.',
+        pinHint: 'Recommendation lines: {n}. Click to pin.',
+        pinnedHint: 'Pinned lines: {n}. Press Esc to dismiss.',
+        unpin: 'Unpin',
         clickHint: 'Click a point for the data of that moment; wheel to zoom, double click to reset',
         fullscreen: 'Full screen',
         pointTitle: '{series} · {time}',
