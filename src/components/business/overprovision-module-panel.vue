@@ -26,7 +26,7 @@ import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { allText, amountText, podsOf, shownAmount } from '@/utils/amount';
 import { CHART_GROUPS, chartGroups, resetChartGroups } from '@/utils/chart-groups';
 import { fetchReplicaAnalysis } from '@/service/api';
-import { planWindows, planComparison, planUsage } from '@/utils/replica-plan-guard';
+import { profileKey, planWindows, planComparison, planUsage } from '@/utils/replica-plan-guard';
 import type { Caliber } from '@/utils/config-basis';
 import { formatDateTime } from '@/utils/date';
 import { type FormulaLine, recommendationLines } from '@/utils/formula';
@@ -574,6 +574,18 @@ watch(
 const gr = (key: string) => t(`page.rule.guard.${key}`);
 const evidence = computed(() => trial.value ?? (job.value ? job.value.guard : props.detail?.replica_guard));
 const windows = computed(() => planWindows(evidence.value));
+const calculationKey = computed(() => {
+  const c = job.value?.guard?.settings ?? evidence.value?.settings;
+  return c ? profileKey(c.profile, c.mode, Boolean(c.cpu_alarm || (c.memory && c.memory_alarm))) : '';
+});
+const windowNote = computed(() => {
+  const g = evidence.value;
+  if (!g) return '';
+  if (g.issue && g.issue !== 'offState') return gr(g.issue);
+  if (!g.settings.mode) return gr('windowInactive');
+  if (!g.settings.short) return gr('shortInactive');
+  return '';
+});
 const selectedLong = computed(() => {
   const plan = replicaPlan.value;
   return caliber.value === 'all' ? plan : plan?.by_caliber?.[caliber.value];
@@ -599,6 +611,8 @@ function slotCell(item: PlanRow, slot: Slot) {
   return resource === 'cpu' ? formatCores(used, 3) : formatBytes(used, 2);
 }
 function slotHint(slot: Slot, config: boolean) {
+  if (windowNote.value && (!evidence.value?.settings.mode || evidence.value.issue || slot.minutes))
+    return [windowNote.value];
   const lines = [gr(config ? 'usageHint' : 'needHint')];
   for (const w of slot.rows) {
     const name = w.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory');
@@ -1152,6 +1166,35 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
 
       <div v-if="!results.length" class="text-13px opacity-70">{{ p('noData') }}</div>
 
+      <div class="flex flex-wrap items-center gap-8px text-12px" data-replica-profile>
+        <template v-if="evidence">
+          <span>{{ gr('profile') }}</span>
+          <NTag size="small" :bordered="false" type="info">{{ gr(calculationKey) }}</NTag>
+          <span>{{ gr('history') }} · {{ detail.caliber || 'MAX' }}</span>
+          <span>
+            {{ gr('windowLabel') }}
+            {{ [evidence.settings.fast, evidence.settings.medium, evidence.settings.slow].join(' / ') }}
+            {{ gr('minuteUnit') }}
+          </span>
+          <NTag size="small" :bordered="false">
+            {{ gr(trial ? 'trial' : ['off', 'shadow', 'apply'][evidence.settings.mode]) }}
+          </NTag>
+          <span v-if="evidence.at">{{ formatDateTime(evidence.at * 1000) }}</span>
+          <span v-if="windowNote" class="opacity-75">{{ windowNote }}</span>
+          <NButton
+            v-if="!job?.issue && evidence.settings.profile !== 1"
+            size="tiny"
+            secondary
+            :loading="busy"
+            @click="loadGuard(!trial)"
+          >
+            {{ gr(trial ? 'backToJob' : 'trial') }}
+          </NButton>
+        </template>
+        <span v-if="guardFailed" class="text-warning">{{ gr('readFailed') }}</span>
+        <NButton size="tiny" quaternary :loading="busy" @click="loadGuard()">{{ gr('readJob') }}</NButton>
+      </div>
+
       <!-- the two ways to the recommendation, one above the other: the replicas change (the Pod stays), or the Pod changes (the replicas stay); the percentiles of each side by side -->
       <div v-if="hasPlans" class="flex-col gap-8px">
         <div class="flex flex-wrap items-center gap-10px">
@@ -1165,38 +1208,6 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           <IconTooltip placement="top">
             <div class="help-pop">{{ p('caliberHelp') }}</div>
           </IconTooltip>
-          <template v-if="evidence">
-            <NTag size="small" :bordered="false">
-              {{
-                gr(
-                  trial
-                    ? 'trial'
-                    : evidence.settings.mode === 2
-                      ? 'apply'
-                      : evidence.settings.mode === 1
-                        ? 'shadow'
-                        : 'historyOnly'
-                )
-              }}
-            </NTag>
-            <span v-if="evidence.at" class="text-12px opacity-75">{{ formatDateTime(evidence.at * 1000) }}</span>
-            <NButton
-              v-if="evidence.settings.profile !== 1"
-              size="tiny"
-              secondary
-              :loading="busy"
-              @click="trial ? loadGuard() : loadGuard(true)"
-            >
-              {{ gr(trial ? 'backToJob' : 'trial') }}
-            </NButton>
-          </template>
-          <NButton size="tiny" quaternary :loading="busy" @click="loadGuard()">{{ gr('readJob') }}</NButton>
-          <span
-            v-if="guardFailed || job?.issue || (evidence?.issue && evidence.issue !== 'offState')"
-            class="text-12px opacity-75"
-          >
-            {{ gr(guardFailed ? 'readFailed' : job?.issue || evidence?.issue || 'waiting') }}
-          </span>
         </div>
 
         <!-- what both ways share: the resource class of the module at the basis chosen and the node pool recommended for it -->
@@ -1383,7 +1394,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               </IconTooltip>
             </div>
             <template v-if="way === 'config'">
-              <span v-if="windows.length" class="text-12px opacity-75">
+              <span v-if="windows.some(slot => slot.rows.length)" class="text-12px opacity-75">
                 {{ gr(basis === 'total' ? 'observedTotal' : 'observedPod') }}
               </span>
               <div v-for="line in shareLines" :key="line.key" class="text-12px opacity-75">{{ line.text }}</div>

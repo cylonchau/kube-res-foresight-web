@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, h, reactive, computed, watch } from 'vue';
+import { taskCatalog, taskName, taskOption, taskSearchTerms } from '@/utils/task-catalog';
 import StatusSelect from '@/components/business/status-select.vue';
 import HelpLabel from '@/components/common/help-label.vue';
-import { fetchGetJobTypes, fetchGetTasks, fetchUpdateTask } from '@/service/api/system';
+import { fetchGetTasks, fetchUpdateTask } from '@/service/api/system';
 import { formatDateTime } from '@/utils/date';
 import {
   NButton,
@@ -30,7 +31,7 @@ import { operateWidth } from '@/utils/operate-width';
 import { taskText } from '@/utils/seeded-text';
 
 const message = useMessage();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const PAGE_CODE = 'task_center_definition';
 
 const loading = ref(false);
@@ -43,10 +44,10 @@ const searchForm = reactive({
 });
 
 // The task types that really exist: the ones the platform can run plus the ones already in the table.
-const taskTypes = ref<string[]>([]);
+const taskTypes = computed(() => tasks.value.map(row => row.task_type));
 const taskTypeOptions = computed(() => [
   { label: t('common.all', '全部类型'), value: 'all' },
-  ...taskTypes.value.map(value => ({ label: value, value }))
+  ...taskTypes.value.map(value => ({ label: taskOption(value, locale.value), value }))
 ]);
 
 const statusOptions = computed(() => [
@@ -107,11 +108,15 @@ const columnMap: Record<string, any> = {
   task_type: {
     title: t('page.task.columns.taskType'),
     key: 'task_type',
-    width: 180,
+    width: 225,
     align: 'center',
     resizable: true,
     render(row: Api.System.Task) {
-      return h(NTag, { type: taskTypeTagType(row.task_type), bordered: false }, { default: () => row.task_type });
+      const name = taskName(row.task_type, locale.value);
+      return h('div', {}, [
+        h(NTag, { type: taskTypeTagType(row.task_type), bordered: false }, { default: () => name }),
+        name !== row.task_type ? h('div', { class: 'text-12px opacity-70' }, row.task_type) : null
+      ]);
     }
   },
   cron_expr: {
@@ -131,6 +136,8 @@ const columnMap: Record<string, any> = {
     align: 'center',
     resizable: true,
     render(row: Api.System.Task) {
+      if (row.catalogOnly)
+        return h(NTag, { type: 'warning', bordered: false }, { default: () => t('page.task.notInstalled') });
       return row.enabled
         ? h(NTag, { type: 'success', bordered: false }, { default: () => t('common.enabled') })
         : h(NTag, { type: 'error', bordered: false }, { default: () => t('common.disabled') });
@@ -143,7 +150,7 @@ const columnMap: Record<string, any> = {
     align: 'center',
     resizable: true,
     render(row: any) {
-      return formatDateTime(row.last_run_time);
+      return row.catalogOnly ? '—' : formatDateTime(row.last_run_time);
     }
   },
   next_run_time: {
@@ -153,7 +160,7 @@ const columnMap: Record<string, any> = {
     align: 'center',
     resizable: true,
     render(row: any) {
-      return formatDateTime(row.next_run_time);
+      return row.catalogOnly ? '—' : formatDateTime(row.next_run_time);
     }
   },
   description: {
@@ -226,6 +233,7 @@ const columnMap: Record<string, any> = {
     fixed: 'right',
     resizable: true,
     render(row: Api.System.Task) {
+      if (row.catalogOnly) return h('span', { class: 'text-12px opacity-75' }, t('page.task.upgradeHint'));
       return h(
         NSpace,
         { justify: 'center', size: 6 },
@@ -300,10 +308,18 @@ const filteredTasks = computed(() => {
 
   return tasks.value.filter(task => {
     if (typeFilter !== 'all' && task.task_type !== typeFilter) return false;
+    if (task.catalogOnly && enabledFilter !== 'all') return false;
     if (enabledFilter === '1' && !task.enabled) return false;
     if (enabledFilter === '0' && task.enabled) return false;
     if (!kw) return true;
-    return [task.task_type, task.cron_expr, task.description, task.params].some(val =>
+    return [
+      taskOption(task.task_type, locale.value),
+      taskSearchTerms(task.task_type),
+      taskText(task.description),
+      task.cron_expr,
+      task.description,
+      task.params
+    ].some(val =>
       String(val || '')
         .toLowerCase()
         .includes(kw)
@@ -315,6 +331,7 @@ watch(
   filteredTasks,
   list => {
     pagination.itemCount = list.length;
+    pagination.page = Math.min(pagination.page, Math.max(1, Math.ceil(list.length / pagination.pageSize)));
   },
   { immediate: true }
 );
@@ -338,17 +355,19 @@ const {
   defaultKeys: defaultColumnKeys
 });
 
-// This page fetches the whole task_definition table once and does
-// filtering/pagination entirely client-side (see filteredTasks/pagedTasks
-// above) — so this must ask the backend for every row, not rely on its
-// page_size=10 default (ListOptions.PageSize in pkg/apis/type.go), or
-// task types past the 10th (e.g. ns_mode_reconcile) silently never load.
+// Load all pages before checking for missing definitions.
 async function loadTasks() {
   loading.value = true;
   try {
-    const { data, error } = await fetchGetTasks({ page: 1, page_size: 1000 });
-    if (!error && data) {
-      tasks.value = data.list;
+    const rows: Api.System.Task[] = [];
+    for (let page = 1; ; page += 1) {
+      const { data, error } = await fetchGetTasks({ page, page_size: 200 });
+      if (error || !data) return;
+      rows.push(...data.list);
+      if (!data.list.length || rows.length >= data.total) {
+        tasks.value = taskCatalog(rows, data.defaults ?? []);
+        break;
+      }
     }
   } finally {
     loading.value = false;
@@ -390,8 +409,7 @@ async function handleSubmit() {
   });
 }
 
-onMounted(async () => {
-  taskTypes.value = (await fetchGetJobTypes()).data || [];
+onMounted(() => {
   loadTasks();
   initColumnConfig();
 });
@@ -424,6 +442,8 @@ onMounted(async () => {
                 <NSelect
                   v-model:value="searchForm.task_type"
                   :placeholder="t('common.selectField', { field: t('page.task.columns.taskType') })"
+                  filterable
+                  :consistent-menu-width="false"
                   :options="taskTypeOptions"
                   @update:value="submitSearch"
                 />
@@ -458,6 +478,9 @@ onMounted(async () => {
 
     <NCard :bordered="false" size="small" class="flex-1 rounded-16px shadow-sm overflow-hidden">
       <div class="h-full flex-col">
+        <div v-if="tasks.some(row => row.catalogOnly)" class="mb-8px text-12px text-warning">
+          {{ t('page.task.catalogHint') }}
+        </div>
         <TableHeaderOperation
           v-model:columns="columnChecks"
           v-model:density="density"

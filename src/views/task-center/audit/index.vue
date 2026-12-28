@@ -19,6 +19,7 @@ import {
   NInput
 } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
+import { taskName, taskOption } from '@/utils/task-catalog';
 import { fetchBatchResetJobs, fetchGetJobTypes, fetchGetJobs, fetchResetJob } from '@/service/api/system';
 import { useLoading } from '@sa/hooks';
 import { useCappedTotal } from '@/utils/list-notice';
@@ -31,7 +32,7 @@ import { operateWidth } from '@/utils/operate-width';
 import { reasonText } from '@/utils/reason';
 import { taskText } from '@/utils/seeded-text';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { loading, startLoading, endLoading } = useLoading(false);
 
 interface SearchParams {
@@ -58,7 +59,7 @@ const checkedRowKeys = ref<number[]>([]);
 const jobTypes = ref<string[]>([]);
 
 function jobTypeLabel(value: string) {
-  return value;
+  return taskName(value, locale.value);
 }
 
 const { capped, prefix } = useCappedTotal();
@@ -119,7 +120,7 @@ const latestOptions = computed(() => [
 
 const jobTypeOptions = computed(() => [
   { label: t('common.allJobTypes'), value: '' },
-  ...jobTypes.value.map(type => ({ label: type, value: type }))
+  ...jobTypes.value.map(type => ({ label: taskOption(type, locale.value), value: type }))
 ]);
 
 async function loadJobTypes() {
@@ -145,12 +146,15 @@ const columnMap: Record<string, any> = {
   job_type: {
     title: t('page.job.columns.jobType'),
     key: 'job_type',
-    width: 100,
+    width: 218,
     align: 'center',
     resizable: true,
     sorter: true,
     render(row: Api.System.Job) {
-      return h(NTag, { type: 'info', bordered: false }, { default: () => jobTypeLabel(row.job_type) });
+      return h('div', {}, [
+        h(NTag, { type: 'info', bordered: false }, { default: () => jobTypeLabel(row.job_type) }),
+        jobTypeLabel(row.job_type) !== row.job_type ? h('div', { class: 'text-12px opacity-70' }, row.job_type) : null
+      ]);
     }
   },
   target_name: {
@@ -345,6 +349,8 @@ onMounted(() => {
                 <NSelect
                   v-model:value="searchParams.jobType"
                   :placeholder="t('page.job.selectTaskType')"
+                  filterable
+                  :consistent-menu-width="false"
                   :options="jobTypeOptions"
                   @update:value="getTableData"
                 />

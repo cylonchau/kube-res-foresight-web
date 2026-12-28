@@ -3,12 +3,13 @@ type Guard = Api.Rule.ReplicaGuard;
 type WindowRow = NonNullable<Guard['windows']>[number];
 
 export function planWindows(guard?: Guard) {
-  if (!guard?.settings.mode || guard.issue === 'expired') return [];
+  if (!guard) return [];
   const c = guard.settings;
-  const slots: number[] = c.short ? [c.fast, c.medium, c.slow] : [];
+  // Keep the configured intervals visible independently of evidence freshness.
+  const slots = [c.fast, c.medium, c.slow].filter(n => n > 0);
   if (c.cpu_alarm || (c.memory && c.memory_alarm)) slots.push(0);
   return slots.map(minutes => {
-    const rows = (guard.windows ?? []).filter(w => w.minutes === minutes);
+    const rows = !c.mode || guard.issue ? [] : (guard.windows ?? []).filter(w => w.minutes === minutes);
     return { minutes, rows, confirmed: Math.max(0, ...rows.filter(w => !w.issue).map(w => w.confirmed)) };
   });
 }
@@ -23,4 +24,12 @@ export function planComparison(base: number, guard: Guard | undefined, limits: {
 export function planUsage(row: WindowRow | undefined, current: number, total: boolean) {
   if (!row || row.issue || (!total && current <= 0)) return null;
   return total ? row.usage : row.usage / current;
+}
+
+export function profileKey(profile: number, mode: number, emergency: boolean) {
+  if (profile === 1) return 'historyOnly';
+  if (profile === 2) return 'dualMax';
+  if (profile === 3) return 'dualEmergency';
+  if (!mode) return 'historyOnly';
+  return emergency ? 'dualEmergency' : 'dualMax';
 }

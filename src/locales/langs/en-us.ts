@@ -606,6 +606,10 @@ const local = {
     },
     rule: {
       guard: {
+        windowLabel: 'Short windows',
+        minuteUnit: 'min',
+        windowInactive: 'Short protection is off. Only the configured windows are shown.',
+        shortInactive: 'Short-term means are disabled',
         historyAdjust: 'Baseline change',
         previewHold: 'Preview holds scale-in',
         samplesLabel: 'Consecutive samples',
@@ -6452,6 +6456,10 @@ const local = {
       ldapEntry: 'LDAP settings'
     },
     task: {
+      notInstalled: 'Not installed',
+      upgradeHint: 'Run --upgrade',
+      catalogHint:
+        'Missing definitions show default schedules only. Run the platform upgrade before managing these tasks.',
       title: 'Task Definition Management',
       columns: {
         taskType: 'Task Type',

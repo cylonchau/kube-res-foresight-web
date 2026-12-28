@@ -594,6 +594,10 @@ const local = {
     },
     rule: {
       guard: {
+        windowLabel: '短期窗口',
+        minuteUnit: '分钟',
+        windowInactive: '短期保护关闭，窗口仅展示配置',
+        shortInactive: '短期均值未启用',
         historyAdjust: '长期调整',
         previewHold: '试算暂缓缩容',
         samplesLabel: '连续采样',
@@ -6113,6 +6117,9 @@ const local = {
       ldapEntry: 'LDAP 认证配置'
     },
     task: {
+      notInstalled: '待升级',
+      upgradeHint: '需执行 --upgrade',
+      catalogHint: '待升级的任务仅展示默认周期，尚未调度。执行平台 --upgrade 后可管理。',
       title: '任务策略定义',
       columns: {
         taskType: '任务类型',

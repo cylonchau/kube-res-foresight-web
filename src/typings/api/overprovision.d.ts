@@ -515,6 +515,14 @@ declare namespace Api {
 
     /** the requests and limits of one Pod of a module (CPU in cores, memory in bytes), as Prometheus answered; null where it did not, and errors says why */
     interface ModuleResources {
+      replica_profile?: {
+        profile: number;
+        mode: number;
+        caliber: string;
+        windows: number[];
+        emergency: boolean;
+        issue?: string;
+      };
       module_id: number;
       cpu_request: number | null;
       cpu_limit: number | null;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planWindows, planComparison, planUsage } from './replica-plan-guard.ts';
+import { profileKey, planWindows, planComparison, planUsage } from './replica-plan-guard.ts';
 
 const guard = {
   at: 100,
@@ -30,7 +30,24 @@ test('plan columns follow the sampled windows and ignore rejected data', () => {
     planWindows({ ...guard, settings: { ...guard.settings, cpu_alarm: 0 } }).map(w => w.minutes),
     [5, 15, 30]
   );
-  assert.deepEqual(planWindows({ ...guard, issue: 'expired' }), []);
+  const expired = planWindows({ ...guard, issue: 'expired' });
+  assert.deepEqual(
+    expired.map(w => w.minutes),
+    [5, 15, 30, 0]
+  );
+  assert.ok(expired.every(w => !w.rows.length && !w.confirmed));
+  const inactive = planWindows({
+    ...guard,
+    settings: { mode: 0, profile: 1, fast: 3, medium: 12, slow: 25, short: 0 }
+  });
+  assert.deepEqual(
+    inactive.map(w => w.minutes),
+    [3, 12, 25]
+  );
+  assert.ok(inactive.every(w => !w.rows.length));
+  assert.equal(profileKey(2, 0, false), 'dualMax');
+  assert.equal(profileKey(1, 0, false), 'historyOnly');
+  assert.equal(profileKey(3, 1, true), 'dualEmergency');
   assert.deepEqual(planWindows({ ...guard, settings: { mode: 0 } }), []);
 });
 test('the selected long-term percentile changes the comparison without changing the job', () => {

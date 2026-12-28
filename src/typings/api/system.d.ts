@@ -157,6 +157,7 @@ declare namespace Api {
 
     /** task definition */
     interface Task {
+      catalogOnly?: boolean;
       /** task id */
       id: number;
       /** task type */
@@ -210,6 +211,7 @@ declare namespace Api {
 
     /** task list */
     interface TaskList {
+      defaults?: Task[];
       list: Task[];
       total: number;
     }
