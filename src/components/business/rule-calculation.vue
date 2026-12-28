@@ -13,7 +13,8 @@ import { reasonText } from '@/utils/reason';
 defineOptions({ name: 'RuleCalculation' });
 
 const props = defineProps<{ calculation: Api.Rule.Decision; unavailable?: string }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const cpuCores = (value: number) => formatDecimal(value, 3) + (locale.value.startsWith('zh') ? ' 核' : ' cores');
 const r = (key: string, named?: Record<string, unknown>) => t(`page.rule.${key}`, named ?? {});
 
 const basis = computed(() => props.calculation.caliber || 'MAX');
@@ -21,6 +22,38 @@ const dash = '-';
 const cores = (milli: number) => (milli > 0 ? formatCores(milli / 1000, 3) : dash);
 const bytes = (value: number) => (value > 0 ? formatBytes(value, 2) : dash);
 const count = (value: number) => (value > 0 ? formatDecimal(value, 0) : dash);
+
+const steps = computed(() => {
+  try {
+    const data = JSON.parse(props.calculation.resource_steps || '{}');
+    return (['cpu', 'memory'] as const).flatMap(resource => {
+      const candidates: Api.Overprovision.Candidate[] = data?.[resource];
+      if (!Array.isArray(candidates) || !candidates.length) return [];
+      const cpu = resource === 'cpu';
+      const format = (value: number) => (cpu ? cpuCores(value) : formatBytes(value, 2));
+      const c = props.calculation;
+      return [
+        {
+          title: r(cpu ? 'cpuRequest' : 'memoryRequest'),
+          result: cpu
+            ? c.cpu_set
+              ? cpuCores(c.cpu_recommended_milli / 1000)
+              : dash
+            : bytes(c.memory_recommended_bytes),
+          parts: candidates.map(part => ({
+            name: part.name,
+            use: format(part.use),
+            target: formatDecimal(part.target * 100, 2) + '%',
+            need: format(part.needed),
+            selected: candidates.length === 1 || part.decides
+          }))
+        }
+      ];
+    });
+  } catch {
+    return [];
+  }
+});
 
 interface FieldRow {
   key: string;
@@ -89,6 +122,33 @@ const formulaLines = computed(() =>
     <NAlert v-if="unavailable || !calculation.certain" type="warning" :show-icon="false">
       {{ r('notActedOn', { why: reasonText(calculation.caution || unavailable) || dash }) }}
     </NAlert>
+    <div class="step-grid">
+      <section v-for="step in steps" :key="step.title" class="step">
+        <strong>{{ step.title }}</strong>
+        <table class="calc">
+          <thead>
+            <tr>
+              <th>{{ r('stepBasis') }}</th>
+              <th>{{ r('stepUse') }}</th>
+              <th>{{ r('stepTarget') }}</th>
+              <th>{{ r('stepNeed') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="part in step.parts" :key="part.name" :class="{ strong: part.selected }">
+              <td>{{ part.name }}</td>
+              <td>{{ part.use }}</td>
+              <td>{{ part.target }}</td>
+              <td>{{ part.need }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="flex justify-between">
+          <span>{{ r('calcRecommended') }}</span>
+          <strong>{{ step.result }}</strong>
+        </div>
+      </section>
+    </div>
     <table class="calc">
       <thead>
         <tr>
@@ -107,12 +167,30 @@ const formulaLines = computed(() =>
         </tr>
       </tbody>
     </table>
-    <div v-for="(line, i) in formulaLines" :key="i" class="note mono">{{ line }}</div>
+    <details v-if="formulaLines.length" :open="!steps.length">
+      <summary class="cursor-pointer">{{ r('stepRaw') }}</summary>
+      <div v-for="(line, i) in formulaLines" :key="i" class="note mono">{{ line }}</div>
+    </details>
   </div>
 </template>
 
 <style scoped>
+.step-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 12px;
+}
+.step {
+  padding: 12px;
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  border-radius: 10px;
+  overflow: auto;
+}
+.step table {
+  margin: 8px 0 12px;
+}
 .calc {
+  font-variant-numeric: tabular-nums;
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;

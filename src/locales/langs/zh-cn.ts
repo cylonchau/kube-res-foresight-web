@@ -592,7 +592,12 @@ const local = {
       modulesInModes: '已启用'
     },
     rule: {
-      calcTitle: '推荐模式计算',
+      stepUse: '使用量',
+      stepTarget: '目标利用率',
+      stepNeed: '计算需求',
+      stepBasis: '计算口径',
+      stepRaw: '查看原始公式与保护条件',
+      calcTitle: '推荐计算',
       basisTag: '口径 {basis}',
       calcAt: '用 {period} 的实际使用量，{at} 计算',
       notActedOn: '结果只展示，Operator 和准入不按它执行：{why}',
@@ -987,16 +992,25 @@ const local = {
       impactEstNodesHelp:
         '估算公式：按各模块净减少 Pod 数 × 单 Pod Requests 算出净释放 CPU 与内存，再除以集群单台主机平均可分配 CPU / 内存，取两者主导项。该值为等效估算，不等同于云账单实际退还台数。',
       impactNodeUnit: '{n} 台',
-      impactEstSaving: '估算周期节省费用',
+      feeUp: '增加',
+      feeDown: '减少',
+      noTemplate: '无需指标模板 · Operator 上报',
+      withTemplate: '依赖指标模板 · Prometheus',
+      scaledUp: '扩容次数',
+      scaledDown: '缩容次数',
+      scaledHint: '近 24 小时 Operator 成功写入的副本变化，按执行次数统计，不含 HPA。',
+      impactFailure: '扩缩容统计读取失败',
+      impactEstSaving: '周期预估费用',
       impactEstSavingHelp:
-        '离线估算公式：折合减少主机数 × 您填写的单台主机月费 × (统计天数 ÷ 30)。单台主机月费仅保存在当前浏览器本地，无需联网。',
+        '扩容与缩容分别按 Pod 数 × 单 Pod 请求占平均节点容量的较大比例 × 主机月费 × 天数 ÷ 30 估算。按整周期折算，非实际账单。缺少月费、容量或请求时显示 —。',
       impactHostCostPlaceholder: '单台主机月费（可选）',
       colScalingPods: '周期扩缩 Pod',
       colScalingPodsHelp: '所选周期内该模块由平台执行的累计减少 / 增加 Pod 数及净变化。',
       colEstNodes: '折合减少主机',
       colEstNodesHelp: '按该模块净减少 Pod 的 Requests 与集群单机平均可分配规格折算的等效主机数（估算值）。',
-      colEstSaving: '估算节省费用',
-      colEstSavingHelp: '按折合减少主机数 × 单台主机月费 × (统计天数 ÷ 30) 离线估算；未填月费时显示 -。',
+      colEstSaving: '周期预估费用',
+      colEstSavingHelp:
+        '扩容与缩容分别按 Pod 数 × 单 Pod 请求占平均节点容量的较大比例 × 主机月费 × 天数 ÷ 30 估算。按整周期折算，非实际账单。缺少月费、容量或请求时显示 —。',
       cardUnder: '欠配应用',
       cardUnderHelp: '请求低于 P95 使用量的模块：需要提高，不是回收。',
       cardRisk: '稳定性隐患',
@@ -1291,8 +1305,7 @@ const local = {
         'Operator（Controller）上报的是集群里的配置和状态：节点清单（是否 Ready、可分配的 CPU 与内存）、工作负载的副本数和 Pod 规格、事件和状态变化。平台把它们存下来，给节点、工作负载和变化记录用。',
       srcOperatorNot:
         'Operator 不上报使用量，也不上报不属于任何模块的 Pod：它数的 Pod、Requests 和 Limits 只是模块的那一部分，不是整个集群。',
-      srcWhyDeclared:
-        '集群大盘的数字是向 Prometheus 现查的（不存库），查什么要在「指标模板」里声明成“集群指标”：这样每个数字都有一条可以拿去 Grafana 核对的 PromQL，没声明的不会用别的查询顶替。',
+      srcWhyDeclared: '依赖模板的指标由 Prometheus 现查。节点快照与扩缩容统计来自 Operator，无需模板。',
       srcOnlyTitle: '只有 Prometheus 有的 {n} 项',
       srcBothTitle: 'Operator 也在上报的 {n} 项',
       srcMustDeclare: '必须声明',
@@ -1314,9 +1327,8 @@ const local = {
       clusterCountHelp:
         '平台管理的集群数：在指标模板里声明了集群指标的 Prometheus 数据源，加上系统参数 cluster.datasource_id 指的那一个。每个数据源就是一个集群。',
       clusterShowing: '正在看：{name}',
-      clusterNone: '还没有集群',
-      clusterNoneHint:
-        '集群大盘显示的每一项都要在「指标模板」里声明：新建指标模板，指标类型选“集群指标”，数据源选集群的 Prometheus。可以用预设一键创建。',
+      clusterNone: '暂无模板数据源',
+      clusterNoneHint: '可在指标模板中为 Prometheus 数据源添加集群指标。',
       clusterListTitle: '集群列表',
       clusterListHelp:
         '每个集群一行：它的数据源、已经声明了多少项集群指标，以及还没声明的是哪些。没声明的指标大盘不会去查，也不会用别的查询代替。选一个集群看它的节点、Pod、CPU 和内存。',
@@ -2800,7 +2812,7 @@ const local = {
           d_p99_high: '同 P90，对 P99。仅系统设置。',
           f_rec_sustain_minutes: '持续使用量窗口',
           d_rec_sustain_minutes:
-            '推荐用的百分位取“持续使用量”：每个点是它之前这么多分钟使用量的平均值，比窗口短的峰值不抬高长期配置。0 跟随系统设置。',
+            '先对使用量求滑动平均，再计算 Requests 和副本所用的百分位。短峰可能被平滑而未触发扩容。Limits 保护使用原始总量的对应百分位。模块填 0 跟随系统，系统填 0 关闭平滑。',
           f_rec_cpu_request_headroom: 'CPU Requests 余量',
           d_rec_cpu_request_headroom: '在三个百分位的最大需求上再加的比例（0.1 即多 10%）；0 表示不加。',
           f_rec_memory_request_headroom: '内存 Requests 余量',
@@ -3615,7 +3627,7 @@ const local = {
         fromHelp:
           '这一条结果由哪种方式得出：算法预测、固定公式（推荐模式）、某一种策略，或没有启用任何决策方式（只展示）。某一项的数值不是按这种方式得出时（降级默认值、保持原值、OOM 下限），在该项旁边单独标出。',
         from_algorithm: '算法预测',
-        from_recommend: '固定公式',
+        from_recommend: '推荐计算',
         from_periods: '时间周期策略',
         from_triggers: '指标触发策略',
         from_fixed: '固定副本数',

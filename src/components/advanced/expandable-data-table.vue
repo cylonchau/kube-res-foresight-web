@@ -383,6 +383,13 @@ function renderValue(column: TableColumn, row: TableRow, index: number) {
 </template>
 
 <style scoped>
+.expandable-data-table {
+  font-variant-numeric: tabular-nums;
+}
+:deep(.n-data-table-td) {
+  overflow-wrap: anywhere;
+}
+
 /* naive-ui's own .n-data-table-sorter wrapper (around whatever
    renderSorterIcon returns) sets margin-left: 4px against the column
    title — too tight once it's rendering two stacked carets instead of its

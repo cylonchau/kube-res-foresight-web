@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import { NButton, NCard, NInput, NInputNumber, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import OverprovisionAiAdvice from '@/components/business/overprovision-ai-advice.vue';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
+import { periodCost } from '@/utils/period-cost';
 import { useClusters } from '@/hooks/business/use-clusters';
 import { useRouterPush } from '@/hooks/common/router';
 import { useOverprovisionListState } from '@/hooks/business/use-overprovision-list-state';
@@ -38,35 +39,50 @@ const { routerPushByKey } = useRouterPush();
 const keep = useOverprovisionListState();
 const { clusterOptions, multiple: multipleClusters, nameOf, labelOf, loadClusters } = useClusters();
 
-const modules = ref<Api.Forecast.Module[]>([]);
+const modules = shallowRef<Api.Forecast.Module[]>([]);
 const modulesLoading = ref(false);
-const resources = ref<Map<number, Api.Overprovision.ModuleResources>>(new Map());
+const resources = shallowRef<Map<number, Api.Overprovision.ModuleResources>>(new Map());
 const resourcesLoading = ref(false);
 const resourcesError = ref('');
 /** how many modules are still being read */
 const resourcesPending = ref(0);
-const impact = ref<Api.Overprovision.ResourceImpact | null>(null);
+const impact = shallowRef<Api.Overprovision.ResourceImpact | null>(null);
 const impactByModule = computed(() => new Map((impact.value?.modules ?? []).map(row => [row.module_id, row])));
 
 const dayOptions = computed(() => ([1, 7, 30] as const).map(value => ({ label: p(`impactDays_${value}`), value })));
 
+let impactSeq = 0;
+const impactFailed = ref(false);
 async function loadImpact() {
+  const seq = ++impactSeq;
+  impact.value = null;
+  impactFailed.value = false;
   const { data } = await fetchGetOverprovisionImpact({
     days: keep.days,
     cluster: keep.cluster ?? undefined
   });
-  if (data) impact.value = data;
+  if (seq !== impactSeq) return;
+  impact.value = data ?? null;
+  impactFailed.value = !data;
 }
 
-function estimateSaving(nodes: number) {
-  const cost = keep.nodeMonthlyCost;
-  if (cost === null || cost === undefined || cost <= 0 || !nodes) return null;
-  return nodes * cost * (keep.days / 30);
-}
-function formatMoney(value: number | null) {
-  if (value === null) return '-';
-  const sign = value < 0 ? '-' : '';
-  return `${sign}${formatDecimal(Math.abs(value), 2)}`;
+const periodFees = computed(() => {
+  const fees = new Map<number, string[]>();
+  let up = 0;
+  let down = 0;
+  let complete = Boolean(impact.value?.modules.length);
+  for (const m of impact.value?.modules ?? []) {
+    const added = periodCost(m.node_share_per_pod, m.pods_added, keep.nodeMonthlyCost, keep.days);
+    const removed = periodCost(m.node_share_per_pod, m.pods_reduced, keep.nodeMonthlyCost, keep.days);
+    if (added === null || removed === null) complete = false;
+    up += added ?? 0;
+    down += removed ?? 0;
+    fees.set(m.module_id, [money(added), money(removed)]);
+  }
+  return { fees, up: money(complete ? up : null), down: money(complete ? down : null) };
+});
+function money(value: number | null) {
+  return value === null ? '—' : formatDecimal(value, 2);
 }
 
 /** every module of the module management, in the pages the server gives (200 at most a page), enabled or not */
@@ -322,12 +338,15 @@ const columnMap: Record<string, any> = {
   est_saving: {
     title: () => helpTitle(p('colEstSaving'), p('colEstSavingHelp')),
     key: 'est_saving',
-    width: 120,
+    width: 168,
     align: 'right',
     render: (row: Api.Forecast.Module) => {
-      const m = impactByModule.value.get(row.id);
-      const saved = m ? estimateSaving(m.estimated_nodes_reduced) : null;
-      return saved === null ? h('span', { class: 'opacity-60', 'data-no-copy': true }, '-') : formatMoney(saved);
+      const fees = periodFees.value.fees.get(row.id);
+      if (!fees) return '—';
+      return h('div', { class: 'fee-lines' }, [
+        h('div', p('feeUp') + '  ' + fees[0]),
+        h('div', p('feeDown') + '  ' + fees[1])
+      ]);
     }
   },
   operate: {
@@ -363,8 +382,9 @@ const cfg = useTableColumnConfig({
   defaultKeys: [
     'name',
     'cluster',
-    'module_class',
     'scaling_pods',
+    'est_saving',
+    'module_class',
     'est_nodes',
     'cpu_request',
     'memory_request',
@@ -445,6 +465,7 @@ onMounted(() => {
       </div>
     </NCard>
 
+    <NTag v-if="impactFailed" type="warning">{{ p('impactFailure') }}</NTag>
     <NCard v-if="impact" :bordered="false" size="small" class="rounded-16px shadow-sm">
       <div class="impact-strip">
         <div class="impact-item">
@@ -556,7 +577,9 @@ onMounted(() => {
             </IconTooltip>
           </div>
           <div class="impact-value">
-            {{ formatMoney(estimateSaving(impact.totals.estimated_nodes_reduced)) }}
+            {{ p('feeUp') }} {{ periodFees.up }}
+            <br />
+            {{ p('feeDown') }} {{ periodFees.down }}
           </div>
           <div class="impact-sub">
             {{ p(`impactDays_${keep.days}`) }}
@@ -596,6 +619,10 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+:deep(.fee-lines),
+.impact-value {
+  font-variant-numeric: tabular-nums;
 }
 .impact-strip {
   display: grid;

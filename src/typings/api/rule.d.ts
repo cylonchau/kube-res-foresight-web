@@ -34,6 +34,7 @@ declare namespace Api {
       replicas_formula: string;
       /** the calculation of the replicas as JSON (see ReplicaCalc); empty in a result stored before it was kept */
       replicas_plan?: string;
+      resource_steps?: string;
       cpu_set: boolean;
       cpu_current_milli: number;
       cpu_recommended_milli: number;

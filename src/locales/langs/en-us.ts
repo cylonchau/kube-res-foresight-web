@@ -604,7 +604,12 @@ const local = {
       modulesInModes: 'enabled'
     },
     rule: {
-      calcTitle: 'Recommendation mode calculation',
+      stepUse: 'Usage',
+      stepTarget: 'Target utilization',
+      stepNeed: 'Calculated need',
+      stepBasis: 'Basis',
+      stepRaw: 'Formulas and safeguards',
+      calcTitle: 'Recommendation calculation',
       basisTag: 'basis {basis}',
       calcAt: 'real use over {period}, calculated {at}',
       notActedOn: 'Shown only, the operator and admission do not act on it: {why}',
@@ -1024,18 +1029,26 @@ const local = {
       impactEstNodesHelp:
         'Estimated as max(net released CPU / avg host allocatable CPU, net released memory / avg host allocatable memory). Equivalent estimate only, not billed cloud instances.',
       impactNodeUnit: '{n} hosts',
-      impactEstSaving: 'Est. period savings',
+      feeUp: 'Increase',
+      feeDown: 'Decrease',
+      noTemplate: 'No template required · Operator reports',
+      withTemplate: 'Template required · Prometheus',
+      scaledUp: 'Scale-out events',
+      scaledDown: 'Scale-in events',
+      scaledHint: 'Successful Operator replica changes in the last 24 hours, excluding HPA.',
+      impactFailure: 'Could not load scaling statistics',
+      impactEstSaving: 'Estimated period cost',
       impactEstSavingHelp:
-        'Offline estimate: est. hosts reduced x your monthly cost per host x (days / 30). Stored locally in your browser with no internet access required.',
+        'Added and removed Pods × larger CPU or memory request share of an average host × monthly rate × days / 30. Full-period estimate, not billing. Missing inputs show —.',
       impactHostCostPlaceholder: 'Monthly cost / host (optional)',
       colScalingPods: 'Scaled Pods',
       colScalingPodsHelp: 'Pods reduced / added and net change applied by the platform in the selected window.',
       colEstNodes: 'Est. hosts reduced',
       colEstNodesHelp:
         'Equivalent hosts estimated from net reduced Pod Requests divided by average host allocatable capacity.',
-      colEstSaving: 'Est. savings',
+      colEstSaving: 'Estimated period cost',
       colEstSavingHelp:
-        'Offline estimate from est. hosts reduced x monthly host cost x (days / 30); "-" when host cost is empty.',
+        'Added and removed Pods × larger CPU or memory request share of an average host × monthly rate × days / 30. Full-period estimate, not billing. Missing inputs show —.',
       cardUnder: 'Under-provisioned',
       cardUnderHelp: 'Modules whose request is below the P95 use: to raise, not to reclaim.',
       cardRisk: 'Stability risk',
@@ -1356,7 +1369,7 @@ const local = {
       srcOperatorNot:
         "The operator does not report use, and does not report the Pods that are no module's: the Pods, Requests and Limits it counts are those of the modules, not of the whole cluster.",
       srcWhyDeclared:
-        'The numbers of the cluster dashboard are asked of Prometheus when the page opens (nothing is stored), and what to ask is declared in "Metric Templates" as a cluster metric: so each number has a PromQL that can be checked in Grafana, and a figure that is not declared is not replaced by another query.',
+        'Template metrics query Prometheus. Node snapshots and scaling totals use Operator reports without templates.',
       srcOnlyTitle: '{n} that only Prometheus has',
       srcBothTitle: '{n} that the operator reports too',
       srcMustDeclare: 'must be declared',
@@ -1380,9 +1393,8 @@ const local = {
       clusterCountHelp:
         'How many clusters the platform manages: the Prometheus data sources that have cluster metrics declared in the metric templates, plus the one the system parameter cluster.datasource_id names. Each data source is one cluster.',
       clusterShowing: 'Showing: {name}',
-      clusterNone: 'No cluster yet',
-      clusterNoneHint:
-        'Every figure of the cluster dashboard has to be declared in the Metric Templates: create a template with the metric type "cluster metric" on the Prometheus of the cluster. Presets create them in one click.',
+      clusterNone: 'No template data sources',
+      clusterNoneHint: 'Add cluster metric templates for a Prometheus data source.',
       clusterListTitle: 'Clusters',
       clusterListHelp:
         'One row per cluster: its data source, how many cluster metrics are declared, and which are not. A metric that is not declared is not asked and nothing else stands in for it. Pick a cluster to see its nodes, Pods, CPU and memory.',
@@ -2953,7 +2965,7 @@ const local = {
           d_p99_high: 'As the P90, for the P99. System setting only.',
           f_rec_sustain_minutes: 'Sustain window',
           d_rec_sustain_minutes:
-            'The percentiles of the recommendation are taken of the sustained use: every point is the mean of the use over this many minutes before it, so a peak shorter than the window does not raise a long-term recommendation. 0 follows the system setting.',
+            'Requests and replica percentiles use a trailing mean. Short spikes may not trigger scale-out. The limit guard uses the raw total percentile. Zero inherits the system setting, where zero disables smoothing.',
           f_rec_cpu_request_headroom: 'CPU Requests margin',
           d_rec_cpu_request_headroom:
             'The share added over the largest need of the three percentiles (0.1 is 10% more); 0 adds none.',

@@ -13,10 +13,9 @@ export const DISPLAY_OFFSET_MS = 8 * 60 * 60 * 1000;
 export function formatDateTime(value?: string | number | Date | null, fallback = '-') {
   if (value === undefined || value === null || value === '') return fallback;
 
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return fallback;
-
-  const shifted = new Date(date.getTime() + DISPLAY_OFFSET_MS);
+  const ms = typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) : value.getTime();
+  const shifted = new Date(ms + DISPLAY_OFFSET_MS);
+  if (Number.isNaN(shifted.getTime())) return fallback;
   return [
     `${shifted.getUTCFullYear()}-${padDatePart(shifted.getUTCMonth() + 1)}-${padDatePart(shifted.getUTCDate())}`,
     `${padDatePart(shifted.getUTCHours())}:${padDatePart(shifted.getUTCMinutes())}:${padDatePart(shifted.getUTCSeconds())}`

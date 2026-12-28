@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref } from 'vue';
-import { NButton, NCard, NTag } from 'naive-ui';
+import { computed, h, onMounted, ref, shallowRef, watch } from 'vue';
+import { NButton, NCard, NSelect, NTag } from 'naive-ui';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import ClusterDataSources from '@/components/business/cluster-data-sources.vue';
 import GrafanaLink from '@/components/business/grafana-link.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import OverprovisionClusterCard from '@/components/business/overprovision-cluster-card.vue';
+import { useClusters } from '@/hooks/business/use-clusters';
+import { formatBytes, formatCores } from '@/utils/format';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
-import { fetchGetGrafanaSettings, fetchGetOverprovisionClusters } from '@/service/api';
+import { fetchGetGrafanaSettings, fetchGetOverprovisionClusters, fetchGetOverprovisionImpact } from '@/service/api';
 import { operateWidth } from '@/utils/operate-width';
 import { grafanaUrl } from '@/utils/resource-links';
 import { joinList } from '@/utils/punctuation';
@@ -34,6 +36,50 @@ const loading = ref(false);
 const failure = ref('');
 const selected = ref(0);
 const grafana = ref<Api.Grafana.Settings | null>(null);
+
+// Operator reports are keyed by registered cluster, independently of Prometheus template availability.
+const { clusterOptions, defaultCluster, loadClusters } = useClusters();
+const operatorCluster = ref<string | null>(null);
+const activity = shallowRef<Api.Overprovision.ResourceImpact | null>(null);
+const activityError = ref(false);
+let activitySeq = 0;
+async function loadActivity() {
+  const seq = ++activitySeq;
+  activity.value = null;
+  activityError.value = false;
+  const { data } = await fetchGetOverprovisionImpact({
+    days: 1,
+    summary: true,
+    cluster: operatorCluster.value ?? undefined
+  });
+  if (seq !== activitySeq) return;
+  activity.value = data ?? null;
+  activityError.value = !data;
+}
+watch(operatorCluster, loadActivity);
+onMounted(async () => {
+  const registered = await loadClusters();
+  const name = defaultCluster.value || registered[0]?.name;
+  if (name) operatorCluster.value = name;
+  else loadActivity();
+});
+const stats = computed(() => {
+  const data = activity.value;
+  if (!data) return [];
+  const { nodes, totals } = data;
+  return [
+    [p('impactHosts'), nodes.total ? `${nodes.ready} / ${nodes.total}` : '—'],
+    [
+      p('impactClusterRes'),
+      nodes.total
+        ? `${formatCores(nodes.alloc_cpu_milli / 1000, 1)} / ${formatBytes(nodes.alloc_memory_bytes, 1)}`
+        : '—'
+    ],
+    [p('scaledUp'), totals.scale_up_count],
+    [p('scaledDown'), totals.scale_down_count],
+    [p('impactPods'), p('impactPodsDetail', { reduced: totals.pods_reduced, added: totals.pods_added })]
+  ] as const;
+});
 
 function reasonOf(error: unknown) {
   const response = (error as any)?.response;
@@ -140,6 +186,29 @@ onMounted(() => {
 
 <template>
   <div class="h-full flex-col gap-10px overflow-y-auto">
+    <NCard size="small" :bordered="false" class="shrink-0 rounded-16px shadow-sm" :title="p('noTemplate')">
+      <template #header-extra>
+        <NSelect
+          v-if="clusterOptions.length"
+          v-model:value="operatorCluster"
+          size="small"
+          class="w-170px"
+          :options="clusterOptions"
+        />
+        <NButton class="ml-8px" size="small" :loading="!activity && !activityError" @click="loadActivity">
+          {{ t('common.refresh') }}
+        </NButton>
+      </template>
+      <div v-if="activityError" class="text-warning">{{ p('impactFailure') }}</div>
+      <div class="operator-stats">
+        <div v-for="[label, value] in stats" :key="label">
+          <div class="text-12px opacity-70">{{ label }}</div>
+          <strong class="text-18px">{{ value }}</strong>
+        </div>
+      </div>
+      <div class="mt-8px text-12px opacity-70">{{ p('scaledHint') }}</div>
+    </NCard>
+    <h3 class="mx-4px text-16px font-medium">{{ p('withTemplate') }}</h3>
     <!-- the clusters: the same list panel as the other pages, with the count and the Grafana link in its toolbar -->
     <div class="shrink-0 flex-col" :style="{ height: `${Math.min(360, Math.max(200, 180 + count * 37))}px` }">
       <ListTablePanel
@@ -178,3 +247,12 @@ onMounted(() => {
     </NCard>
   </div>
 </template>
+
+<style scoped>
+.operator-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+</style>

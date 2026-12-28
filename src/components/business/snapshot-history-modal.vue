@@ -11,7 +11,7 @@ import { formatResource, roundedResource, workedOut } from '@/utils/format';
 import { snapshotReasonText } from '@/utils/snapshot-text';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
-import { reasonText } from '@/utils/reason';
+import { reasonText, scalingActionText } from '@/utils/reason';
 import { versionText } from '@/utils/version-label';
 import { joinClauses } from '@/utils/punctuation';
 
@@ -221,10 +221,19 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
         <div class="text-13px leading-22px opacity-70">{{ spanText(detail) }}</div>
         <div v-if="detail.executions?.length" class="mt-6px">
           <div class="mb-4px text-13px font-medium">{{ t('page.forecast.snapshots.executions') }}</div>
-          <div v-for="item in detail.executions" :key="item.id" class="text-13px leading-22px">
-            {{ formatDateTime(item.created_at) }} ·
-            {{ t(`page.forecast.recommendations.result_${item.result}`, item.result) }} · {{ item.current }} →
-            {{ item.desired }} · {{ reasonText(item.reason) }}
+          <div v-for="item in detail.executions" :key="item.id" class="execution">
+            <div class="flex flex-wrap items-center gap-10px">
+              <time class="opacity-70">{{ formatDateTime(item.created_at) }}</time>
+              <strong>{{ scalingActionText(item.action) }} · {{ item.current }} → {{ item.desired }}</strong>
+              <NTag
+                size="small"
+                :bordered="false"
+                :type="item.result === 'applied' ? 'success' : item.result === 'failed' ? 'error' : 'default'"
+              >
+                {{ t(`page.forecast.recommendations.result_${item.result}`, item.result) }}
+              </NTag>
+            </div>
+            <div v-if="item.reason" class="mt-4px">{{ reasonText(item.reason) }}</div>
           </div>
         </div>
       </section>
@@ -247,3 +256,15 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
     />
   </NModal>
 </template>
+
+<style scoped>
+.execution {
+  padding: 10px 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+</style>

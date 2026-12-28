@@ -60,7 +60,7 @@ export function fetchGetOverprovisionResources() {
 }
 
 /** cluster hosts, module scaling pods added/reduced, and estimated equivalent host reduction over a window */
-export function fetchGetOverprovisionImpact(params: { days?: number; cluster?: string }) {
+export function fetchGetOverprovisionImpact(params: { days?: number; cluster?: string; summary?: boolean }) {
   return request<Api.Overprovision.ResourceImpact>({
     url: `${base}/overprovision/impact`,
     method: 'get',

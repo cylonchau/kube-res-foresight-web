@@ -578,6 +578,7 @@ declare namespace Api {
       pods_added: number;
       pods_reduced: number;
       net_pods_reduced: number;
+      node_share_per_pod: number;
       pod_cpu_milli: number;
       pod_memory_bytes: number;
       saved_cpu_milli: number;
