@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NFormItemGi, NSelect, NTag, NTooltip } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
@@ -27,7 +27,7 @@ const { t } = useI18n();
 const records = ref<string | null>(null);
 
 const search = reactive({ moduleId: null as number | null, range: lastHours(24 * 7) as [number, number] | null });
-const { moduleOptions, moduleName, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+const { moduleOptions, moduleName, loadModules, cluster, clusterOptions } = useForecastModules({
   get: () => search.moduleId,
   set: id => (search.moduleId = id)
 });
@@ -52,7 +52,11 @@ async function load() {
   loading.value = true;
   try {
     const [counts, algorithms] = await Promise.all([
-      fetchGetTrainingSummary({ module_id: search.moduleId ?? undefined, ...rangeParams(search.range) }),
+      fetchGetTrainingSummary({
+        module_id: search.moduleId ?? undefined,
+        cluster: cluster.value ?? undefined,
+        ...rangeParams(search.range)
+      }),
       fetchGetAlgorithms({ page: 1, page_size: 200, enabled: 'true' })
     ]);
     summary.value = counts.data || null;
@@ -201,9 +205,12 @@ const cfg = useTableColumnConfig({
 });
 
 function resetSearch() {
+  cluster.value = null;
   Object.assign(search, { moduleId: null, range: lastHours(24 * 7) });
   load();
 }
+
+watch(cluster, () => load());
 
 onMounted(async () => {
   cfg.initColumnConfig();
@@ -216,7 +223,6 @@ onMounted(async () => {
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="6" @search="load" @reset="resetSearch">
       <NFormItemGi
-        v-if="multipleClusters"
         class="list-search-select-field list-search-short-field"
         :span="4"
         :label="t('page.forecast.modules.cluster')"

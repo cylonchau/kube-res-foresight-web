@@ -54,7 +54,7 @@ const search = reactive({
   range: lastHours(3) as [number, number] | null,
   lineType: 'line' as LineType
 });
-const { modules, moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+const { modules, moduleOptions, loadModules, cluster, clusterOptions } = useForecastModules({
   get: () => search.moduleId,
   set: id => (search.moduleId = id)
 });
@@ -215,6 +215,7 @@ watch(
 );
 
 function resetSearch() {
+  cluster.value = null;
   search.moduleId = firstForecasting(modules.value)?.id ?? null;
   search.algorithms = [];
   chartHidden.value = null;
@@ -538,7 +539,6 @@ onActivated(async () => {
   <div class="h-full flex-col gap-12px overflow-y-auto">
     <ListSearchCard :model="search" :action-span="6" @search="load" @reset="resetSearch">
       <NFormItemGi
-        v-if="multipleClusters"
         class="list-search-select-field list-search-short-field"
         :span="4"
         :label="t('page.forecast.modules.cluster')"

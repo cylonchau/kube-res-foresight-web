@@ -79,7 +79,15 @@ function onAmount(value: number | null) {
 
 function onUnit(value: number) {
   factor.value = value;
-  if (amount.value !== null) emit(amount.value * value);
+  if (amount.value !== null) {
+    let next = amount.value * value;
+    const maxSec = props.max !== undefined ? props.max * toSeconds[props.unit] : undefined;
+    if (maxSec !== undefined && next > maxSec) {
+      next = maxSec;
+      amount.value = Math.floor(maxSec / value);
+    }
+    emit(next);
+  }
 }
 
 const minValue = computed(() => (props.min * toSeconds[props.unit]) / factor.value);

@@ -3329,7 +3329,7 @@ const local = {
         classAfterSave: 'Evaluated from the use after saving',
         recWindow: 'Calculation period (statistics window)',
         recWindowHint:
-          'P90, P95 and P99 are taken from the use over this period. What the module chooses here is used; left at "follow the system setting" it is the system parameter "Recommendation Analysis Period" (7 days by default). A new module can choose a shorter period instead of waiting for 7 days.',
+          'P90, P95 and P99 are taken from the use over this period. Enter any duration and unit (minutes, hours, or days, from 1 minute to 30 days); left at "follow the system setting" it uses the system parameter "Recommendation Analysis Period" (7 days by default). A new module can use a shorter period instead of waiting for 7 days.',
         recWindow_0: 'Follow the system setting',
         recWindow_1440: 'Last day',
         recWindow_10080: 'Last 7 days',

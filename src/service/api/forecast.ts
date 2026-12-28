@@ -80,6 +80,7 @@ export function fetchGetTrainingRuns(params: {
   page: number;
   page_size: number;
   module_id?: number;
+  cluster?: string;
   metric?: string;
   algorithm_id?: string;
   status?: string;
@@ -97,6 +98,7 @@ export function fetchGetTrainingData(id: number) {
 
 export function fetchGetTrainingSummary(params: {
   module_id?: number;
+  cluster?: string;
   metric?: string;
   algorithm_id?: string;
   status?: string;
@@ -480,6 +482,7 @@ export function fetchGetLatestScores(params: {
   page: number;
   page_size: number;
   module_id?: number;
+  cluster?: string;
   algorithm?: string;
   metric?: string;
 }) {

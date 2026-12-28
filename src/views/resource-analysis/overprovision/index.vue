@@ -321,7 +321,6 @@ onMounted(() => {
           :options="namespaceOptions"
         />
         <NSelect
-          v-if="multipleClusters"
           v-model:value="keep.cluster"
           clearable
           filterable

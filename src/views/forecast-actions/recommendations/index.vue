@@ -39,8 +39,10 @@ const search = reactive({
   source: null as string | null,
   degraded: null as string | null
 });
-const { modules, moduleOptions, moduleName, loadModules, cluster, clusterOptions, multipleClusters } =
-  useForecastModules({ get: () => search.moduleId, set: id => (search.moduleId = id) });
+const { modules, moduleOptions, moduleName, loadModules, cluster, clusterOptions } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
+});
 const detail = ref<Api.Forecast.Recommendation | null>(null);
 /** the versions of the module of the open snapshot: the page lists the current one, the older ones are read here */
 const versions = ref<Api.Forecast.Recommendation[]>([]);
@@ -97,6 +99,7 @@ searchList = () => {
 };
 
 function resetSearch() {
+  cluster.value = null;
   Object.assign(search, { moduleId: null, source: null, degraded: null });
 }
 
@@ -415,7 +418,6 @@ onMounted(async () => {
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="5" @search="list.search" @reset="resetSearch">
       <NFormItemGi
-        v-if="multipleClusters"
         class="list-search-select-field list-search-short-field"
         :span="4"
         :label="t('page.forecast.modules.cluster')"

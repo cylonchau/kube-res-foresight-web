@@ -28,8 +28,10 @@ const search = reactive({
   metric: null as string | null,
   range: lastHours(24 * 7) as [number, number] | null
 });
-const { modules, moduleOptions, moduleName, loadModules, cluster, clusterOptions, multipleClusters } =
-  useForecastModules({ get: () => search.moduleId, set: id => (search.moduleId = id) });
+const { modules, moduleOptions, moduleName, loadModules, cluster, clusterOptions } = useForecastModules({
+  get: () => search.moduleId,
+  set: id => (search.moduleId = id)
+});
 
 const metricOptions = computed(() => sourceMetricOptions(modules.value, search.moduleId));
 
@@ -69,6 +71,7 @@ async function runBatch() {
 }
 
 function resetSearch() {
+  cluster.value = null;
   Object.assign(search, { moduleId: null, metric: null, range: lastHours(24 * 7) });
 }
 
@@ -197,7 +200,6 @@ onMounted(async () => {
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="10" @search="list.search" @reset="resetSearch">
       <NFormItemGi
-        v-if="multipleClusters"
         class="list-search-select-field list-search-short-field"
         :span="4"
         :label="t('page.forecast.modules.cluster')"

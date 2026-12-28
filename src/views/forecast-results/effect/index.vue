@@ -26,7 +26,7 @@ const { t, locale } = useI18n();
 const route = useRoute();
 
 const search = reactive({ moduleId: null as number | null, range: lastHours(24) as RangeValue | null });
-const { moduleOptions, modules, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+const { moduleOptions, modules, loadModules, cluster, clusterOptions } = useForecastModules({
   get: () => search.moduleId,
   set: id => (search.moduleId = id)
 });
@@ -103,6 +103,7 @@ async function load() {
 }
 
 function resetSearch() {
+  cluster.value = null;
   search.moduleId = firstForecasting(modules.value)?.id ?? null;
   search.range = lastHours(24);
 }
@@ -482,7 +483,6 @@ function indicatorFigure(item: Api.Forecast.DelayIndicator, value: number) {
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="4" @search="load" @reset="resetSearch">
       <NFormItemGi
-        v-if="multipleClusters"
         class="list-search-select-field list-search-short-field"
         :span="4"
         :label="t('page.forecast.modules.cluster')"

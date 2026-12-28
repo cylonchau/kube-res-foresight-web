@@ -1277,5 +1277,9 @@ export const MESSAGE_TEMPLATES: [string, string][] = [
   [
     'the template has %d containers and the module names none: left as it is',
     '模板有 {1} 个容器而模块没有指定：资源保持原样'
+  ],
+  [
+    "rec_window_minutes must be 0 (the platform's period) or between 1 and %d",
+    '计算周期（分钟）须为 0（跟随系统设置）或在 1 到 {1} 之间'
   ]
 ];

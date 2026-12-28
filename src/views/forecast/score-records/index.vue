@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NFormItemGi, NInput, NModal, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListSearchCard from '@/components/business/list-search-card.vue';
@@ -30,7 +30,7 @@ const search = reactive({
   /** the resource graded: null = every resource, one row each */
   metric: null as string | null
 });
-const { moduleOptions, loadModules, cluster, clusterOptions, multipleClusters } = useForecastModules({
+const { moduleOptions, loadModules, cluster, clusterOptions } = useForecastModules({
   get: () => search.moduleId,
   set: id => (search.moduleId = id)
 });
@@ -45,6 +45,7 @@ const metricLabel = (metric: string) => t(`page.forecast.scores.metric_${metric}
 const list = usePagedList<Api.Forecast.ScoreRow>(async (page, pageSize) => {
   const { data } = await fetchGetLatestScores({
     module_id: search.moduleId ?? undefined,
+    cluster: cluster.value ?? undefined,
     algorithm: search.algorithm.trim() || undefined,
     metric: search.metric ?? undefined,
     page,
@@ -150,9 +151,12 @@ const cfg = useTableColumnConfig({
 });
 
 function resetSearch() {
+  cluster.value = null;
   Object.assign(search, { moduleId: null, algorithm: '', metric: null });
   list.search();
 }
+
+watch(cluster, () => list.search());
 
 onMounted(async () => {
   cfg.initColumnConfig();
@@ -165,7 +169,6 @@ onMounted(async () => {
   <div class="h-full flex-col overflow-hidden gap-12px">
     <ListSearchCard :model="search" :action-span="6" @search="list.search" @reset="resetSearch">
       <NFormItemGi
-        v-if="multipleClusters"
         class="list-search-select-field list-search-short-field"
         :span="4"
         :label="t('page.forecast.modules.cluster')"

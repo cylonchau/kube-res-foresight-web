@@ -770,12 +770,6 @@ const recCoverageOptions = computed(() =>
     value
   }))
 );
-const recWindowOptions = computed(() =>
-  ([0, 1440, 10080, 21600, 43200] as const).map(value => ({
-    label: t(`page.forecast.modules.recWindow_${value}`),
-    value
-  }))
-);
 // the floor and the cap that hold a recommendation: a guardrail on the result, not a forecast (0 = not set)
 const resourceBounds = [
   { model: 'min_cpu_milli', label: 'minCpu', hint: 'floorHint' },
@@ -1505,7 +1499,6 @@ onMounted(() => {
         />
       </NFormItemGi>
       <NFormItemGi
-        v-if="clusters.length > 1"
         class="list-search-select-field list-search-short-field"
         :span="5"
         :label="t('page.forecast.modules.cluster')"
@@ -2039,7 +2032,14 @@ onMounted(() => {
                   </IconTooltip>
                 </span>
               </template>
-              <NSelect v-model:value="form.rec_window_minutes" :options="recWindowOptions" />
+              <DurationInput
+                v-model="form.rec_window_minutes"
+                unit="minutes"
+                :min="1"
+                :max="43200"
+                :presets="[900, 3600, 86400, 604800, 1296000, 2592000]"
+                :zero-label="t('page.forecast.modules.recWindow_0')"
+              />
             </NFormItem>
             <NFormItem data-ask="setting">
               <template #label>
