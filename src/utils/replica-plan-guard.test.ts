@@ -123,3 +123,11 @@ test('window limits preserve measured zeros, separate fallback ratios and match 
   });
   assert.equal(limitObservation({ ...w, limit_pod: 0 }, false, 8)?.share, null);
 });
+
+test('short demand limits scale-in without adding another hold', () => {
+  const limits = { min: 1, max: 10 };
+  const g = { ...guard, current: 8, short: 7, emergency: 0 };
+  assert.equal(planComparison(4, g, limits), 7);
+  assert.equal(planComparison(4, { ...g, short: 3 }, limits), 4);
+  assert.equal(planComparison(4, { ...g, hold: true }, limits), 8);
+});

@@ -618,11 +618,11 @@ const local = {
         usageHint:
           'Prometheus means use the replica count at each sample to convert between total and per-Pod usage. Protection settings only affect scheduling.',
         needHint:
-          'Means come from Prometheus. Job demand uses the spec at sampling time. Only confirmed floors appear on the recommendation row.',
+          'Means come from Prometheus. Job demand uses the spec at sampling time. Window demand limits scale-in immediately. Scale-out requires confirmation.',
         backToJob: 'Back to job',
         comparison: 'Selected basis preview',
         comparisonHelp:
-          'The selected baseline is compared with confirmed short and emergency demand, then bounded by scale-in protection and replica limits. Changing the selection does not publish a target.',
+          'The selected baseline is compared with the short-term floor and emergency demand, then bounded by scale-in protection and replica limits. Changing the selection does not publish a target.',
         observedTotal: 'Recent columns show total observed usage for comparison.',
         observedPod: 'Recent columns show estimated usage per Pod for comparison.',
         profile: 'Replica calculation',
@@ -660,7 +660,7 @@ const local = {
         historyHint: 'Uses the selected statistic with the existing smoothing and resource limit safeguards.',
         live: 'Short-term usage',
         liveHint:
-          'Checks {fast}, {medium} and {slow} minute means. A window must require more replicas for {n} rounds.',
+          'Checks {fast}, {medium} and {slow} minute means. Each valid window limits scale-in. Scale-out needs {n} consecutive rounds above the current count.',
         alarmHint:
           'Uses the minimum over {n} consecutive samples above threshold. CPU as percent of requests ({cpu}), memory as percent of limits ({mem}).',
         fusion: 'Combined result',
@@ -680,7 +680,7 @@ const local = {
         memory_alarm: 'Memory emergency (% of limit, 0 off)',
         confirm: 'Rounds required for short-term scale-out',
         points: 'Consecutive samples at the emergency threshold',
-        stable: 'Recovery hold (min)',
+        stable: 'Extra scale-in delay after scale-out (min)',
         short: 'Protect replicas using short-term averages',
         title: 'Recommendation · Short-term protection',
         off: 'Off',
@@ -718,12 +718,14 @@ const local = {
         pointsHelp:
           'Two consecutive samples at or above the threshold trigger a calculation using the lower value, without waiting for two job runs.',
         stableHelp:
-          'After protection triggers, all windows must stay below current capacity with no emergency pressure for this long before scale-in can resume.',
+          '0–240 minutes. The default of 0 adds no delay. After protection triggers, the timer requires complete data, demand below the current count in every window and no emergency pressure. Interruptions reset it. Clear to inherit.',
         shortHelp:
-          'Uses the highest confirmed demand across the three mean windows. Emergency checks can remain active independently.',
+          'The highest valid demand limits scale-in. Scale-out requires confirmation. Emergency checks can remain active independently.',
         advanced: 'Sampling, scale-out conditions and scale-in delay',
         baseline: 'Baseline',
-        shortLabel: 'Short term',
+        shortLabel: 'Short-term floor',
+        noExtraDelay: 'No extra scale-in delay',
+        extraDelay: 'Extra scale-in delay {n} min',
         urgent: 'Emergency',
         target: 'Combined',
         preview: 'Simulation',
@@ -731,7 +733,7 @@ const local = {
         ready: 'Ready / desired',
         usage: 'Total usage',
         basis: 'Basis',
-        need: 'Required / confirmed replicas',
+        need: 'Required replicas / effective floor',
         samples: 'Samples / interval',
         mean: ' min mean',
         minimum: 'Consecutive minimum',

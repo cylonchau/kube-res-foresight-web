@@ -26,7 +26,7 @@ const fields = [
   { key: 'memory_alarm', min: 0, max: 100 },
   { key: 'confirm', min: 1, max: 10 },
   { key: 'points', min: 2, max: 10 },
-  { key: 'stable', min: 1, max: 240 },
+  { key: 'stable', min: 0, max: 240 },
   { key: 'short', min: 0, max: 1 }
 ];
 const mainFields = computed(() => fields.slice(0, 3).filter(f => f.key !== 'mode' || profile.value !== 1));

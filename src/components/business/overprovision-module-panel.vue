@@ -1562,6 +1562,13 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                 {{ gr('comparison') }} · {{ caliber === 'all' ? 'MAX' : caliber }} {{ selectedLong?.needed }} →
                 <b>{{ p('repCount', { n: comparison }) }}</b>
               </span>
+              <span v-if="evidence.settings.mode && evidence.settings.stable != null">
+                {{
+                  evidence.settings.stable
+                    ? t('page.rule.guard.extraDelay', { n: evidence.settings.stable })
+                    : gr('noExtraDelay')
+                }}
+              </span>
               <span v-if="evidence.hold && !evidence.issue">
                 {{ gr(evidence.settings.mode === 1 ? 'previewHold' : 'hold') }}
               </span>
