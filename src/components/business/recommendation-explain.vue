@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReplicaGuardView from '@/components/business/replica-guard-view.vue';
 import { computed, h } from 'vue';
 import { NAlert, NDataTable, NEmpty, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
@@ -25,6 +26,7 @@ interface Field {
 }
 
 interface Detail {
+  replica_guard?: Api.Rule.ReplicaGuard;
   bypass?: boolean;
   bypass_reason?: string;
   cpu?: Field;
@@ -467,6 +469,7 @@ const sourceColumns = computed(() => [
       {{ parsed.bypass_reason }}
     </div>
 
+    <ReplicaGuardView :guard="parsed.replica_guard" />
     <DecisionSummary :detail="parsed" />
     <div class="text-12px leading-20px opacity-70">{{ t('page.forecast.explain.precedence') }}</div>
 

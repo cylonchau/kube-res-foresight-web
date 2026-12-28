@@ -1,4 +1,5 @@
 <script setup lang="tsx">
+import ReplicaGuardSettings from '@/components/business/replica-guard-settings.vue';
 import { computed, h, nextTick, onMounted, reactive, ref } from 'vue';
 import {
   NAlert,
@@ -248,6 +249,7 @@ function emptyForm() {
     rec_p95_target: 0,
     rec_p99_target: 0,
     rec_limit_guard: 0,
+    rec_protection: '',
     rec_sustain_minutes: 0,
     rec_cpu_request_headroom: 0,
     rec_memory_request_headroom: 0,
@@ -971,6 +973,7 @@ function payloadFromForm(): Api.Forecast.ModulePayload {
     rec_p95_target: form.rec_p95_target,
     rec_p99_target: form.rec_p99_target,
     rec_limit_guard: form.rec_limit_guard,
+    rec_protection: form.rec_protection,
     rec_sustain_minutes: form.rec_sustain_minutes,
     rec_cpu_request_headroom: form.rec_cpu_request_headroom,
     rec_memory_request_headroom: form.rec_memory_request_headroom,
@@ -2020,6 +2023,7 @@ onMounted(() => {
               </template>
               <NSelect v-model:value="form.rec_caliber" :options="caliberOptions" />
             </NFormItem>
+            <ReplicaGuardSettings v-if="form.decision_source === 'rule'" v-model="form.rec_protection" />
             <div class="live-note form-note">
               {{ t(`page.forecast.modules.caliberNote_${form.rec_caliber || 'MAX'}`) }}
             </div>

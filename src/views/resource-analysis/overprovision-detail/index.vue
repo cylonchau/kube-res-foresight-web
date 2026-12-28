@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReplicaGuardView from '@/components/business/replica-guard-view.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NCard, NSelect } from 'naive-ui';
 import { useRoute, useRouter } from 'vue-router';
@@ -203,6 +204,7 @@ onMounted(() => {
 
     <div class="min-h-0 flex-1 overflow-y-auto">
       <NCard :bordered="false" size="small" class="rounded-16px shadow-sm">
+        <ReplicaGuardView :guard="detail?.replica_guard" />
         <OverprovisionModulePanel
           :detail="detail"
           :loading="detailLoading"

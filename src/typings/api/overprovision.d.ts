@@ -319,6 +319,7 @@ declare namespace Api {
     }
 
     interface Detail {
+      replica_guard?: Api.Rule.ReplicaGuard;
       /** the basis of the recommendation mode of the module ('' = MAX) */
       caliber: string;
       node?: NodeAdvice;

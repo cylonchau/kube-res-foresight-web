@@ -20,6 +20,7 @@ export const TASK_TEXTS: Record<string, string> = {
   'Backtest every enabled algorithm against the baselines': '对每个已启用的算法做回测并与基线比较',
   'Analyse what the Pods of every enabled module request against what they used, over seven windows':
     '按七个时间窗口分析每个已启用模块的 Pod 申请量与实际用量',
+  'Recommendation mode: evaluate short-window and emergency replica protection': '推荐模式：计算短期实时与紧急副本保护',
   'Resource Assessment: calculate the fixed formula of the resource analysis (P90, P95, P99 of the real use) for the modules that follow it, and for the others when the last one is old':
     '资源评估：为采用固定公式的模块计算资源分析公式（实际用量的 P90、P95、P99），其他模块在上次结果过旧时计算',
   'Calculate the fixed formula of the resource analysis (P90, P95, P99 of the real use) for the modules that follow it, and for the others when the last one is old':

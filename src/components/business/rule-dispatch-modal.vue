@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReplicaGuardView from '@/components/business/replica-guard-view.vue';
 import { computed, ref, watch } from 'vue';
 import { NAlert, NButton, NModal, NSpace, NSpin, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
@@ -131,6 +132,7 @@ const steps = computed(() => {
           </section>
 
           <section class="sec">
+            <ReplicaGuardView :guard="detail.replica_guard" />
             <RuleCalculation v-if="rule" :calculation="rule" :unavailable="detail.why" />
             <div v-else class="note">{{ r('noCalculation') }}</div>
           </section>

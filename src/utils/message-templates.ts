@@ -4,6 +4,24 @@
  * has no entry.
  */
 export const MESSAGE_TEMPLATES: [string, string][] = [
+  [
+    'invalid replica protection windows, step or switches',
+    '请检查副本保护窗口是否递增、采样间隔能否整除 60 秒，并至少开启一项保护'
+  ],
+  [
+    'invalid replica protection setting: check ranges, step, windows and enabled paths',
+    '副本保护参数无效，请检查取值范围、采样间隔、窗口顺序及开关'
+  ],
+  ['invalid rec_protection', '副本保护配置格式无效'],
+  ['invalid rec_protection parameter %q', '副本保护参数 {1} 无效'],
+  ['missing value for rec_protection parameter %q', '请填写副本保护参数 {1} 的值'],
+  ['replica protection evidence expired', '副本保护采样已过期，维持当前副本数'],
+  ['replica protection configuration unavailable', '无法读取副本保护配置'],
+  ['waiting for a recommendation under the current replica protection settings', '等待使用当前副本保护配置重新计算'],
+  [
+    'replica guard: baseline %d, short %d, emergency %d, target %d, hold scale-in %t',
+    '长期建议 {1}，短期需求 {2}，紧急需求 {3}，目标 {4}，暂缓缩容 {5}'
+  ],
   // app/middleware/deadline.go
   [
     'page %d is too deep: the rows before it are read and skipped, which takes longer than a request may. Narrow the filter (a time range, a module) instead of paging on',

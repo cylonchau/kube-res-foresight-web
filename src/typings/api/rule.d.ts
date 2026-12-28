@@ -109,7 +109,46 @@ declare namespace Api {
       decision_version: number;
     }
 
+    interface ReplicaGuard {
+      period: string;
+      baseline?: { resource: string; name: string; usage: number; request: number; target: number; need: number }[];
+      settings: Record<string, number>;
+      at: number;
+      until: number;
+      current: number;
+      ready: number;
+      short: number;
+      emergency: number;
+      hold: boolean;
+      recovering: boolean;
+      stable_since?: number;
+      issue?: string;
+      base: number;
+      target: number;
+      caliber: string;
+      rule_at: number;
+      published?: number;
+      version?: number;
+      windows:
+        | {
+            resource: string;
+            minutes: number;
+            step: number;
+            points: number;
+            last: number;
+            usage: number;
+            request: number;
+            target: number;
+            threshold?: number;
+            need: number;
+            confirmed: number;
+            issue?: string;
+          }[]
+        | null;
+    }
+
     interface Dispatch {
+      replica_guard?: ReplicaGuard;
       module_id: number;
       name: string;
       mode: string;
