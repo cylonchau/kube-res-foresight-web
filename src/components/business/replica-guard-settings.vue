@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import { NInputNumber, NSelect } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
+import IconTooltip from '@/components/common/icon-tooltip.vue';
+
 const value = defineModel<string>({ required: true });
 const { t } = useI18n();
 const r = (key: string) => t(`page.rule.guard.${key}`);
@@ -30,7 +32,12 @@ function set(key: string, n: number | null) {
   value.value = Object.keys(next).length ? JSON.stringify(next) : '';
 }
 function options(key: string) {
-  const names = key === 'mode' ? ['off', 'shadow', 'apply'] : ['off', 'on'];
+  if (key === 'step') return [15, 20, 30, 60].map(seconds => ({ label: String(seconds), value: seconds }));
+  const choices: Record<string, string[]> = {
+    mode: ['offOption', 'shadowOption', 'applyOption'],
+    memory: ['memoryNo', 'memoryYes']
+  };
+  const names = choices[key] ?? ['off', 'on'];
   return names.map((name, index) => ({ label: r(name), value: index }));
 }
 </script>
@@ -38,10 +45,15 @@ function options(key: string) {
 <template>
   <section class="guard-form">
     <strong>{{ r('title') }}</strong>
-    <p class="mt-4px mb-10px text-12px opacity-75">{{ r('help') }}</p>
-    <div class="settings">
+    <IconTooltip>
+      <div class="max-w-300px">{{ r('help') }}</div>
+    </IconTooltip>
+    <div class="settings mt-8px">
       <label v-for="field in fields.slice(0, 2)" :key="field.key">
         {{ r(field.key) }}
+        <IconTooltip>
+          <div class="max-w-300px whitespace-pre-line leading-20px">{{ r(field.key + 'Help') }}</div>
+        </IconTooltip>
         <NSelect
           clearable
           :value="settings[field.key] ?? null"
@@ -56,8 +68,11 @@ function options(key: string) {
       <div class="settings mt-8px">
         <label v-for="field in fields.slice(2)" :key="field.key">
           {{ r(field.key) }}
+          <IconTooltip>
+            <div class="max-w-300px whitespace-pre-line leading-20px">{{ r(field.key + 'Help') }}</div>
+          </IconTooltip>
           <NSelect
-            v-if="field.max === 1"
+            v-if="field.max === 1 || field.key === 'step'"
             clearable
             :value="settings[field.key] ?? null"
             :placeholder="r('inherit')"

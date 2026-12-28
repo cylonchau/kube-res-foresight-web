@@ -605,7 +605,7 @@ const local = {
     },
     rule: {
       guard: {
-        memory: 'Scalable memory (0 no, 1 yes)',
+        memory: 'Do more replicas reduce memory use per replica?',
         step: 'Sampling interval (s)',
         fast: 'Short window (min)',
         medium: 'Medium window (min)',
@@ -615,18 +615,50 @@ const local = {
         memory_target: 'Memory target (% of request)',
         cpu_alarm: 'CPU emergency (% of request, 0 off)',
         memory_alarm: 'Memory emergency (% of limit, 0 off)',
-        confirm: 'Confirmation cycles',
-        points: 'Consecutive emergency points',
+        confirm: 'Rounds required for short-term scale-out',
+        points: 'Consecutive samples at the emergency threshold',
         stable: 'Recovery hold (min)',
-        short: 'Short means (0 off, 1 on)',
+        short: 'Protect replicas using short-term averages',
         title: 'Recommendation · Replica protection',
         off: 'Off',
         on: 'On',
         shadow: 'Shadow',
         apply: 'Apply',
+        offOption: 'Off · Baseline only',
+        shadowOption: 'Shadow · Preview only',
+        applyOption: 'Apply · Adjust the target',
+        memoryNo: 'No or unsure · CPU only',
+        memoryYes: 'Yes · CPU and memory',
         inherit: 'Inherit',
-        help: 'Replica count only. Shadow results do not change execution. Enable memory only for horizontally scalable load. Clear to inherit. Windows must increase.',
-        advanced: 'Windows, targets and thresholds',
+        help: 'Only affects replica counts. Clear a field to inherit its system setting.',
+        modeHelp:
+          'Inherit uses the system setting.\nOff keeps the long-term recommendation.\nShadow shows the estimate only. If the baseline is 4 and protection suggests 6, the official target stays at 4.\nApply can raise the target to 6 or delay scale-in. Only Auto allows the Operator to scale, subject to limits, step size and cooldown.',
+        memoryHelp:
+          'Compare memory per replica at similar total traffic. Choose Yes if sharing requests reduces memory per replica. Choose No or unsure if each replica loads a full model or cache and memory use barely changes. Only CPU then contributes to short-term and emergency protection. The baseline stays unchanged.',
+        stepHelp:
+          'At 15 seconds you get four samples per minute. The job still runs once a minute by default. The interval must be at least the metric template step.',
+        fastHelp: 'Defaults to the last 5 minutes of mean total usage. Windows must increase in length.',
+        mediumHelp: 'Independently checks mean total usage over the last 15 minutes by default.',
+        slowHelp: 'Defaults to 30 minutes of mean total usage. The long-term P95 period stays unchanged.',
+        coverageHelp:
+          'At 80%, at least four of five expected samples must be present, including the latest. Missing values are skipped.',
+        cpu_targetHelp:
+          'At 85% of a 1-core request, each replica handles 0.85 cores. A total of 3.4 cores requires four replicas.',
+        memory_targetHelp:
+          'At 85% of a 1 GiB request, allow 0.85 GiB per replica. Used only when memory protection is enabled.',
+        cpu_alarmHelp:
+          'With four 1-core requests, 95% means 3.8 cores in total. Enter 0 to disable or clear to inherit.',
+        memory_alarmHelp:
+          'With four 1 GiB limits, 90% means 3.6 GiB in total. Requires memory protection and limits. Enter 0 to disable.',
+        confirmHelp:
+          'With four current replicas and two required rounds, demands of six and five for the same resource and window confirm five replicas.',
+        pointsHelp:
+          'Two consecutive samples at or above the threshold trigger a calculation using the lower value, without waiting for two job runs.',
+        stableHelp:
+          'After protection triggers, all windows must stay below current capacity with no emergency pressure for this long before scale-in can resume.',
+        shortHelp:
+          'Uses the highest confirmed demand across the three mean windows. Emergency checks can remain active independently.',
+        advanced: 'Sampling, scale-out conditions and scale-in delay',
         baseline: 'Baseline',
         shortLabel: 'Short term',
         urgent: 'Emergency',
@@ -636,8 +668,8 @@ const local = {
         ready: 'Ready / desired',
         usage: 'Total usage',
         basis: 'Basis',
-        need: 'Need / confirmed',
-        samples: 'Points / step',
+        need: 'Required / confirmed replicas',
+        samples: 'Samples / interval',
         mean: ' min mean',
         minimum: 'Consecutive minimum',
         request: 'Pod request / target',
@@ -658,7 +690,7 @@ const local = {
         baseAt: 'Baseline checked',
         recover: 'Recovery since',
         noBase: 'No valid baseline. Protection cannot act alone.',
-        mode: 'Mode'
+        mode: 'Replica protection mode'
       },
       stepUse: 'Usage',
       stepTarget: 'Target utilization',
