@@ -514,6 +514,8 @@ declare namespace Api {
     }
 
     interface UsageWindow {
+      limit_total?: number;
+      limit_pod?: number;
       resource: 'cpu' | 'memory';
       minutes: number;
       total: number | null;

@@ -42,3 +42,31 @@ export function profileKey(profile: number, mode: number, emergency: boolean) {
   if (!mode) return 'historyOnly';
   return emergency ? 'dualEmergency' : 'dualMax';
 }
+
+/** Display the backend plan only when the baseline and single-step result agree.
+ * This is a pacing illustration, never an execution receipt. */
+export function paceExample(
+  plan?: Pick<Api.Overprovision.ReplicaPlan, 'current' | 'needed' | 'this_round' | 'limits'>
+) {
+  if (!plan || !plan.current || !plan.needed || !plan.this_round || plan.current === plan.needed) return null;
+  const down = plan.current > plan.needed;
+  const step = down ? plan.limits.scale_down_step : plan.limits.scale_up_step;
+  const distance = Math.abs(plan.current - plan.needed);
+  if (!(step > 0) || distance <= step || plan.this_round !== plan.current + (down ? -step : step)) return null;
+  return {
+    start: plan.current,
+    next: plan.this_round,
+    target: plan.needed,
+    step,
+    rounds: Math.ceil(distance / step),
+    sign: down ? '−' : '+'
+  };
+}
+
+export function limitObservation(w: Api.Overprovision.UsageWindow | undefined, total: boolean, current: number) {
+  if (!w) return null;
+  const used = total ? w.total : w.pod;
+  const mean = total ? w.limit_total : w.limit_pod;
+  const limit = mean ?? current;
+  return { mean, used, share: used != null && limit > 0 ? used / limit : null };
+}

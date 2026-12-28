@@ -23,6 +23,7 @@ interface Props {
   detail: Api.Overprovision.Detail | null;
   scheme: 'replicas' | 'config';
   caliber: Caliber;
+  showPace: boolean;
 }
 const props = defineProps<Props>();
 const show = defineModel<boolean>('show', { required: true });
@@ -547,7 +548,7 @@ const title = computed(() => (props.scheme === 'replicas' ? p('basisModalTitleRe
         <div v-if="plan?.binding" class="basis-note">
           {{ p('basisDecidedBy', { r: resName(plan.binding), n: plan.raw }) }}
         </div>
-        <div v-if="plan && (plan.this_round ?? plan.needed) !== plan.needed" class="basis-note">
+        <div v-if="showPace && plan && plan.this_round" class="basis-note">
           {{ p('basisPace', { needed: plan.needed, round: plan.this_round ?? plan.needed, current: plan.current }) }}
         </div>
 

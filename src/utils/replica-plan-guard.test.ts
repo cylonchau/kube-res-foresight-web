@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { profileKey, planWindows, planComparison, planUsage } from './replica-plan-guard.ts';
+import {
+  limitObservation,
+  paceExample,
+  profileKey,
+  planWindows,
+  planComparison,
+  planUsage
+} from './replica-plan-guard.ts';
 
 const guard = {
   at: 100,
@@ -88,4 +95,31 @@ test('Prometheus observations survive disabled or stale jobs without contributin
     );
     assert.ok(slots.every(w => !w.confirmed && !w.rows.length));
   }
+});
+
+test('a step is a projection of the same baseline and selected caliber', () => {
+  const plan = {
+    current: 8,
+    needed: 5,
+    this_round: 7,
+    limits: { min: 1, max: 20, scale_up_step: 2, scale_down_step: 1 }
+  };
+  assert.deepEqual(paceExample(plan), { start: 8, next: 7, target: 5, step: 1, rounds: 3, sign: '−' });
+  assert.equal(paceExample({ ...plan, current: 5 }), null);
+  assert.equal(paceExample({ ...plan, current: 0 }), null);
+  assert.equal(paceExample({ ...plan, current: 6 }), null);
+  assert.equal(paceExample({ ...plan, this_round: 6 }), null);
+  assert.equal(paceExample({ ...plan, current: 5, needed: 10, this_round: 7 })?.rounds, 3);
+});
+test('window limits preserve measured zeros, separate fallback ratios and match the basis', () => {
+  const w = { pod: 2, total: 10, limit_pod: 4, limit_total: 25 } as Api.Overprovision.UsageWindow;
+  assert.equal(limitObservation(w, false, 3)?.share, 0.5);
+  assert.equal(limitObservation(w, true, 3)?.share, 0.4);
+  assert.equal(limitObservation({ ...w, pod: 0 }, false, 3)?.share, 0);
+  assert.deepEqual(limitObservation({ ...w, limit_pod: undefined }, false, 8), {
+    mean: undefined,
+    used: 2,
+    share: 0.25
+  });
+  assert.equal(limitObservation({ ...w, limit_pod: 0 }, false, 8)?.share, null);
 });

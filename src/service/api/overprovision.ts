@@ -108,7 +108,7 @@ export function fetchReplicaAnalysis(id: number, preview = false) {
 }
 
 export function fetchRecentUsage(id: number) {
-  return request<{ at: number; windows: Api.Overprovision.UsageWindow[] }>({
+  return request<{ at: number; replicas?: number; replicas_at?: number; windows: Api.Overprovision.UsageWindow[] }>({
     url: `${base}/modules/${id}/overprovision`,
     method: 'get',
     params: { view: 'recent_usage' }

@@ -26,7 +26,14 @@ import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { allText, amountText, podsOf, shownAmount } from '@/utils/amount';
 import { CHART_GROUPS, chartGroups, resetChartGroups } from '@/utils/chart-groups';
 import { fetchReplicaAnalysis, fetchRecentUsage } from '@/service/api';
-import { profileKey, planWindows, planComparison, planUsage } from '@/utils/replica-plan-guard';
+import {
+  paceExample,
+  limitObservation,
+  profileKey,
+  planWindows,
+  planComparison,
+  planUsage
+} from '@/utils/replica-plan-guard';
 import type { Caliber } from '@/utils/config-basis';
 import { formatDateTime } from '@/utils/date';
 import { type FormulaLine, recommendationLines } from '@/utils/formula';
@@ -602,6 +609,37 @@ const selectedLong = computed(() => {
   const plan = replicaPlan.value;
   return caliber.value === 'all' ? plan : plan?.by_caliber?.[caliber.value];
 });
+const chosenName = computed(() => (caliber.value === 'all' ? 'MAX' : caliber.value));
+
+const basisCount = computed(() => selectedLong.value?.current ?? repView.value?.current ?? 0);
+const basisMismatch = computed(
+  () =>
+    basisCount.value > 0 &&
+    ((recent.value?.replicas != null && recent.value.replicas !== basisCount.value) ||
+      (repView.value?.from === 'kubernetes' &&
+        (repView.value.ready !== basisCount.value || props.detail?.replicas_updating)) ||
+      (repView.value?.from === 'estimated' && props.detail?.replicas_latest !== basisCount.value))
+);
+// A new observation can invalidate the step illustrated by the cached analysis.
+const pace = computed(() =>
+  readingUsage.value || basisMismatch.value ? null : paceExample(selectedLong.value ?? undefined)
+);
+const targetExplanation = computed(() => {
+  const plan = selectedLong.value;
+  if (!plan?.needed || !plan.resources.length) return '';
+  const demands = plan.resources.map(r => resName(r.resource) + ' ' + r.needed).join(', ');
+  const raw = Math.max(...plan.resources.map(r => r.needed));
+  return (
+    chosenName.value +
+    ' · ' +
+    p('maxDemand') +
+    ' max(' +
+    demands +
+    ') = ' +
+    p('repCount', { n: raw }) +
+    (raw !== plan.needed ? ' → ' + p('constrained', { n: plan.needed }) : '')
+  );
+});
 const comparison = computed(() =>
   selectedLong.value ? planComparison(selectedLong.value.needed, evidence.value, selectedLong.value.limits) : null
 );
@@ -620,8 +658,33 @@ function observation(slot: Slot, resource: string) {
   return alternate == null ? '—' : p(total ? 'basisPod' : 'basisTotal') + ' ' + format(alternate);
 }
 function slotCell(item: PlanRow, slot: Slot) {
-  if (item.key === 'round' || item.row?.status === null) return '—';
-  if (item.key === 'final') return slot.confirmed ? p('repCount', { n: slot.confirmed }) : '—';
+  if (item.key === 'final') {
+    if (slot.confirmed) return p('shortFloor', { n: slot.confirmed });
+    if (!evidence.value?.settings.mode || (slot.minutes && !evidence.value.settings.short)) return p('excluded');
+    return slot.rows.some(w => !w.issue) ? p('idleGuard') : p('noCalculation');
+  }
+  if (item.row?.status === null) {
+    if (!slot.minutes) return p('excluded');
+    const row = item.row;
+    const total = props.basis === 'total';
+    const w = slot.observations.find(x => x.resource === row.resource);
+    const stats = limitObservation(w, total, total ? row.currentTotal || row.current * row.pods : row.current);
+    if (!stats) return p('noCalculation');
+    const format = (v: number) => (row.resource === 'cpu' ? formatCores(v, 3) : formatBytes(v, 2));
+    const first =
+      stats.mean != null
+        ? p('limitMean', { value: format(stats.mean) })
+        : stats.used != null
+          ? p('usageMean', { value: format(stats.used) })
+          : p('noLimit');
+    const note =
+      stats.share != null
+        ? p(stats.mean != null ? 'meanShare' : 'currentShare', { ratio: formatPercent(stats.share, 1) })
+        : stats.mean == null
+          ? p('noLimit')
+          : '';
+    return [first, note].filter(Boolean).join('\n');
+  }
   const resource = item.row?.resource ?? (item.key === 'need-cpu' ? 'cpu' : 'memory');
   if (slot.minutes) return observation(slot, resource);
   const w = slot.rows.find(x => x.resource === resource);
@@ -638,7 +701,7 @@ function jobDemand(item: PlanRow, slot: Slot) {
   return gr(trial.value ? 'trial' : 'jobDemand') + ' ' + (w.need ? p('repCount', { n: w.need }) : gr('noTrigger'));
 }
 function slotHint(slot: Slot, config: boolean) {
-  const lines = [gr(config ? 'usageHint' : 'needHint')];
+  const lines = [config ? p('usageLimitHelp') : gr('needHint')];
   for (const w of slot.observations) {
     const name = w.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory');
     const points = props.basis === 'total' ? w.total_points : w.pod_points;
@@ -711,26 +774,45 @@ const replicaRows = computed<PlanRow[]>(() => {
   const rows: PlanRow[] = [];
   // CPU and memory each ask for a number of replicas; the recommendation is the larger of the two, so the one that asks for fewer cannot leave the other short
   for (const resource of ['cpu', 'memory'] as Res[]) {
-    if (!plan.resources.some(need => need.resource === resource)) continue;
-    const request = rec.value?.[resource]?.request ?? 0;
+    if (!plan.resources.some(r => r.resource === resource)) continue;
+    const request = plan.resources.find(r => r.resource === resource)?.request || rec.value?.[resource]?.request || 0;
+    const need = selectedLong.value?.resources.find(r => r.resource === resource);
+    const gap = need && basisCount.value > 0 ? need.needed - basisCount.value : null;
     rows.push({
       key: `need-${resource}`,
-      label: resource === 'memory' ? p('memRequests') : p('cpuRequests'),
+      label: resource === 'memory' ? p('memDemand') : p('cpuDemand'),
       // the figure now is the Requests of one Pod, the figure the replicas are worked out against
-      now: request > 0 ? amountText(resource, request) : '-',
-      cells: cellsOf(c => count(planOf(c)?.resources.find(need => need.resource === resource)?.needed)),
-      decides: plan.binding === resource ? 'all' : '',
-      adjust: { text: '-', type: 'default' },
+      now: request > 0 ? p('podRequest', { value: amountText(resource, request) }) : '-',
+      cells: cellsOf(c => count(planOf(c)?.resources.find(candidate => candidate.resource === resource)?.needed)),
+      decides: selectedLong.value?.binding === resource ? caliber.value : '',
+      basisLines: need?.parts
+        ?.filter(part => part.counted)
+        .map(
+          part =>
+            part.name +
+            ' · ' +
+            amountText(resource, part.total) +
+            ' ÷ (' +
+            amountText(resource, request) +
+            ' × ' +
+            formatPercent(part.target, 1) +
+            ') = ' +
+            formatDecimal(part.needed, 2)
+        ),
+      adjust: {
+        text: gap == null ? p('noCalculation') : p('singleGap', { delta: gap > 0 ? '+' + gap : String(gap) }),
+        type: 'default'
+      },
       strong: false
     });
   }
   const chosen = planOf(caliber.value);
   let adjust: AdjustCell = { text: p('repNoPlan'), type: 'info' };
   if (chosen && chosen.needed > 0) {
-    if (view.current <= 0) adjust = { text: p('repUnknown'), type: 'info' };
+    if (basisCount.value <= 0) adjust = { text: p('repUnknown'), type: 'info' };
     else {
-      const delta = chosen.needed - view.current;
-      const parts = { n: Math.abs(delta), share: formatPercent(Math.abs(delta) / view.current, 1) };
+      const delta = chosen.needed - basisCount.value;
+      const parts = { n: Math.abs(delta), share: formatPercent(Math.abs(delta) / basisCount.value, 1) };
       const level = directionLevel(delta === 0 ? 'same' : delta > 0 ? 'out' : 'in');
       adjust = {
         text: delta === 0 ? p('repSame') : delta > 0 ? p('repOut', parts) : p('repIn', parts),
@@ -740,31 +822,13 @@ const replicaRows = computed<PlanRow[]>(() => {
   }
   rows.push({
     key: 'final',
-    label: p('repRecommendedRow'),
-    now: view.current > 0 ? p('repCount', { n: view.current }) : '-',
+    label: p('mergedTarget'),
+    now: basisCount.value > 0 ? p('baseCount', { n: basisCount.value }) : p('repUnknown'),
     cells: cellsOf(c => count(planOf(c)?.needed)),
     decides: '',
     adjust,
     strong: true
   });
-  // what one action reaches, when the pace of the module is what holds it back: the recommendation above is not changed by it
-  if (COLUMNS.some(c => (planOf(c)?.this_round ?? 0) > 0 && planOf(c)?.this_round !== planOf(c)?.needed)) {
-    const step = chosen && chosen.needed < view.current ? plan.limits.scale_down_step : plan.limits.scale_up_step;
-    const rounds =
-      chosen && step > 0 && view.current > 0 ? Math.ceil(Math.abs(chosen.needed - view.current) / step) : 0;
-    rows.push({
-      key: 'round',
-      label: p('repThisRound'),
-      now: '-',
-      cells: cellsOf(c => count(planOf(c)?.this_round)),
-      decides: '',
-      adjust:
-        chosen && chosen.this_round !== chosen.needed
-          ? { text: p('repThisRoundNote', { step, rounds }), type: 'info' }
-          : { text: '-', type: 'default' },
-      strong: false
-    });
-  }
   return rows;
 });
 
@@ -831,13 +895,18 @@ const configRows = computed<PlanRow[]>(() => {
         c === 'all' ? row.recommended : (r?.candidates?.find(x => x.name === c)?.[field] ?? 0);
       const show = (v: number) => shownAmount(row.resource, total ? v * row.pods : v);
       const chosen = valueOf(caliber.value);
+      const base = total ? row.currentTotal || row.current * row.pods : row.current;
+      const target = total ? chosen * row.pods : chosen;
       return {
         key: row.key,
         label: row.label,
         now: total ? cellNowTotal(row) : cellNow(row),
         cells: cellsOf(c => (valueOf(c) > 0 ? show(valueOf(c)) : '-')),
         decides: isRequests ? (r?.candidates?.find(x => x.decides)?.name ?? '') : '',
-        adjust: caliber.value === 'all' ? cellAdjust(row) : cellAdjust(row, chosen, false),
+        adjust:
+          target > 0 && base > 0
+            ? cellAdjust({ ...row, current: base }, target, caliber.value === 'all')
+            : { text: p('noCalculation'), type: 'info' },
         strong: false,
         row,
         basisLines: basisLinesOf(row)
@@ -1325,6 +1394,25 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                 </NButton>
               </span>
             </div>
+            <div
+              v-if="repView && (way === 'replicas' || !replicaRows.length)"
+              class="flex flex-wrap items-center gap-x-12px gap-y-4px text-12px"
+              data-plan-source
+            >
+              <b>{{ basisCount ? p('baseCount', { n: basisCount }) : p('repUnknown') }}</b>
+              <span>
+                {{ p('replicasFromName_' + (repView.from || 'none')) }}
+                <template v-if="repView.at">· {{ formatDateTime(repView.at * 1000) }}</template>
+              </span>
+              <span v-if="repView.from === 'kubernetes'">
+                {{ p('desiredReady', { desired: repView.current, ready: repView.ready }) }}
+              </span>
+              <span v-if="recent?.replicas != null">
+                {{ p('promCount', { n: recent.replicas }) }}
+                <template v-if="recent.replicas_at">· {{ formatDateTime(recent.replicas_at * 1000) }}</template>
+              </span>
+              <span v-if="basisMismatch" class="text-warning">{{ p('basisMismatch') }}</span>
+            </div>
             <div class="table-scroll">
               <NTable
                 size="small"
@@ -1341,7 +1429,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                         <div class="help-pop">{{ p('repRequestsCaliberHelp') }}</div>
                       </IconTooltip>
                     </th>
-                    <th>{{ p('colCurrent') }}</th>
+                    <th>{{ p(way === 'replicas' ? 'planBasis' : 'configBasis') }}</th>
                     <th v-for="c in COLUMNS" :key="c" :class="{ sel: caliber === c }">
                       {{ c === 'all' ? p('caliberAllColumn') : p('colByPercentile', { c }) }}
                     </th>
@@ -1353,7 +1441,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                         </div>
                       </IconTooltip>
                     </th>
-                    <th>{{ way === 'replicas' && windows.length ? gr('historyAdjust') : p('colAdjust') }}</th>
+                    <th>{{ p(way === 'replicas' ? 'demandGap' : 'configChange', { c: chosenName }) }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1400,13 +1488,13 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                         class="window-cell"
                         :class="{ 'font-semibold': item.strong && slot.confirmed }"
                       >
-                        {{ slotCell(item, slot) }}
+                        <span class="whitespace-pre-line">{{ slotCell(item, slot) }}</span>
                         <div v-if="jobDemand(item, slot)" class="text-12px opacity-75">{{ jobDemand(item, slot) }}</div>
                       </td>
                       <td>
                         <span v-if="item.adjust.text !== '-'" class="inline-flex items-center gap-4px">
                           <NTag size="small" :bordered="false" :type="item.adjust.type">{{ item.adjust.text }}</NTag>
-                          <IconTooltip v-if="item.row && caliber === 'all'" placement="top">
+                          <IconTooltip v-if="item.row && caliber === 'all' && basis !== 'total'" placement="top">
                             <div class="help-pop">
                               <div class="font-medium">{{ p('adjHelpTitle') }}</div>
                               <div v-for="(line, index) in adjustHelp(item.row)" :key="index">{{ line }}</div>
@@ -1420,6 +1508,20 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                 </tbody>
               </NTable>
             </div>
+            <div
+              v-if="way === 'replicas' && targetExplanation"
+              class="flex flex-wrap items-center gap-x-14px gap-y-4px text-12px"
+              data-step-example
+            >
+              <span>{{ targetExplanation }}</span>
+              <template v-if="pace">
+                <b>
+                  {{ p('paceTitle') }} · {{ pace.start }} {{ pace.sign }} {{ pace.step }} =
+                  {{ p('repCount', { n: pace.next }) }}
+                </b>
+                <span>{{ p('paceNote', { step: pace.step, target: pace.target, rounds: pace.rounds }) }}</span>
+              </template>
+            </div>
             <div v-if="way === 'replicas' && evidence" class="flex flex-wrap items-center gap-12px text-12px">
               <span v-if="comparison">
                 {{ gr('comparison') }} · {{ caliber === 'all' ? 'MAX' : caliber }} {{ selectedLong?.needed }} →
@@ -1428,15 +1530,19 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               <span v-if="evidence.hold && !evidence.issue">
                 {{ gr(evidence.settings.mode === 1 ? 'previewHold' : 'hold') }}
               </span>
+              <span v-if="job?.guard?.current">{{ p('jobCount', { n: job.guard.current }) }}</span>
               <span v-if="job?.guard?.base">{{ gr('baseline') }} · {{ job.guard.caliber }} {{ job.guard.base }}</span>
               <span v-if="job?.guard?.target">
                 {{ gr(job.guard.settings.mode === 1 ? 'preview' : 'target') }} {{ job.guard.target }}
               </span>
               <span v-if="job?.guard?.version">
-                {{ gr('published') }} #{{ job.guard.version }} · {{ job.guard.published }}
+                {{ p('publishedTarget') }} #{{ job.guard.version }} ·
+                {{ p('repCount', { n: job.guard.published ?? '—' }) }}
               </span>
+              <span v-if="job?.guard?.version && !job.execution">{{ gr('noAction') }}</span>
               <span v-if="job?.execution">
-                {{ gr('action') }} {{ job.execution.current }} → {{ job.execution.desired }} ·
+                {{ gr('action') }} · {{ formatDateTime(job.execution.created_at) }} · {{ job.execution.current }} →
+                {{ job.execution.desired }} ·
                 {{ t(`page.forecast.recommendations.result_${job.execution.result}`, job.execution.result) }}
               </span>
               <IconTooltip>
@@ -1464,7 +1570,13 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           </div>
         </template>
         <OverprovisionLoadProfile v-if="loadProfile" :profile="loadProfile" />
-        <ReplicaBasisModal v-model:show="basisVisible" :detail="detail" :scheme="basisScheme" :caliber="caliber" />
+        <ReplicaBasisModal
+          v-model:show="basisVisible"
+          :show-pace="Boolean(pace)"
+          :detail="detail"
+          :scheme="basisScheme"
+          :caliber="caliber"
+        />
       </div>
 
       <OverprovisionCardWall v-if="wall.length" :cards="wall" :ask="asked" />
