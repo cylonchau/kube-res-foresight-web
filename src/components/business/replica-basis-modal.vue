@@ -30,7 +30,7 @@ const show = defineModel<boolean>('show', { required: true });
 const { t } = useI18n();
 const p = (key: string, named?: Record<string, unknown>) => t(`page.overprovision.${key}`, named ?? {});
 
-const view = computed(() => replicaView(props.detail));
+const view = computed(() => replicaView(props.detail, props.caliber));
 const rec = computed(() => props.detail?.recommend ?? props.detail?.windows[0] ?? null);
 const params = computed(() => props.detail?.params);
 const TAG: Record<Level, 'success' | 'warning' | 'error' | 'info'> = {

@@ -596,6 +596,8 @@ const local = {
       guard: {
         windowLabel: '短期窗口',
         minuteUnit: '分钟',
+        jobTotal: '作业总量',
+        trialTotal: '试算总量',
         jobDemand: '作业需求',
         noUsage: 'Prometheus 无可用样本，请检查用量及副本数指标',
         historyAdjust: '长期调整',
@@ -980,6 +982,11 @@ const local = {
       shortFloor: '短期下限 {n} 个',
       idleGuard: '未触发保护',
       excluded: '未参与计算',
+      unchangedSpec: '保持原值',
+      snapshotMismatch: '快照目标或保护条件与试算不同，已隐藏单步试算',
+      snapshotSpec: '单 Pod 推荐快照',
+      snapshotPolicy:
+        '分析建议按使用量和余量计算 Limits。快照按模块倍率计算，未托管项保持原值。实际变更以执行回执为准。',
       publishedTarget: '已发布目标',
       noCalculation: '缺少计算依据',
       usageLimitHelp:

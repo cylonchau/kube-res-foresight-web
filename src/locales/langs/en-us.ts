@@ -608,6 +608,8 @@ const local = {
       guard: {
         windowLabel: 'Short windows',
         minuteUnit: 'min',
+        jobTotal: 'Job total',
+        trialTotal: 'Trial total',
         jobDemand: 'Job demand',
         noUsage: 'No Prometheus samples. Check usage and replica metrics.',
         historyAdjust: 'Baseline change',
@@ -1013,6 +1015,11 @@ const local = {
       shortFloor: 'Short floor {n}',
       idleGuard: 'No protection triggered',
       excluded: 'Excluded',
+      unchangedSpec: 'Unchanged',
+      snapshotMismatch: 'Snapshot target or safeguards differ from the estimate. Step preview hidden.',
+      snapshotSpec: 'Per-Pod snapshot',
+      snapshotPolicy:
+        'Analysis limits use usage and headroom. Snapshot limits use module ratios. Unmanaged fields stay unchanged. Check the execution receipt for actual changes.',
       publishedTarget: 'Published target',
       noCalculation: 'Insufficient data',
       usageLimitHelp:

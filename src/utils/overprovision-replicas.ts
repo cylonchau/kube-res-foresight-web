@@ -46,9 +46,11 @@ export interface ReplicaView {
 }
 
 /** the replicas of the cluster and the plan for them; null when the analysis has neither */
-export function replicaView(detail: Api.Overprovision.Detail | null | undefined): ReplicaView | null {
+export function replicaView(detail: Api.Overprovision.Detail | null | undefined, caliber?: string): ReplicaView | null {
   if (!detail) return null;
-  const plan = (detail.recommend ?? detail.windows[0])?.replica_plan ?? null;
+  const all = (detail.recommend ?? detail.windows[0])?.replica_plan ?? null;
+  const key = caliber ?? detail.caliber;
+  const plan = key && key !== 'all' && key !== 'MAX' ? all?.by_caliber?.[key] : all;
   const current = Math.max(detail.replicas ?? 0, 0);
   if (!plan && !(current > 0)) return null;
   return {

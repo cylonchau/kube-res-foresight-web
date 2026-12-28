@@ -142,7 +142,8 @@ function rateText(rate: number | null) {
 
 // ---- the replicas: the ones the cluster has now, and the plan for them (the Pod keeps its Requests, the replicas move)
 
-const repView = computed(() => replicaView(props.detail));
+const caliber = ref<Caliber>('all');
+const repView = computed(() => replicaView(props.detail, caliber.value));
 /** one colour for one meaning, in the cards, the tags and the table: see utils/overprovision-replicas */
 const LEVEL_TAG: Record<Level, 'success' | 'warning' | 'error' | 'info'> = {
   ok: 'success',
@@ -494,7 +495,7 @@ function adjustHelp(row: RecRow): string[] {
 // ---- the two ways, each in a block of its own: for every item the figure now, what each percentile asks of it alone, the three together and the adjustment of the caliber chosen
 
 /** the caliber chosen: the three percentiles together (the largest need decides) or one of them alone */
-const caliber = ref<Caliber>('all');
+
 // the page opens at the basis of the module: the percentile its recommendation mode rests on (MAX when it sets none)
 watch(
   () => [props.detail?.module_id, props.detail?.caliber],
@@ -621,8 +622,34 @@ const basisMismatch = computed(
       (repView.value?.from === 'estimated' && props.detail?.replicas_latest !== basisCount.value))
 );
 // A new observation can invalidate the step illustrated by the cached analysis.
+const snapshotMismatch = computed(() => {
+  const g = job.value?.guard;
+  return Boolean(
+    g?.version &&
+    ((g.published && g.published !== selectedLong.value?.needed) ||
+      (job.value?.mode === 2 && g.hold && selectedLong.value && selectedLong.value.needed < basisCount.value))
+  );
+});
+const snapshotResources = computed(() => {
+  const spec = job.value?.published_spec;
+  if (!spec) return '';
+  const cpu = (n?: number) => (n ? formatCores(n / 1000, 3) : p('unchangedSpec'));
+  const memory = (n?: number) => (n ? formatBytes(n, 2) : p('unchangedSpec'));
+  return (
+    'Requests ' +
+    cpu(spec.cpu_milli) +
+    ' / ' +
+    memory(spec.memory_bytes) +
+    ' · Limits ' +
+    cpu(spec.cpu_limit_milli) +
+    ' / ' +
+    memory(spec.memory_limit_bytes)
+  );
+});
 const pace = computed(() =>
-  readingUsage.value || basisMismatch.value ? null : paceExample(selectedLong.value ?? undefined)
+  readingUsage.value || basisMismatch.value || snapshotMismatch.value
+    ? null
+    : paceExample(selectedLong.value ?? undefined)
 );
 const targetExplanation = computed(() => {
   const plan = selectedLong.value;
@@ -698,7 +725,14 @@ function jobDemand(item: PlanRow, slot: Slot) {
   if (!slot.minutes || item.row || !item.key.startsWith('need-')) return '';
   const w = slot.rows.find(x => item.key === 'need-' + x.resource);
   if (!w || w.issue) return '';
-  return gr(trial.value ? 'trial' : 'jobDemand') + ' ' + (w.need ? p('repCount', { n: w.need }) : gr('noTrigger'));
+  const total = w.resource === 'cpu' ? formatCores(w.usage, 3) : formatBytes(w.usage, 2);
+  return (
+    gr(trial.value ? 'trialTotal' : 'jobTotal') +
+    ' ' +
+    total +
+    ' → ' +
+    (w.need ? p('repCount', { n: w.need }) : gr('noTrigger'))
+  );
 }
 function slotHint(slot: Slot, config: boolean) {
   const lines = [config ? p('usageLimitHelp') : gr('needHint')];
@@ -1411,6 +1445,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                 {{ p('promCount', { n: recent.replicas }) }}
                 <template v-if="recent.replicas_at">· {{ formatDateTime(recent.replicas_at * 1000) }}</template>
               </span>
+              <span v-if="snapshotMismatch" class="text-warning">{{ p('snapshotMismatch') }}</span>
               <span v-if="basisMismatch" class="text-warning">{{ p('basisMismatch') }}</span>
             </div>
             <div class="table-scroll">
@@ -1561,6 +1596,10 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               </IconTooltip>
             </div>
             <template v-if="way === 'config'">
+              <div v-if="snapshotResources && job?.guard?.version" class="text-12px">
+                {{ p('snapshotSpec') }} #{{ job.guard.version }} · {{ snapshotResources }}
+                <div class="opacity-75">{{ p('snapshotPolicy') }}</div>
+              </div>
               <span v-if="recent" class="text-12px opacity-75">
                 {{ gr(basis === 'total' ? 'observedTotal' : 'observedPod') }}
               </span>

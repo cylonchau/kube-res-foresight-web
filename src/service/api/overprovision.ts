@@ -98,6 +98,12 @@ export function fetchReplicaAnalysis(id: number, preview = false) {
     mode: number;
     issue?: string;
     guard?: Api.Rule.ReplicaGuard;
+    published_spec?: {
+      cpu_milli?: number;
+      memory_bytes?: number;
+      cpu_limit_milli?: number;
+      memory_limit_bytes?: number;
+    };
     execution?: Api.Rule.Execution;
     preview: boolean;
   }>({

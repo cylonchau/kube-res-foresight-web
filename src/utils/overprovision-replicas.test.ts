@@ -106,3 +106,11 @@ test('the gap of a Requests is its amount of one Pod and its share', () => {
   assert.equal(requestsGap(result('cpu', 4, 4, 'ok')), '');
   assert.equal(requestsGap(null), '');
 });
+
+test('module and selected caliber use the matching plan', () => {
+  const d = detail({ needed: 8, by_caliber: { P95: { needed: 5 } as Api.Overprovision.ReplicaPlan } });
+  d.caliber = 'P95';
+  assert.equal(replicaView(d)?.recommended, 5);
+  assert.equal(replicaView(d, 'all')?.recommended, 8);
+  assert.equal(replicaView(d, 'P90')?.recommended, 0);
+});
