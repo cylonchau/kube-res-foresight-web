@@ -16,7 +16,13 @@ defineOptions({ name: 'TrainingRecordsModal' });
  * The training records of one algorithm of a module, opened over the page that asks for them: the list of its runs, and a click on a
  * run shows what that run did in the same window. There is no page of training records of its own.
  */
-const props = defineProps<{ show: boolean; moduleId: number | null; moduleName: string; algorithmId: string }>();
+const props = defineProps<{
+  show: boolean;
+  moduleId: number | null;
+  cluster?: string | null;
+  moduleName: string;
+  algorithmId: string;
+}>();
 const emit = defineEmits<{ 'update:show': [value: boolean] }>();
 const { t } = useI18n();
 
@@ -25,6 +31,7 @@ const list = usePagedList<Api.Forecast.TrainingRun>(async (page, pageSize) => {
   if (!props.algorithmId) return null;
   const { data } = await fetchGetTrainingRuns({
     module_id: props.moduleId ?? undefined,
+    cluster: props.cluster ?? undefined,
     algorithm_id: props.algorithmId,
     page,
     page_size: pageSize

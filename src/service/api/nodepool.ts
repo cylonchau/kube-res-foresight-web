@@ -19,7 +19,7 @@ export function fetchDeleteNodePool(id: number) {
 }
 
 /** every module with its resource class and the node pool recommended for it */
-export function fetchGetModulePools(params: { keyword?: string; page: number; page_size: number }) {
+export function fetchGetModulePools(params: { cluster?: string; keyword?: string; page: number; page_size: number }) {
   return request<Api.NodePool.ModulePoolList>({ url: `${base}/recommendations`, method: 'get', params });
 }
 

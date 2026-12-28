@@ -264,6 +264,7 @@ onMounted(async () => {
     <TrainingRecordsModal
       :show="records !== null"
       :module-id="search.moduleId"
+      :cluster="cluster"
       :module-name="search.moduleId ? moduleName(search.moduleId) : ''"
       :algorithm-id="records || ''"
       @update:show="value => !value && (records = null)"

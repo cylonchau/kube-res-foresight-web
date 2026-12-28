@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, h, ref, watch } from 'vue';
-import { NDataTable, NInput, NModal, NTag } from 'naive-ui';
+import { NDataTable, NInput, NModal, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ResourceClassTag from '@/components/business/resource-class-tag.vue';
+import { useClusters } from '@/hooks/business/use-clusters';
 import { usePagedList } from '@/hooks/business/use-paged-list';
 import { fetchGetModulePools } from '@/service/api/nodepool';
 import { copyCell } from '@/utils/copy-cell';
@@ -18,11 +19,18 @@ defineOptions({ name: 'NodePoolModulesModal' });
 const props = defineProps<{ show: boolean }>();
 const emit = defineEmits<{ 'update:show': [value: boolean] }>();
 const { t } = useI18n();
+const { clusterOptions, loadClusters } = useClusters();
+const cluster = ref<string | null>(null);
 const keyword = ref('');
 
 type Row = Api.NodePool.ModulePool;
 const list = usePagedList<Row>(async (page, pageSize) => {
-  const { data } = await fetchGetModulePools({ keyword: keyword.value.trim() || undefined, page, page_size: pageSize });
+  const { data } = await fetchGetModulePools({
+    cluster: cluster.value ?? undefined,
+    keyword: keyword.value.trim() || undefined,
+    page,
+    page_size: pageSize
+  });
   return data;
 });
 
@@ -78,10 +86,15 @@ watch(
   () => props.show,
   show => {
     if (!show) return;
+    cluster.value = null;
     keyword.value = '';
+    loadClusters();
     list.search();
   }
 );
+watch(cluster, () => {
+  if (props.show) list.search();
+});
 </script>
 
 <template>
@@ -93,16 +106,28 @@ watch(
     @update:show="value => emit('update:show', value)"
   >
     <div class="flex flex-col gap-10px">
-      <span class="w-220px">
-        <NInput
-          v-model:value="keyword"
-          size="small"
-          clearable
-          :placeholder="t('page.recommendationMode.keywordPlaceholder')"
-          @keyup.enter="list.search"
-          @clear="list.search"
-        />
-      </span>
+      <div class="flex flex-wrap items-center gap-8px">
+        <span class="w-180px">
+          <NSelect
+            v-model:value="cluster"
+            size="small"
+            clearable
+            filterable
+            :options="clusterOptions"
+            :placeholder="t('common.selectField', { field: t('page.forecast.modules.cluster') })"
+          />
+        </span>
+        <span class="w-220px">
+          <NInput
+            v-model:value="keyword"
+            size="small"
+            clearable
+            :placeholder="t('page.recommendationMode.keywordPlaceholder')"
+            @keyup.enter="list.search"
+            @clear="list.search"
+          />
+        </span>
+      </div>
       <NDataTable
         remote
         size="small"
