@@ -6,7 +6,7 @@ import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { type ECOption, useEcharts } from '@/hooks/common/echarts';
 import { axisTimeLabelFor, formatDateTime } from '@/utils/date';
 import { valueAxisFor } from '@/utils/chart-axis';
-import { formatDecimal, formatMeasured } from '@/utils/format';
+import { formatDecimal, formatMetric } from '@/utils/format';
 import type { RuleCurve } from '@/utils/recommendation-mode';
 import { breakAfter, brokenLine, heldLine, holes, standsFor } from '@/utils/series-gaps';
 import { LINE_COLORS, type LineKind, dashArray, lookOf, sampleOf } from '@/utils/chart-lines';
@@ -99,7 +99,10 @@ const MAX_DEFAULT_LINES = 6;
 const PICK_RADIUS = 28;
 
 const hasData = computed(
-  () => Boolean(props.actual?.candles.length) || props.algorithms.some(a => a.points.length) || props.rules.length > 0
+  () =>
+    Boolean(props.actual?.candles.length || props.actualReplicas?.candles.length) ||
+    props.algorithms.some(a => a.points.length) ||
+    props.rules.length > 0
 );
 const time = (iso: string) => new Date(iso).getTime();
 const stamp = (ms: number) => formatDateTime(ms);
@@ -122,6 +125,16 @@ const actualHoles = computed(() => {
 const heldRules = computed(() =>
   props.rules.flatMap(rule => {
     const times = rule.data.map(point => point[0]);
+    if (rule.config) {
+      const points = brokenLine(
+        rule.data,
+        p => p[0],
+        breakAfter(times, rule.bucketSeconds || props.bucketSeconds),
+        ([at, value]) => ({ at, value: value as number | null, made: true }),
+        at => ({ at, value: null, made: false })
+      ) as ReturnType<typeof heldLine>;
+      return [{ rule, points }];
+    }
     const points = heldLine(rule.data, {
       from: props.range ? plotStart() : times[0],
       until: props.range ? measuredUntil() : times[times.length - 1],
@@ -214,6 +227,7 @@ interface Entry {
   kind: LineKind;
   color: string;
   meaning: string;
+  last?: string;
   tip?: string;
   idle?: boolean;
   /** the base (P90, P95, P99, MAX) a recommended line is made of: it decides how the line is drawn */
@@ -230,7 +244,8 @@ function ruleEntry(rule: RuleCurve): Entry {
   const running = rule.caliber === 'running';
   const amount = rule.figure === 'amount';
   let meaning: string;
-  if (running) meaning = say(total ? 'mean_runningTotal' : 'mean_running');
+  if (rule.config) meaning = say('mean_config');
+  else if (running) meaning = say(total ? 'mean_runningTotal' : 'mean_running');
   else if (!amount) meaning = say('mean_ruleReplicas', { caliber: rule.caliber });
   else {
     const basis = rule.caliber === 'MAX' ? say('mean_basisMax') : say('mean_basis', { caliber: rule.caliber });
@@ -240,7 +255,7 @@ function ruleEntry(rule: RuleCurve): Entry {
     name: rule.name,
     label: amount ? `${props.metric?.short ?? ''} ${rule.name}`.trim() : rule.name,
     kind: running ? 'configured' : 'recommended',
-    color: colors.value.caliber[rule.caliber],
+    color: rule.config === 'limits' ? '#b45309' : colors.value.caliber[rule.caliber],
     meaning,
     caliber: rule.caliber
   };
@@ -251,6 +266,7 @@ const entries = computed<Entry[]>(() => {
   if (props.actual?.candles.length) {
     const key = props.per === 'total' ? 'mean_actualTotal' : 'mean_actual';
     out.push({
+      last: formatMetric(props.actual.candles[props.actual.candles.length - 1].mean, props.unit),
       name: names.value.actual,
       label: say('label_actual', { metric }).trim(),
       kind: 'actual',
@@ -260,6 +276,7 @@ const entries = computed<Entry[]>(() => {
   }
   if (props.actualReplicas?.candles.length) {
     out.push({
+      last: formatDecimal(props.actualReplicas.candles[props.actualReplicas.candles.length - 1].close, 0),
       name: names.value.replicas,
       label: names.value.replicas,
       kind: 'replicas',
@@ -267,7 +284,12 @@ const entries = computed<Entry[]>(() => {
       meaning: say('mean_replicas')
     });
   }
-  for (const { rule } of heldRules.value) out.push(ruleEntry(rule));
+  for (const { rule } of heldRules.value) {
+    const entry = ruleEntry(rule);
+    const last = rule.data[rule.data.length - 1]?.[1];
+    if (last != null) entry.last = rule.figure === 'replicas' ? formatDecimal(last, 0) : formatMetric(last, props.unit);
+    out.push(entry);
+  }
   props.algorithms.forEach((alg, index) => {
     out.push({
       name: alg.algorithm_id,
@@ -345,6 +367,8 @@ function axisValues() {
 function unitAxis() {
   const values = axisValues();
   const axis = valueAxisFor(props.unit, values);
+  // Keep a measured zero visible above the horizontal axis, including OOM counters.
+  if (values.length && values.every(v => v === 0)) return { ...axis, min: -1, max: 1, interval: 1 };
   const step = axis.interval;
   const bounds =
     step && values.length
@@ -438,7 +462,7 @@ function visibleLines() {
   const actual = shown(names.value.actual);
   if (actual && props.actual) {
     const data = through(props.actual.candles, candle => candle.mean);
-    addLine(series, actual, data, { ...smooth, z: 3 });
+    addLine(series, actual, data, { ...smooth, z: 9 });
   }
   const replicas = shown(names.value.replicas);
   if (replicas && props.actualReplicas) {
@@ -453,7 +477,7 @@ function visibleLines() {
     const data = points.map(point => ({ value: [point.at, point.value], ...markOf(point.made && few) }));
     addLine(series, entry, data, {
       step: 'end',
-      yAxisIndex: rule.axis === 1 ? 1 : undefined,
+      yAxisIndex: rule.axis,
       z: lookOf(entry.kind, entry.caliber).z
     });
   }
@@ -612,7 +636,7 @@ function nearestTooltip(at: number) {
     if (!entry || !figure) continue;
     const sample = `<svg width="22" height="8" style="display:inline-block;margin-right:6px;vertical-align:middle"><line x1="0" y1="4" x2="22" y2="4" stroke="${entry.color}" stroke-opacity="${sampleOf(entry.kind, entry.caliber).opacity}" stroke-width="${sampleOf(entry.kind, entry.caliber).width}" stroke-dasharray="${dashArray(entry.kind, entry.caliber)}"/></svg>`;
     const count = line.axis === 1 || !props.unit;
-    const text = count ? formatDecimal(figure.value, 0) : formatMeasured(figure.value, props.unit);
+    const text = count ? formatDecimal(figure.value, 0) : formatMetric(figure.value, props.unit);
     const needs =
       line.kind === 'forecast' && figure.replicas !== null && figure.replicas !== undefined
         ? ` · ${say('predictedReplicas')} ${figure.replicas}`
@@ -697,6 +721,7 @@ watch(
   ],
   draw,
   {
+    immediate: true,
     deep: false
   }
 );
@@ -779,6 +804,7 @@ watch(
         <span v-if="metric" class="legend-metric">
           {{ t('page.forecast.compare.legendMetric', { name: metric.name }) }}
           <template v-if="per">· {{ t(`page.forecast.compare.per_${per}`) }}</template>
+          · {{ say('lastValues') }}
         </span>
         <span v-for="group in legendGroups" :key="group.kind" class="legend-group" :data-legend-kind="group.kind">
           <span class="legend-kind">{{ t(`page.forecast.compare.kind_${group.kind}`) }}</span>
@@ -805,6 +831,7 @@ watch(
               />
             </svg>
             {{ item.label }}
+            <strong v-if="item.last" class="tabular-nums">{{ item.last }}</strong>
           </button>
         </span>
         <span v-if="actualHoles.length" class="legend-group" data-legend-kind="gap">

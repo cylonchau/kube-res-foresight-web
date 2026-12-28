@@ -32,7 +32,7 @@ import { formatDateTime } from '@/utils/date';
 import { localStg } from '@/utils/storage';
 import { formatMetric, formatPercent } from '@/utils/format';
 import { decisionModeOf } from '@/utils/decision-mode';
-import { ruleCurves, ruleTarget } from '@/utils/recommendation-mode';
+import { configCurves, trendSources, ruleCurves, ruleTarget } from '@/utils/recommendation-mode';
 import { reasonText } from '@/utils/reason';
 import { joinClauses } from '@/utils/punctuation';
 
@@ -65,27 +65,25 @@ const lineTypeOptions = computed(() =>
 const selected = computed(() => modules.value.find(item => item.id === search.moduleId));
 /** what decides the module now: the history of the way it does not use now is the history of when it did */
 const decidedBy = computed(() => (selected.value ? decisionModeOf(selected.value) : 'none'));
+const compare = ref<Api.Forecast.Compare | null>(null);
 const metricKind = computed(
-  () => (selected.value?.sources || []).find(source => source.key === search.metric)?.kind || ''
+  () => (selected.value?.sources || []).find(source => source.key === compare.value?.metric)?.kind || ''
 );
 
 /** the window reaches into the future by the forecast horizon so the newest forecasts are visible */
 function defaultRange(): [number, number] {
   const [from, to] = lastHours(3);
-  const horizon = (selected.value?.horizon_minutes || 60) * 60 * 1000;
+  const horizon = decidedBy.value === 'recommend' ? 0 : (selected.value?.horizon_minutes || 60) * 60 * 1000;
   return [from, to + horizon];
 }
 
 const loading = ref(false);
-const compare = ref<Api.Forecast.Compare | null>(null);
 /** the curves switched off in the chart; kept in this browser with the filters, null while none was chosen */
 const chartHidden = ref<string[] | null>(null);
 const algorithmIds = ref<string[]>([]);
 
 const metricOptions = computed(() =>
-  (selected.value?.sources || [])
-    .filter(source => source.enabled)
-    .map(source => ({ label: source.name, value: source.key }))
+  trendSources(selected.value?.sources || []).map(source => ({ label: source.name, value: source.key }))
 );
 
 /** the forecasts are read apart from the actual values: while they are on their way, and why they could not be read */
@@ -94,10 +92,14 @@ const forecastsError = ref('');
 let loadSeq = 0;
 
 /** the results of the recommendation mode over the window, read beside the actual values */
+const ruleFailed = ref(false);
 const ruleHistory = ref<Api.RecommendationMode.History | null>(null);
 async function loadRules(seq: number, moduleId: number, range: { from?: string; to?: string }) {
   const { data } = await fetchGetRecommendationHistory({ module_id: moduleId, ...range });
-  if (seq === loadSeq) ruleHistory.value = data || null;
+  if (seq === loadSeq) {
+    ruleFailed.value = !data;
+    ruleHistory.value = data || null;
+  }
 }
 /** the range the actual values on the screen were asked for, in ms: the axis spans it */
 const shownRange = ref<[number, number] | null>(null);
@@ -115,11 +117,33 @@ const shownMetric = computed(() => {
 const rules = computed(() => {
   const history = ruleHistory.value;
   if (!history || !compare.value) return [];
-  return ruleCurves(history, metricKind.value, compare.value.per === 'total', (caliber, figure) =>
-    caliber === 'running'
-      ? t('page.forecast.compare.ruleRunning')
-      : t(`page.forecast.compare.rule_${figure}`, { caliber })
+  return ruleCurves(
+    history,
+    metricKind.value,
+    compare.value.per === 'total',
+    (caliber, figure) =>
+      caliber === 'running'
+        ? t('page.forecast.compare.ruleRunning')
+        : t(`page.forecast.compare.rule_${figure}`, { caliber }),
+    compare.value.actual_replicas
   );
+});
+const chartRules = computed(() => {
+  const config = compare.value ? configCurves(compare.value) : [];
+  const hasRequests = config.some(line => line.config === 'requests');
+  return [...config, ...rules.value.filter(line => !hasRequests || line.caliber !== 'running')];
+});
+const missingLines = computed(() => {
+  if (!compare.value || !['cpu', 'memory'].includes(metricKind.value)) return '';
+  if (ruleFailed.value) return t('page.forecast.compare.historyFailed');
+  const absent = [];
+  if (!chartRules.value.some(line => line.caliber === 'running' && line.config !== 'limits')) absent.push('Requests');
+  if (!chartRules.value.some(line => line.config === 'limits')) absent.push('Limits');
+  if (ruleHistory.value && !rules.value.some(line => line.caliber !== 'running' && line.figure === 'amount'))
+    absent.push(t('page.forecast.compare.noAmount'));
+  if (ruleHistory.value && !rules.value.some(line => line.figure === 'replicas'))
+    absent.push(t('page.forecast.compare.noReplicaTarget'));
+  return absent.length ? t('page.forecast.compare.noSamples', { names: absent.join(' / ') }) : '';
 });
 /** a window with no result of the recommendation mode in it says when the newest of a module that follows it was made */
 const rulesOutside = computed(() => (ruleHistory.value && !rules.value.length ? ruleHistory.value.latest_at : null));
@@ -149,28 +173,35 @@ function failureOf(error: unknown) {
  * forecasts leaves the actual values on the screen and says why, with a button to ask again, instead of failing the whole page.
  */
 async function load() {
+  const seq = ++loadSeq;
   if (!search.moduleId || !search.metric || !search.range) {
+    loading.value = false;
+    forecastsLoading.value = false;
+    ruleHistory.value = null;
+    asked = null;
     compare.value = null;
     return;
   }
-  const seq = ++loadSeq;
+
   const algorithms = search.algorithms.join(',') || undefined;
   const range = rangeParams(search.range);
   asked = { moduleId: search.moduleId, params: { metric: search.metric, ...range, algorithms } };
+  compare.value = null;
   loading.value = true;
   forecastsLoading.value = false;
   forecastsError.value = '';
   ruleHistory.value = null;
+  ruleFailed.value = false;
   void loadRules(seq, asked.moduleId, range);
   try {
-    const first = await fetchCompareModule(asked.moduleId, { ...asked.params, predictions: false });
+    const first = await fetchCompareModule(asked.moduleId, { ...asked.params, config: true, predictions: false });
     if (seq !== loadSeq) return;
     compare.value = first.error ? null : first.data;
     shownRange.value = range.from && range.to ? [Date.parse(range.from), Date.parse(range.to)] : null;
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
-  if (seq === loadSeq) await loadForecasts(seq);
+  if (seq === loadSeq && decidedBy.value !== 'recommend') await loadForecasts(seq);
 }
 
 async function loadForecasts(seq = loadSeq) {
@@ -566,7 +597,7 @@ onActivated(async () => {
         :span="4"
         :label="t('page.datasource.mappings.metric')"
       >
-        <NSelect v-model:value="search.metric" :options="metricOptions" :consistent-menu-width="false" />
+        <NSelect v-model:value="search.metric" filterable :options="metricOptions" :consistent-menu-width="false" />
       </NFormItemGi>
       <NFormItemGi
         class="list-search-select-field list-search-short-field"
@@ -606,7 +637,16 @@ onActivated(async () => {
           <IconTooltip icon="mdi-help-circle" placement="top">
             <div class="max-w-460px leading-22px">{{ t('page.forecast.compare.chartHelp') }}</div>
           </IconTooltip>
-          <NTag v-if="selected && decidedBy !== 'algorithm'" size="small" :bordered="false">
+          <NTag
+            v-if="
+              selected &&
+              decidedBy !== 'algorithm' &&
+              decidedBy !== 'recommend' &&
+              compare?.algorithms.some(a => a.points.length)
+            "
+            size="small"
+            :bordered="false"
+          >
             {{ t('page.forecast.compare.notForecasting') }}
           </NTag>
           <NTag v-if="selected && decidedBy !== 'recommend' && rules.length" size="small" :bordered="false">
@@ -633,6 +673,7 @@ onActivated(async () => {
           </span>
         </div>
       </template>
+      <div v-if="missingLines" class="text-12px opacity-75">{{ missingLines }}</div>
       <CompareChart
         v-model:hidden="chartHidden"
         fill
@@ -640,7 +681,7 @@ onActivated(async () => {
         :actual="compare?.actual ?? null"
         :actual-replicas="compare?.actual_replicas ?? null"
         :algorithms="compare?.algorithms || []"
-        :rules="rules"
+        :rules="chartRules"
         :metric="shownMetric"
         :per="compare?.per || ''"
         :range="shownRange"

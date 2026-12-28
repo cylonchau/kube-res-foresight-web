@@ -24,6 +24,8 @@ export interface RuleCurve {
   axis: 0 | 1;
   /** drawn only once the user switches it on */
   optIn?: boolean;
+  config?: 'requests' | 'limits';
+  bucketSeconds?: number;
 }
 
 /**
@@ -32,23 +34,25 @@ export interface RuleCurve {
  * Requests of a Pod times the replicas that ran; one of a single Pod against the Requests. The recommended replicas are
  * the other way to the same end, worked out with the Requests as they ran, so the two are never multiplied. CPU is in cores
  * and memory in bytes, as the chart draws them. The replica counts are curves of their own: on the axis of a replica
- * metric, else on the replica axis, where they wait to be switched on beside a CPU or memory metric. A line with no value
+ * metric, else on the replica axis, alongside a CPU or memory metric. A line with no value
  * at all is left out.
  */
 export function ruleCurves(
   history: Api.RecommendationMode.History,
   kind: string,
   perTotal: boolean,
-  label: (caliber: RuleCurve['caliber'], figure: 'amount' | 'replicas') => string
+  label: (caliber: RuleCurve['caliber'], figure: 'amount' | 'replicas') => string,
+  actualReplicas?: Api.Forecast.LiveSeries | null
 ): RuleCurve[] {
   const target = ruleTarget(kind);
   const running = new Map((history.current || []).map(point => [point.at, point.replicas]));
+  const replicasAt = replicaLookup(actualReplicas);
   const amount = (point: Api.RecommendationMode.HistoryPoint) => {
     const own = target === 'cpu' ? point.cpu_milli : point.memory_bytes;
     if (own === null || own === undefined) return null;
     const value = target === 'cpu' ? own / 1000 : own;
     if (!perTotal) return value;
-    const replicas = running.get(point.at);
+    const replicas = running.get(point.at) ?? replicasAt(point.at * 1000);
     return replicas ? value * replicas : null;
   };
   const lines: Array<[RuleCurve['caliber'], Api.RecommendationMode.HistoryPoint[]]> = [
@@ -89,7 +93,7 @@ export function ruleCurves(
       'replicas',
       points.map(point => [point.at * 1000, point.replicas]),
       target === 'replicas' ? 0 : 1,
-      target === 'cpu' || target === 'memory'
+      false
     );
   }
   return curves;
@@ -145,4 +149,70 @@ export function statText(row: Api.RecommendationMode.Evaluation, resource: StatR
   if (resource === 'cpu') return roundedCores(value);
   if (resource === 'gpu') return String(Number(value.toFixed(2)));
   return roundedBytes(value);
+}
+
+/** Only observations belong in the selector. Older modules also have spec
+ * queries stored as extra CPU/memory sources under a descriptive key. */
+export function trendSources(sources: Api.Forecast.Source[]) {
+  const rank = (s: Api.Forecast.Source) => (s.kind === 'cpu' ? 0 : s.kind === 'memory' ? 1 : 2);
+  return sources
+    .filter(
+      s =>
+        s.enabled &&
+        s.mapping_id > 0 &&
+        !/^k8s_(cpu|mem)_(requests|limits)$/.test(s.kind) &&
+        !/(?:cpu|mem(?:ory)?|resources?)[ ._-]*(?:requests?|limits?)|(?:requests?|limits?)[ ._-]*(?:cpu|mem(?:ory)?)|资源请求|资源上限/i.test(
+          s.key + ' ' + s.name
+        )
+    )
+    .sort((a, b) => rank(a) - rank(b) || a.priority - b.priority);
+}
+
+// A total requires a measured replica count, never a target or a future sample.
+function replicaLookup(series?: Api.Forecast.LiveSeries | null) {
+  const candles = series?.candles ?? [];
+  const maxAge = 2 * Math.max(series?.bucket_seconds || 0, series?.step_seconds || 0) * 1000;
+  return (at: number) => {
+    let lo = 0,
+      hi = candles.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (Date.parse(candles[mid].time) <= at) lo = mid + 1;
+      else hi = mid;
+    }
+    const sample = candles[lo - 1];
+    return sample && at - Date.parse(sample.time) <= maxAge && sample.close > 0 ? sample.close : null;
+  };
+}
+
+export function configCurves(c: Api.Forecast.Compare): RuleCurve[] {
+  const replicasAt = replicaLookup(c.actual_replicas);
+  const curves: RuleCurve[] = [];
+  for (const config of ['requests', 'limits'] as const) {
+    const line = c[config];
+    if (!line?.series?.candles?.length || !c.per) continue;
+    const data: Array<[number, number]> = [];
+    for (const candle of line.series.candles) {
+      const at = Date.parse(candle.time);
+      if (!Number.isFinite(at) || !Number.isFinite(candle.close) || candle.close <= 0) continue;
+      let value = candle.close;
+      if (line.per !== c.per) {
+        const count = replicasAt(at);
+        if (!count) continue;
+        value = c.per === 'total' ? value * count : value / count;
+      }
+      data.push([at, value]);
+    }
+    if (data.length)
+      curves.push({
+        config,
+        name: config === 'requests' ? 'Requests' : 'Limits',
+        caliber: 'running',
+        figure: 'amount',
+        axis: 0,
+        data,
+        bucketSeconds: line.series.bucket_seconds
+      });
+  }
+  return curves;
 }

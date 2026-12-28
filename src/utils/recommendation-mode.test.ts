@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EVALUATION_STATS, ruleCurves, ruleTarget, statColumns, statText } from './recommendation-mode.ts';
+import {
+  EVALUATION_STATS,
+  configCurves,
+  trendSources,
+  ruleCurves,
+  ruleTarget,
+  statColumns,
+  statText
+} from './recommendation-mode.ts';
 
 const point = (at: number, cpu: number | null, replicas: number | null) => ({
   at,
@@ -27,7 +35,7 @@ test('the curves of a CPU metric of one Pod are the Requests in cores', () => {
   );
   assert.deepEqual(curves[0].data, [[10_000, 0.1]]);
   assert.deepEqual([curves[2].caliber, curves[2].figure], ['running', 'amount']);
-  assert.deepEqual([curves[3].figure, curves[3].axis, curves[3].optIn], ['replicas', 1, true]);
+  assert.deepEqual([curves[3].figure, curves[3].axis, curves[3].optIn], ['replicas', 1, false]);
   // a cycle without the figure is no point of the curve
   const gapped = { ...history, series: { ...history.series, P90: [point(10, 100, 2), point(20, null, 2)] } };
   assert.deepEqual(ruleCurves(gapped, 'cpu', false, label)[0].data, [[10_000, 0.1]]);
@@ -70,4 +78,38 @@ test('every statistic of an evaluation has a column of its own', () => {
   assert.equal(statText(row, 'memory', 'p90'), '-', 'not measured');
   assert.equal(statText(row, 'jvm', 'p99'), '1 GiB');
   assert.equal(statText(row, 'gpu', 'max'), '-');
+});
+
+test('history puts measured CPU and memory first and excludes configuration sources', () => {
+  const sources = ['oom', 'memory', 'k8s_mem_limits', 'k8s_cpu_requests', 'cpu', 'container-cpu-request'].map(
+    (key, i) => ({ key, name: key, kind: i === 5 ? 'cpu' : key, enabled: true, mapping_id: 1 })
+  ) as Api.Forecast.Source[];
+  assert.deepEqual(
+    trendSources(sources).map(s => s.key),
+    ['cpu', 'memory', 'oom']
+  );
+});
+test('history aligns memory configuration and recommendations with observed replicas only', () => {
+  const series = (value: number) =>
+    ({
+      bucket_seconds: 60,
+      candles: [{ time: new Date(10000).toISOString(), close: value }]
+    }) as Api.Forecast.LiveSeries;
+  const c = {
+    per: 'total',
+    requests: { per: 'pod', series: series(10) },
+    limits: { per: 'total', series: series(100) },
+    actual_replicas: series(3)
+  } as Api.Forecast.Compare;
+  assert.deepEqual(
+    configCurves(c).map(r => r.data[0][1]),
+    [30, 100]
+  );
+  assert.deepEqual(
+    configCurves({ ...c, actual_replicas: null }).map(r => r.name),
+    ['Limits']
+  );
+  const h = { ...history, current: [], series: { ...history.series, P90: [{ ...point(10, 0, 8), memory_bytes: 12 }] } };
+  assert.deepEqual(ruleCurves(h, 'memory', true, label, c.actual_replicas)[0].data, [[10000, 36]]);
+  assert.ok(!ruleCurves(h, 'memory', true, label, series(0)).some(r => r.figure === 'amount'));
 });

@@ -531,6 +531,7 @@ export function fetchCompareModule(
     to?: string;
     algorithms?: string;
     max_points?: number;
+    config?: boolean;
     predictions?: boolean;
     actual?: boolean;
     bucket_seconds?: number;

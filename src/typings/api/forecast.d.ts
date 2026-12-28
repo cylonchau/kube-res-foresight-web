@@ -1122,7 +1122,14 @@ declare namespace Api {
       replicas: number | null;
     }
 
+    interface ConfigHistory {
+      per: 'pod' | 'total';
+      series?: LiveSeries;
+      error?: string;
+    }
     interface Compare {
+      requests?: ConfigHistory;
+      limits?: ConfigHistory;
       /** when the newest stored forecast of the metric was made, so a range without forecasts can say where they are */
       latest_forecast_at?: string;
       metric: string;
