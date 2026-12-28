@@ -497,6 +497,15 @@ export const generatedRoutes: GeneratedRoute[] = [
           title: 'resource-analysis_overprovision-detail',
           i18nKey: 'route.resource-analysis_overprovision-detail'
         }
+      },
+      {
+        name: 'resource-analysis_resource-impact',
+        path: '/resource-analysis/resource-impact',
+        component: 'view.resource-analysis_resource-impact',
+        meta: {
+          title: 'resource-analysis_resource-impact',
+          i18nKey: 'route.resource-analysis_resource-impact'
+        }
       }
     ]
   },

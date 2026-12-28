@@ -4,27 +4,45 @@ import { useI18n } from 'vue-i18n';
 import { formatDateTime } from '@/utils/date';
 import { formatCores, formatBytes } from '@/utils/format';
 
-defineProps<{ guard?: Api.Rule.ReplicaGuard }>();
+const props = defineProps<{ guard?: Api.Rule.ReplicaGuard }>();
 const { t } = useI18n();
 const r = (key: string) => t(`page.rule.guard.${key}`);
 const quantity = (resource: string, value: number) =>
   resource === 'cpu' ? formatCores(value, 3) : formatBytes(value, 2);
 const why = (issue: string) => r(['coverage', 'request'].includes(issue) ? issue + 'Issue' : issue);
+function status(emergency: boolean) {
+  const g = props.guard;
+  if (!g || g.issue) return '—';
+  const rows = g.windows?.filter(w => (w.minutes === 0) === emergency) ?? [];
+  if (!rows.length) return r('off');
+  const n = emergency ? g.emergency : g.short;
+  if (n) return String(n);
+  if (rows.every(w => w.issue)) return r('unavailable');
+  if (!emergency && rows.some(w => w.need > g.current)) return r('pendingConfirm');
+  return r('noTrigger');
+}
 </script>
 
 <template>
   <section v-if="guard" class="guard">
     <div class="flex flex-wrap items-center gap-8px">
       <strong>{{ r('title') }}</strong>
-      <NTag size="small" type="info" :bordered="false">{{ r(guard.settings.mode === 1 ? 'shadow' : 'apply') }}</NTag>
-      <NTag v-if="guard.hold" size="small" type="warning" :bordered="false">{{ r('hold') }}</NTag>
+      <NTag size="small" type="info" :bordered="false">{{ r(['off', 'shadow', 'apply'][guard.settings.mode]) }}</NTag>
+      <NTag
+        v-if="guard.hold && guard.settings.mode === 2 && !guard.issue"
+        size="small"
+        type="warning"
+        :bordered="false"
+      >
+        {{ r('hold') }}
+      </NTag>
       <span v-if="guard.issue">{{ why(guard.issue) }}</span>
       <span v-if="!guard.base">{{ r('noBase') }}</span>
     </div>
-    <div v-if="guard.at" class="numbers">
+    <div class="numbers">
       <div>
         {{ r('ready') }}
-        <b>{{ guard.ready }} / {{ guard.current || '—' }}</b>
+        <b>{{ guard.current ? guard.ready : '—' }} / {{ guard.current || '—' }}</b>
       </div>
       <div>
         {{ r('baseline') }} · {{ guard.caliber }}
@@ -32,13 +50,13 @@ const why = (issue: string) => r(['coverage', 'request'].includes(issue) ? issue
       </div>
       <div>
         {{ r('shortLabel') }}
-        <b>{{ guard.short || '—' }}</b>
+        <b>{{ guard.settings.mode ? status(false) : r('off') }}</b>
       </div>
       <div>
         {{ r('urgent') }}
-        <b>{{ guard.emergency || '—' }}</b>
+        <b>{{ guard.settings.mode ? status(true) : r('off') }}</b>
       </div>
-      <div>
+      <div v-if="guard.settings.mode">
         {{ r(guard.settings.mode === 1 ? 'preview' : 'target') }}
         <b>{{ guard.target || '—' }}</b>
       </div>
@@ -47,7 +65,50 @@ const why = (issue: string) => r(['coverage', 'request'].includes(issue) ? issue
         <b>{{ guard.published || '—' }}</b>
       </div>
     </div>
-    <div v-if="guard.windows?.length || guard.baseline?.length" class="overflow-x-auto">
+    <div class="explain">
+      <p>
+        <strong>{{ r('history') }}</strong>
+        {{ guard.period }} {{ guard.caliber }} · {{ r('historyHint') }}
+      </p>
+      <template v-if="guard.settings.mode">
+        <p v-if="guard.settings.short">
+          <strong>{{ r('live') }}</strong>
+          {{
+            t('page.rule.guard.liveHint', {
+              fast: guard.settings.fast,
+              medium: guard.settings.medium,
+              slow: guard.settings.slow,
+              n: guard.settings.confirm
+            })
+          }}
+        </p>
+        <p v-if="guard.settings.cpu_alarm || (guard.settings.memory && guard.settings.memory_alarm)">
+          <strong>{{ r('urgent') }}</strong>
+          {{
+            t('page.rule.guard.alarmHint', {
+              n: guard.settings.points,
+              cpu: guard.settings.cpu_alarm || r('off'),
+              mem: guard.settings.memory && guard.settings.memory_alarm ? guard.settings.memory_alarm : r('off')
+            })
+          }}
+        </p>
+        <p v-if="guard.target">
+          <strong>{{ r('fusion') }}</strong>
+          {{ r(guard.settings.mode === 1 ? 'shadowHint' : 'applyHint') }}
+          {{
+            t('page.rule.guard.compare', {
+              base: guard.base,
+              short: guard.short || '—',
+              alarm: guard.emergency || '—',
+              floor: guard.hold ? guard.current : '—',
+              target: guard.target
+            })
+          }}
+        </p>
+      </template>
+    </div>
+    <details v-if="guard.windows?.length || guard.baseline?.length" class="overflow-x-auto mb-12px" open>
+      <summary class="cursor-pointer text-13px leading-22px">{{ r('formula') }}</summary>
       <table>
         <thead>
           <tr>
@@ -65,8 +126,11 @@ const why = (issue: string) => r(['coverage', 'request'].includes(issue) ? issue
               {{ b.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory') }} · {{ guard.period }}
               {{ b.name }}
             </td>
-            <td>—</td>
-            <td>{{ quantity(b.resource, b.usage) }}</td>
+            <td>{{ b.sustain_minutes ? t('page.rule.guard.smoothing', { n: b.sustain_minutes }) : '—' }}</td>
+            <td>
+              <div>{{ quantity(b.resource, b.usage) }}</div>
+              <small v-if="b.raw !== undefined">{{ r('raw') }} {{ quantity(b.resource, b.raw) }}</small>
+            </td>
             <td>{{ quantity(b.resource, b.request) }} / {{ Number(b.target.toFixed(2)) }}%</td>
             <td>—</td>
             <td>{{ b.need }} / —</td>
@@ -82,12 +146,17 @@ const why = (issue: string) => r(['coverage', 'request'].includes(issue) ? issue
               <td>{{ quantity(w.resource, w.usage) }}</td>
               <td>{{ quantity(w.resource, w.request) }} / {{ w.target }}%</td>
               <td>{{ w.threshold ? quantity(w.resource, w.threshold) : '—' }}</td>
-              <td>{{ w.need || '—' }} / {{ w.confirmed || '—' }}</td>
+              <td>
+                {{ w.need || '—' }} / {{ w.confirmed || '—' }}
+                <div v-if="w.recent?.length" class="text-12px opacity-75">
+                  {{ t('page.rule.guard.rounds', { n: w.recent.length, total: guard.settings.confirm }) }}
+                </div>
+              </td>
             </template>
           </tr>
         </tbody>
       </table>
-    </div>
+    </details>
     <div class="flex flex-wrap gap-12px text-12px opacity-70">
       <span v-if="guard.rule_at">{{ r('baseAt') }} {{ formatDateTime(guard.rule_at * 1000) }}</span>
       <span v-if="guard.at">{{ r('stamp') }} {{ formatDateTime(guard.at * 1000) }}</span>
@@ -102,18 +171,28 @@ const why = (issue: string) => r(['coverage', 'request'].includes(issue) ? issue
   margin-bottom: 10px;
   border: 1px solid rgba(128, 128, 128, 0.25);
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 .numbers {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-  gap: 10px;
-  margin: 12px 0;
+  gap: 18px;
+  margin: 20px 0;
 }
 .numbers b {
   display: block;
   font-size: 18px;
+}
+.explain {
+  display: grid;
+  gap: 8px;
+  line-height: 1.65;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.explain strong {
+  margin-right: 8px;
 }
 table {
   width: 100%;
@@ -123,7 +202,7 @@ table {
 }
 th,
 td {
-  padding: 6px 10px;
+  padding: 11px 14px;
   text-align: left;
   border-bottom: 1px solid rgba(128, 128, 128, 0.18);
 }

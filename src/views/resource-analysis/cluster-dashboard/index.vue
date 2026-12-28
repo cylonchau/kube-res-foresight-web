@@ -40,6 +40,7 @@ const grafana = ref<Api.Grafana.Settings | null>(null);
 // Operator reports are keyed by registered cluster, independently of Prometheus template availability.
 const { clusterOptions, defaultCluster, loadClusters } = useClusters();
 const operatorCluster = ref<string | null>(null);
+const days = ref<1 | 7 | 30>(1);
 const activity = shallowRef<Api.Overprovision.ResourceImpact | null>(null);
 const activityError = ref(false);
 let activitySeq = 0;
@@ -48,7 +49,7 @@ async function loadActivity() {
   activity.value = null;
   activityError.value = false;
   const { data } = await fetchGetOverprovisionImpact({
-    days: 1,
+    days: days.value,
     summary: true,
     cluster: operatorCluster.value ?? undefined
   });
@@ -56,7 +57,7 @@ async function loadActivity() {
   activity.value = data ?? null;
   activityError.value = !data;
 }
-watch(operatorCluster, loadActivity);
+watch([operatorCluster, days], loadActivity);
 onMounted(async () => {
   const registered = await loadClusters();
   const name = defaultCluster.value || registered[0]?.name;
@@ -187,7 +188,13 @@ onMounted(() => {
 <template>
   <div class="h-full flex-col gap-10px overflow-y-auto">
     <NCard size="small" :bordered="false" class="shrink-0 rounded-16px shadow-sm" :title="p('noTemplate')">
-      <template #header-extra>
+      <div class="mb-12px flex flex-wrap items-center gap-12px">
+        <NSelect
+          v-model:value="days"
+          class="mr-8px w-120px"
+          size="small"
+          :options="[1, 7, 30].map(value => ({ value, label: p('impactDays_' + value) }))"
+        />
         <NSelect
           v-if="clusterOptions.length"
           v-model:value="operatorCluster"
@@ -198,7 +205,7 @@ onMounted(() => {
         <NButton class="ml-8px" size="small" :loading="!activity && !activityError" @click="loadActivity">
           {{ t('common.refresh') }}
         </NButton>
-      </template>
+      </div>
       <div v-if="activityError" class="text-warning">{{ p('impactFailure') }}</div>
       <div class="operator-stats">
         <div v-for="[label, value] in stats" :key="label">
@@ -206,7 +213,18 @@ onMounted(() => {
           <strong class="text-18px">{{ value }}</strong>
         </div>
       </div>
-      <div class="mt-8px text-12px opacity-70">{{ p('scaledHint') }}</div>
+      <div class="mt-8px text-12px opacity-70">
+        <span v-if="activity?.nodes.has_trend" class="mr-12px">
+          {{
+            activity.nodes.observed_delta === 0
+              ? p('impactHostsDeltaSame')
+              : p(activity.nodes.observed_delta > 0 ? 'impactHostsDeltaDown' : 'impactHostsDeltaUp', {
+                  n: Math.abs(activity.nodes.observed_delta)
+                })
+          }}
+        </span>
+        {{ p('scaledHint') }}
+      </div>
     </NCard>
     <h3 class="mx-4px text-16px font-medium">{{ p('withTemplate') }}</h3>
     <!-- the clusters: the same list panel as the other pages, with the count and the Grafana link in its toolbar -->
@@ -252,7 +270,8 @@ onMounted(() => {
 .operator-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
+  gap: 20px;
+  padding: 12px 0;
   font-variant-numeric: tabular-nums;
 }
 </style>

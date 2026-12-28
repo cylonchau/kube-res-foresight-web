@@ -68,6 +68,7 @@ declare module "@elegant-router/types" {
     "resource-analysis_cluster-dashboard": "/resource-analysis/cluster-dashboard";
     "resource-analysis_overprovision": "/resource-analysis/overprovision";
     "resource-analysis_overprovision-detail": "/resource-analysis/overprovision-detail";
+    "resource-analysis_resource-impact": "/resource-analysis/resource-impact";
     "system": "/system";
     "system_config": "/system/config";
     "system_diagnostics": "/system/diagnostics";
@@ -185,6 +186,7 @@ declare module "@elegant-router/types" {
     | "resource-analysis_cluster-dashboard"
     | "resource-analysis_overprovision-detail"
     | "resource-analysis_overprovision"
+    | "resource-analysis_resource-impact"
     | "system_config"
     | "system_diagnostics"
     | "system_login-log"

@@ -111,7 +111,16 @@ declare namespace Api {
 
     interface ReplicaGuard {
       period: string;
-      baseline?: { resource: string; name: string; usage: number; request: number; target: number; need: number }[];
+      baseline?: {
+        raw?: number;
+        sustain_minutes?: number;
+        resource: string;
+        name: string;
+        usage: number;
+        request: number;
+        target: number;
+        need: number;
+      }[];
       settings: Record<string, number>;
       at: number;
       until: number;
@@ -142,6 +151,7 @@ declare namespace Api {
             threshold?: number;
             need: number;
             confirmed: number;
+            recent?: number[];
             issue?: string;
           }[]
         | null;

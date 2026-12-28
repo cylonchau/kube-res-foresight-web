@@ -91,3 +91,18 @@ export function fetchEnableAiAdvice(lang: string) {
 export function fetchRunAiAdvice() {
   return request<string>({ url: `${base}/overprovision/ai-advice/run`, method: 'post' });
 }
+
+/** Read scheduled evidence, or run one isolated sample on explicit user request. */
+export function fetchReplicaAnalysis(id: number, preview = false) {
+  return request<{
+    mode: number;
+    issue?: string;
+    guard?: Api.Rule.ReplicaGuard;
+    execution?: Api.Rule.Execution;
+    preview: boolean;
+  }>({
+    url: `${base}/modules/${id}/overprovision`,
+    method: 'get',
+    params: { view: preview ? 'preview_guard' : 'replica_guard' }
+  });
+}
