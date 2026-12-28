@@ -4,7 +4,7 @@ import { NInputNumber, NSelect } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 
-const props = defineProps<{ systemProfile: number; systemMode: number }>();
+const props = defineProps<{ systemProfile: number; systemMode: number; systemMemory: number }>();
 const value = defineModel<string>({ required: true });
 const { t } = useI18n();
 const r = (key: string) => t(`page.rule.guard.${key}`);
@@ -29,9 +29,7 @@ const fields = [
   { key: 'stable', min: 1, max: 240 },
   { key: 'short', min: 0, max: 1 }
 ];
-const mainFields = computed(() =>
-  fields.slice(0, 3).filter(f => f.key === 'profile' || (profile.value !== 1 && (f.key === 'mode' || mode.value !== 0)))
-);
+const mainFields = computed(() => fields.slice(0, 3).filter(f => f.key !== 'mode' || profile.value !== 1));
 const advancedFields = computed(() =>
   fields.slice(3).filter(f => {
     if (f.key === 'short') return profile.value === 0;
@@ -75,7 +73,11 @@ function options(key: string) {
         <NSelect
           clearable
           :value="settings[field.key] ?? null"
-          :placeholder="r('inherit')"
+          :placeholder="
+            field.key === 'memory' && systemMemory >= 0
+              ? r('inherit') + ' · ' + r(systemMemory ? 'memoryYes' : 'memoryNo')
+              : r('inherit')
+          "
           :options="options(field.key)"
           @update:value="set(field.key, $event)"
         />
@@ -96,7 +98,7 @@ function options(key: string) {
       ·
       {{ r(profile === 1 || mode === 0 ? 'longOnlyHint' : mode === 1 ? 'shadowHint' : 'applyHint') }}
     </p>
-    <details v-if="profile !== 1 && mode !== 0" class="mt-10px">
+    <details class="mt-10px">
       <summary class="cursor-pointer">{{ r('advanced') }}</summary>
       <div class="settings mt-8px">
         <label v-for="field in advancedFields" :key="field.key">

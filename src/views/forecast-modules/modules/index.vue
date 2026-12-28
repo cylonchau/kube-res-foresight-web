@@ -376,6 +376,7 @@ const recommendModeLines = computed(() =>
 const system = reactive({
   guardProfile: 0,
   guardMode: 0,
+  guardMemory: -1,
   p90: 0,
   p95: 0,
   p99: 0,
@@ -387,6 +388,7 @@ async function loadSystemDefaults() {
   const keys = {
     guardProfile: 'analysis.guard_profile',
     guardMode: 'analysis.guard_mode',
+    guardMemory: 'analysis.guard_memory',
     p90: 'analysis.rec_p90_target_percent',
     p95: 'analysis.rec_p95_target_percent',
     p99: 'analysis.rec_p99_target_percent',
@@ -399,7 +401,7 @@ async function loadSystemDefaults() {
       const { data } = await fetchGetConfig(keys[name]);
       const value = Number(data?.config_value);
       // the percentages of the settings are shares; the sustain window is minutes
-      if (name === 'guardProfile' || name === 'guardMode') {
+      if (name === 'guardProfile' || name === 'guardMode' || name === 'guardMemory') {
         if (Number.isInteger(value)) system[name] = value;
         return;
       }
@@ -2039,10 +2041,10 @@ onMounted(() => {
               <NSelect v-model:value="form.rec_caliber" :options="caliberOptions" />
             </NFormItem>
             <ReplicaGuardSettings
-              v-if="form.decision_source === 'rule'"
               v-model="form.rec_protection"
               :system-profile="system.guardProfile"
               :system-mode="system.guardMode"
+              :system-memory="system.guardMemory"
             />
             <div class="live-note form-note">
               {{ t(`page.forecast.modules.caliberNote_${form.rec_caliber || 'MAX'}`) }}

@@ -2,15 +2,24 @@
 type Guard = Api.Rule.ReplicaGuard;
 type WindowRow = NonNullable<Guard['windows']>[number];
 
-export function planWindows(guard?: Guard) {
-  if (!guard) return [];
-  const c = guard.settings;
+export function planWindows(guard?: Guard, observations: Api.Overprovision.UsageWindow[] = []) {
+  if (!guard && !observations.length) return [];
+  const c = guard?.settings;
   // Keep the configured intervals visible independently of evidence freshness.
-  const slots = [c.fast, c.medium, c.slow].filter(n => n > 0);
-  if (c.cpu_alarm || (c.memory && c.memory_alarm)) slots.push(0);
+  const slots = observations.length
+    ? [...new Set(observations.map(w => w.minutes))]
+    : c
+      ? [c.fast, c.medium, c.slow].filter(n => n > 0)
+      : [];
+  if (c && (c.cpu_alarm || (c.memory && c.memory_alarm))) slots.push(0);
   return slots.map(minutes => {
-    const rows = !c.mode || guard.issue ? [] : (guard.windows ?? []).filter(w => w.minutes === minutes);
-    return { minutes, rows, confirmed: Math.max(0, ...rows.filter(w => !w.issue).map(w => w.confirmed)) };
+    const rows = !guard?.settings.mode || guard.issue ? [] : (guard.windows ?? []).filter(w => w.minutes === minutes);
+    return {
+      minutes,
+      rows,
+      observations: observations.filter(w => w.minutes === minutes),
+      confirmed: Math.max(0, ...rows.filter(w => !w.issue).map(w => w.confirmed))
+    };
   });
 }
 

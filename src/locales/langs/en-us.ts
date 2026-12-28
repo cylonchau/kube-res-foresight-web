@@ -608,15 +608,15 @@ const local = {
       guard: {
         windowLabel: 'Short windows',
         minuteUnit: 'min',
-        windowInactive: 'Short protection is off. Only the configured windows are shown.',
-        shortInactive: 'Short-term means are disabled',
+        jobDemand: 'Job demand',
+        noUsage: 'No Prometheus samples. Check usage and replica metrics.',
         historyAdjust: 'Baseline change',
         previewHold: 'Preview holds scale-in',
         samplesLabel: 'Consecutive samples',
         usageHint:
-          'Recent usage is for comparison. Per-Pod estimates divide total usage by the desired replica count at sampling time. These samples never change requests or limits.',
+          'Prometheus means use the replica count at each sample to convert between total and per-Pod usage. Protection settings only affect scheduling.',
         needHint:
-          'Resource rows show demand. The recommendation row shows confirmed extra floors only. Emergency checks use the minimum across consecutive samples.',
+          'Means come from Prometheus. Job demand uses the spec at sampling time. Only confirmed floors appear on the recommendation row.',
         backToJob: 'Back to job',
         comparison: 'Selected basis preview',
         comparisonHelp:
@@ -637,7 +637,7 @@ const local = {
         formula:
           'Details · Round up total usage divided by per-replica request times target ratio. Memory emergencies also check the limit.',
         analysisTitle: 'Replica calculation and execution',
-        readJob: 'Refresh job results',
+        readJob: 'Refresh means and job',
         trial: 'One-time preview',
         scope:
           'Job results follow the module period. The chart below uses the selected range. Viewing a range or previewing a sample cannot publish a recommendation or advance confirmation.',
@@ -666,7 +666,7 @@ const local = {
         applyHint: 'Takes the maximum valid demand within bounds. Step, cooldown and ownership still apply.',
         compare:
           'Baseline {base}, short {short}, emergency {alarm}, scale-in floor {floor}, combined {target} replicas.',
-        memory: 'Protection metrics',
+        memory: 'Short-term protection metrics',
         step: 'Sampling interval (s)',
         fast: 'Short window (min)',
         medium: 'Medium window (min)',
@@ -680,7 +680,7 @@ const local = {
         points: 'Consecutive samples at the emergency threshold',
         stable: 'Recovery hold (min)',
         short: 'Protect replicas using short-term averages',
-        title: 'Recommendation · Replica protection',
+        title: 'Recommendation · Short-term protection',
         off: 'Off',
         on: 'On',
         shadow: 'Shadow',

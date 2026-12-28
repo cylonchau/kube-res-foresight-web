@@ -65,3 +65,27 @@ test('Pod view normalizes usage only when the sample count is known', () => {
   assert.equal(planUsage(guard.windows?.[0], 0, false), null);
   assert.equal(planUsage(guard.windows?.[1], 4, true), null);
 });
+
+test('Prometheus observations survive disabled or stale jobs without contributing a replica floor', () => {
+  const observations: Api.Overprovision.UsageWindow[] = [5, 15, 30].map(minutes => ({
+    minutes,
+    resource: 'memory',
+    total: 0,
+    pod: null,
+    total_points: minutes,
+    pod_points: 0,
+    step: 60
+  }));
+  for (const job of [
+    undefined,
+    { ...guard, issue: 'expired' },
+    { ...guard, settings: { ...guard.settings, mode: 0 } }
+  ]) {
+    const slots = planWindows(job, observations).filter(w => w.minutes);
+    assert.deepEqual(
+      slots.map(w => w.observations[0]),
+      observations
+    );
+    assert.ok(slots.every(w => !w.confirmed && !w.rows.length));
+  }
+});

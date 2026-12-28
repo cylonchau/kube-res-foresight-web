@@ -106,3 +106,11 @@ export function fetchReplicaAnalysis(id: number, preview = false) {
     params: { view: preview ? 'preview_guard' : 'replica_guard' }
   });
 }
+
+export function fetchRecentUsage(id: number) {
+  return request<{ at: number; windows: Api.Overprovision.UsageWindow[] }>({
+    url: `${base}/modules/${id}/overprovision`,
+    method: 'get',
+    params: { view: 'recent_usage' }
+  });
+}

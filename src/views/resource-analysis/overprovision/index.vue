@@ -10,7 +10,6 @@ import { useOverprovisionListState } from '@/hooks/business/use-overprovision-li
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetForecastModules, fetchGetOverprovisionResources } from '@/service/api';
 import ResourceClassTag from '@/components/business/resource-class-tag.vue';
-import { profileKey } from '@/utils/replica-plan-guard';
 import { helpTitle } from '@/utils/help-title';
 import { formatBytes, formatCores } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
@@ -109,14 +108,40 @@ function reload() {
   loadModules();
   loadResources();
 }
+const clusterModules = computed(() =>
+  modules.value.filter(row => !keep.cluster || nameOf(row.cluster) === keep.cluster)
+);
+const workloadOptions = computed(() =>
+  [
+    ...new Set(
+      clusterModules.value.filter(row => !keep.namespace || row.namespace === keep.namespace).map(row => row.workload)
+    )
+  ]
+    .sort()
+    .map(value => ({ label: value, value }))
+);
+watch(
+  () => keep.cluster,
+  () => {
+    keep.namespace = null;
+    keep.workload = null;
+  }
+);
+watch(
+  () => keep.namespace,
+  () => {
+    keep.workload = null;
+  }
+);
 const namespaceOptions = computed(() =>
-  [...new Set(modules.value.map(row => row.namespace))].sort().map(value => ({ label: value, value }))
+  [...new Set(clusterModules.value.map(row => row.namespace))].sort().map(value => ({ label: value, value }))
 );
 const listRows = computed(() => {
   const keyword = keep.keyword.trim().toLowerCase();
   return modules.value.filter(
     row =>
       (!keep.namespace || row.namespace === keep.namespace) &&
+      (!keep.workload || row.workload === keep.workload) &&
       (!keep.cluster || nameOf(row.cluster) === keep.cluster) &&
       (!keyword || `${row.name} ${row.namespace} ${row.workload}`.toLowerCase().includes(keyword))
   );
@@ -140,7 +165,7 @@ const pagination = reactive({
   }
 });
 watch(
-  () => [keep.namespace, keep.cluster, keep.keyword],
+  () => [keep.cluster, keep.namespace, keep.workload, keep.keyword],
   () => {
     pagination.page = 1;
     keep.page = 1;
@@ -217,24 +242,12 @@ const columnMap: Record<string, any> = {
     key: 'name',
     minWidth: 260,
     // the namespace and the workload are in the tooltip and in the columns of their own
-    render: (row: Api.Forecast.Module) => {
-      const info = resources.value.get(row.id)?.replica_profile;
-      const name = h(
+    render: (row: Api.Forecast.Module) =>
+      h(
         'span',
-        { class: 'font-medium', title: `${row.namespace}/${row.workload_kind}/${row.workload}` },
+        { class: 'whitespace-nowrap', title: `${row.namespace}/${row.workload_kind}/${row.workload}` },
         row.enabled ? row.name : `${row.name} (${p('disabled')})`
-      );
-      if (!info) return name;
-      const gr = (key: string) => t(`page.rule.guard.${key}`);
-      const mode = profileKey(info.profile, info.mode, info.emergency);
-      const summary = [info.caliber, gr(mode), gr(['off', 'shadow', 'apply'][info.mode])].join(' · ');
-      const periods = gr('windowLabel') + ' ' + info.windows.join(' / ') + ' ' + gr('minuteUnit');
-      return h('div', { class: 'leading-18px' }, [
-        name,
-        h('div', { class: 'text-12px opacity-80' }, info.issue === 'otherStrategy' ? gr(info.issue) : summary),
-        h('div', { class: 'text-12px opacity-70', title: info.issue ? gr(info.issue) : periods }, periods)
-      ]);
-    }
+      )
   },
   cluster: {
     title: t('page.forecast.modules.cluster'),
@@ -312,6 +325,16 @@ onMounted(() => {
     <NCard :bordered="false" size="small" class="rounded-16px shadow-sm">
       <div class="filter-bar">
         <NSelect
+          v-model:value="keep.cluster"
+          clearable
+          filterable
+          size="small"
+          class="w-180px"
+          data-cluster-filter
+          :placeholder="t('page.forecast.modules.cluster')"
+          :options="clusterOptions"
+        />
+        <NSelect
           v-model:value="keep.namespace"
           clearable
           filterable
@@ -321,14 +344,13 @@ onMounted(() => {
           :options="namespaceOptions"
         />
         <NSelect
-          v-model:value="keep.cluster"
+          v-model:value="keep.workload"
           clearable
           filterable
           size="small"
-          class="w-180px"
-          data-cluster-filter
-          :placeholder="t('page.forecast.modules.cluster')"
-          :options="clusterOptions"
+          class="w-200px"
+          :placeholder="t('page.forecast.modules.workload')"
+          :options="workloadOptions"
         />
         <span class="w-260px">
           <NInput v-model:value="keep.keyword" clearable size="small" :placeholder="p('keyword')" />

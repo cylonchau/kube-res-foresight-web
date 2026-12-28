@@ -25,7 +25,7 @@ import FormulaView from '@/components/common/formula-view.vue';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { allText, amountText, podsOf, shownAmount } from '@/utils/amount';
 import { CHART_GROUPS, chartGroups, resetChartGroups } from '@/utils/chart-groups';
-import { fetchReplicaAnalysis } from '@/service/api';
+import { fetchReplicaAnalysis, fetchRecentUsage } from '@/service/api';
 import { profileKey, planWindows, planComparison, planUsage } from '@/utils/replica-plan-guard';
 import type { Caliber } from '@/utils/config-basis';
 import { formatDateTime } from '@/utils/date';
@@ -544,6 +544,26 @@ const job = shallowRef<Awaited<ReturnType<typeof fetchReplicaAnalysis>>['data']>
 const trial = shallowRef<Api.Rule.ReplicaGuard>();
 const busy = ref(false);
 const guardFailed = ref(false);
+const recent = shallowRef<Awaited<ReturnType<typeof fetchRecentUsage>>['data']>();
+const readingUsage = ref(false);
+let usageSeq = 0;
+async function loadUsage() {
+  const id = props.detail?.module_id;
+  const token = ++usageSeq;
+  recent.value = undefined;
+  readingUsage.value = Boolean(id);
+  if (!id) return;
+  try {
+    const { data } = await fetchRecentUsage(id);
+    if (token === usageSeq) recent.value = data;
+  } finally {
+    if (token === usageSeq) readingUsage.value = false;
+  }
+}
+function refreshPanel() {
+  loadUsage();
+  loadGuard();
+}
 let seq = 0;
 async function loadGuard(preview = false) {
   const n = ++seq;
@@ -563,28 +583,20 @@ async function loadGuard(preview = false) {
   }
 }
 watch(
-  () => props.detail?.module_id,
+  () => props.detail,
   () => {
     job.value = undefined;
-    loadGuard();
+    refreshPanel();
   },
   { immediate: true }
 );
 
 const gr = (key: string) => t(`page.rule.guard.${key}`);
 const evidence = computed(() => trial.value ?? (job.value ? job.value.guard : props.detail?.replica_guard));
-const windows = computed(() => planWindows(evidence.value));
+const windows = computed(() => planWindows(evidence.value, recent.value?.windows));
 const calculationKey = computed(() => {
   const c = job.value?.guard?.settings ?? evidence.value?.settings;
   return c ? profileKey(c.profile, c.mode, Boolean(c.cpu_alarm || (c.memory && c.memory_alarm))) : '';
-});
-const windowNote = computed(() => {
-  const g = evidence.value;
-  if (!g) return '';
-  if (g.issue && g.issue !== 'offState') return gr(g.issue);
-  if (!g.settings.mode) return gr('windowInactive');
-  if (!g.settings.short) return gr('shortInactive');
-  return '';
 });
 const selectedLong = computed(() => {
   const plan = replicaPlan.value;
@@ -597,23 +609,42 @@ type Slot = ReturnType<typeof planWindows>[number];
 function slotLabel(slot: Slot) {
   return slot.minutes ? slot.minutes + gr('mean') : gr('samplesLabel');
 }
+function observation(slot: Slot, resource: string) {
+  const w = slot.observations.find(x => x.resource === resource);
+  if (!w) return '—';
+  const total = props.basis === 'total';
+  const amount = total ? w.total : w.pod;
+  const format = (v: number) => (resource === 'cpu' ? formatCores(v, 3) : formatBytes(v, 2));
+  if (amount != null) return format(amount);
+  const alternate = total ? w.pod : w.total;
+  return alternate == null ? '—' : p(total ? 'basisPod' : 'basisTotal') + ' ' + format(alternate);
+}
 function slotCell(item: PlanRow, slot: Slot) {
-  const g = evidence.value;
-  if (!g || g.issue || item.key === 'round') return '—';
+  if (item.key === 'round' || item.row?.status === null) return '—';
   if (item.key === 'final') return slot.confirmed ? p('repCount', { n: slot.confirmed }) : '—';
   const resource = item.row?.resource ?? (item.key === 'need-cpu' ? 'cpu' : 'memory');
+  if (slot.minutes) return observation(slot, resource);
   const w = slot.rows.find(x => x.resource === resource);
   if (!w || w.issue) return '—';
   if (!item.row) return w.need ? p('repCount', { n: w.need }) : gr('noTrigger');
-  if (item.row.status === null) return '—';
-  const used = planUsage(w, g.current, props.basis === 'total');
+  const used = planUsage(w, evidence.value?.current ?? 0, props.basis === 'total');
   if (used === null) return '—';
   return resource === 'cpu' ? formatCores(used, 3) : formatBytes(used, 2);
 }
+function jobDemand(item: PlanRow, slot: Slot) {
+  if (!slot.minutes || item.row || !item.key.startsWith('need-')) return '';
+  const w = slot.rows.find(x => item.key === 'need-' + x.resource);
+  if (!w || w.issue) return '';
+  return gr(trial.value ? 'trial' : 'jobDemand') + ' ' + (w.need ? p('repCount', { n: w.need }) : gr('noTrigger'));
+}
 function slotHint(slot: Slot, config: boolean) {
-  if (windowNote.value && (!evidence.value?.settings.mode || evidence.value.issue || slot.minutes))
-    return [windowNote.value];
   const lines = [gr(config ? 'usageHint' : 'needHint')];
+  for (const w of slot.observations) {
+    const name = w.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory');
+    const points = props.basis === 'total' ? w.total_points : w.pod_points;
+    lines.push(name + ' · ' + (points ? gr('samples') + ' ' + points + ' / ' + w.step + 's' : gr('noUsage')));
+  }
+  if (slot.rows.length) lines.push(gr(trial.value ? 'trial' : 'jobDemand'));
   for (const w of slot.rows) {
     const name = w.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory');
     if (w.issue) {
@@ -825,6 +856,14 @@ const podSpecText = computed(
       .join(' / ') || '-'
 );
 const hasPlans = computed(() => replicaRows.value.length > 0 || configRows.value.length > 0);
+// Some modules have live metrics but no historical recommendation for one or both resources.
+const uncovered = computed(() =>
+  (['cpu', 'memory'] as Res[]).filter(
+    resource =>
+      !replicaRows.value.some(row => row.key === 'need-' + resource) &&
+      !configRows.value.some(row => row.row?.resource === resource && row.row.status !== null)
+  )
+);
 /** what to change first: the replicas, or (when they cannot do it) the Pod */
 const firstScheme = computed(() => repView.value?.primary ?? 'none');
 
@@ -1179,8 +1218,13 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           <NTag size="small" :bordered="false">
             {{ gr(trial ? 'trial' : ['off', 'shadow', 'apply'][evidence.settings.mode]) }}
           </NTag>
-          <span v-if="evidence.at">{{ formatDateTime(evidence.at * 1000) }}</span>
-          <span v-if="windowNote" class="opacity-75">{{ windowNote }}</span>
+          <span v-if="evidence.at">
+            {{ gr(trial ? 'trial' : 'jobDemand') }} · {{ formatDateTime(evidence.at * 1000) }}
+          </span>
+          <span>{{ gr('memory') }} · {{ gr(evidence.settings.memory ? 'memoryYes' : 'memoryNo') }}</span>
+          <span v-if="evidence.issue && evidence.issue !== 'offState'" class="opacity-75">
+            {{ gr(evidence.issue) }}
+          </span>
           <NButton
             v-if="!job?.issue && evidence.settings.profile !== 1"
             size="tiny"
@@ -1192,9 +1236,25 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           </NButton>
         </template>
         <span v-if="guardFailed" class="text-warning">{{ gr('readFailed') }}</span>
-        <NButton size="tiny" quaternary :loading="busy" @click="loadGuard()">{{ gr('readJob') }}</NButton>
+        <span v-if="recent">
+          Prometheus · {{ p(basis === 'total' ? 'basisTotal' : 'basisPod') }} · {{ formatDateTime(recent.at * 1000) }}
+        </span>
+        <span v-if="!readingUsage && !recent?.windows.some(w => w.total != null || w.pod != null)" class="text-warning">
+          {{ gr('noUsage') }}
+        </span>
+        <NButton size="tiny" quaternary :loading="busy || readingUsage" @click="refreshPanel">
+          {{ gr('readJob') }}
+        </NButton>
       </div>
 
+      <div v-if="uncovered.length && recent" class="flex flex-wrap gap-12px text-12px">
+        <span v-for="slot in windows.filter(w => w.minutes)" :key="slot.minutes">
+          {{ slotLabel(slot) }}
+          <span v-for="resource in uncovered" :key="resource">
+            · {{ resName(resource) }} {{ observation(slot, resource) }}
+          </span>
+        </span>
+      </div>
       <!-- the two ways to the recommendation, one above the other: the replicas change (the Pod stays), or the Pod changes (the replicas stay); the percentiles of each side by side -->
       <div v-if="hasPlans" class="flex-col gap-8px">
         <div class="flex flex-wrap items-center gap-10px">
@@ -1341,6 +1401,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                         :class="{ 'font-semibold': item.strong && slot.confirmed }"
                       >
                         {{ slotCell(item, slot) }}
+                        <div v-if="jobDemand(item, slot)" class="text-12px opacity-75">{{ jobDemand(item, slot) }}</div>
                       </td>
                       <td>
                         <span v-if="item.adjust.text !== '-'" class="inline-flex items-center gap-4px">
@@ -1394,7 +1455,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               </IconTooltip>
             </div>
             <template v-if="way === 'config'">
-              <span v-if="windows.some(slot => slot.rows.length)" class="text-12px opacity-75">
+              <span v-if="recent" class="text-12px opacity-75">
                 {{ gr(basis === 'total' ? 'observedTotal' : 'observedPod') }}
               </span>
               <div v-for="line in shareLines" :key="line.key" class="text-12px opacity-75">{{ line.text }}</div>
