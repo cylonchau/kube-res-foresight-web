@@ -1000,6 +1000,42 @@ const local = {
         'How much the requests are above the suggestions, times the replicas; the share of what is reserved is in the brackets. A module that is limited (throttled or OOM-killed) is left out: its use understates the need.',
       cardOver: 'Over-provisioned',
       cardOverHelp: 'Modules whose request is above the suggestion by the mild grade or more / modules configured.',
+      impactDays_1: 'Last 24h',
+      impactDays_7: 'Last 7d',
+      impactDays_30: 'Last 30d',
+      impactHosts: 'Running hosts',
+      impactHostsHelp:
+        'Ready / total cluster hosts reported by the operator. When multiple snapshots exist in the window, the observed host count change is shown alongside.',
+      impactHostsDeltaDown: '{n} fewer observed vs start',
+      impactHostsDeltaUp: '{n} more observed vs start',
+      impactHostsDeltaSame: 'No observed host count change',
+      impactNoHosts: 'No host snapshot',
+      impactClusterRes: 'Cluster allocatable',
+      impactClusterResHelp:
+        'Total allocatable CPU and memory across running hosts, with the per-host average used to estimate equivalent host reduction.',
+      impactAvgNode: 'avg {cpu} / {mem} per host',
+      impactPods: 'Scaled Pods',
+      impactPodsHelp:
+        'Applied scaling executions by the platform operator in the selected window: total Pods reduced, added, and net reduction (excludes external HPA).',
+      impactPodsDetail: '-{reduced} / +{added}',
+      impactPodsNetDown: 'net -{n}',
+      impactPodsNetUp: 'net +{n}',
+      impactEstNodes: 'Est. hosts reduced',
+      impactEstNodesHelp:
+        'Estimated as max(net released CPU / avg host allocatable CPU, net released memory / avg host allocatable memory). Equivalent estimate only, not billed cloud instances.',
+      impactNodeUnit: '{n} hosts',
+      impactEstSaving: 'Est. period savings',
+      impactEstSavingHelp:
+        'Offline estimate: est. hosts reduced x your monthly cost per host x (days / 30). Stored locally in your browser with no internet access required.',
+      impactHostCostPlaceholder: 'Monthly cost / host (optional)',
+      colScalingPods: 'Scaled Pods',
+      colScalingPodsHelp: 'Pods reduced / added and net change applied by the platform in the selected window.',
+      colEstNodes: 'Est. hosts reduced',
+      colEstNodesHelp:
+        'Equivalent hosts estimated from net reduced Pod Requests divided by average host allocatable capacity.',
+      colEstSaving: 'Est. savings',
+      colEstSavingHelp:
+        'Offline estimate from est. hosts reduced x monthly host cost x (days / 30); "-" when host cost is empty.',
       cardUnder: 'Under-provisioned',
       cardUnderHelp: 'Modules whose request is below the P95 use: to raise, not to reclaim.',
       cardRisk: 'Stability risk',

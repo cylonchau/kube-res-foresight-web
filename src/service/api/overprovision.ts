@@ -59,6 +59,16 @@ export function fetchGetOverprovisionResources() {
   });
 }
 
+/** cluster hosts, module scaling pods added/reduced, and estimated equivalent host reduction over a window */
+export function fetchGetOverprovisionImpact(params: { days?: number; cluster?: string }) {
+  return request<Api.Overprovision.ResourceImpact>({
+    url: `${base}/overprovision/impact`,
+    method: 'get',
+    params,
+    headers: { 'X-Silent-Error': '1' }
+  });
+}
+
 /** the periodic AI advice of the dashboard: the task, the newest report and the newest run (a failed one is seen beside the report before it) */
 export function fetchGetAiAdvice() {
   return request<Api.Overprovision.AiAdvice>({

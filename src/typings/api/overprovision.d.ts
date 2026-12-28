@@ -537,5 +537,66 @@ declare namespace Api {
       /** how many modules are still being read: ask again for them */
       pending: number;
     }
+
+    interface ImpactNodes {
+      total: number;
+      ready: number;
+      observed_at?: string;
+      alloc_cpu_milli: number;
+      alloc_memory_bytes: number;
+      req_cpu_milli: number;
+      req_memory_bytes: number;
+      avg_alloc_cpu_milli: number;
+      avg_alloc_memory_bytes: number;
+      has_trend: boolean;
+      start_total: number;
+      observed_delta: number;
+    }
+
+    interface ImpactTotals {
+      modules: number;
+      active_modules: number;
+      scale_up_count: number;
+      scale_down_count: number;
+      pods_added: number;
+      pods_reduced: number;
+      net_pods_reduced: number;
+      saved_cpu_milli: number;
+      saved_memory_bytes: number;
+      estimated_nodes_reduced: number;
+    }
+
+    interface ModuleImpactRow {
+      module_id: number;
+      cluster: string;
+      name: string;
+      namespace: string;
+      workload_kind: string;
+      workload: string;
+      scale_up_count: number;
+      scale_down_count: number;
+      pods_added: number;
+      pods_reduced: number;
+      net_pods_reduced: number;
+      pod_cpu_milli: number;
+      pod_memory_bytes: number;
+      saved_cpu_milli: number;
+      saved_memory_bytes: number;
+      estimated_nodes_reduced: number;
+      last_action?: string;
+      last_at?: string;
+      last_from?: number;
+      last_to?: number;
+    }
+
+    interface ResourceImpact {
+      days: number;
+      since: string;
+      at: string;
+      cluster?: string;
+      nodes: ImpactNodes;
+      totals: ImpactTotals;
+      modules: ModuleImpactRow[];
+    }
   }
 }

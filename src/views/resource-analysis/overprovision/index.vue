@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { NButton, NCard, NInput, NSelect, NTag } from 'naive-ui';
+import { NButton, NCard, NInput, NInputNumber, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import OverprovisionAiAdvice from '@/components/business/overprovision-ai-advice.vue';
+import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { useClusters } from '@/hooks/business/use-clusters';
 import { useRouterPush } from '@/hooks/common/router';
 import { useOverprovisionListState } from '@/hooks/business/use-overprovision-list-state';
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
-import { fetchGetForecastModules, fetchGetOverprovisionResources } from '@/service/api';
+import { fetchGetForecastModules, fetchGetOverprovisionImpact, fetchGetOverprovisionResources } from '@/service/api';
 import ResourceClassTag from '@/components/business/resource-class-tag.vue';
 import { helpTitle } from '@/utils/help-title';
-import { formatBytes, formatCores } from '@/utils/format';
+import { formatBytes, formatCores, formatDecimal } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateProps } from '@/utils/operate-button';
@@ -44,6 +45,29 @@ const resourcesLoading = ref(false);
 const resourcesError = ref('');
 /** how many modules are still being read */
 const resourcesPending = ref(0);
+const impact = ref<Api.Overprovision.ResourceImpact | null>(null);
+const impactByModule = computed(() => new Map((impact.value?.modules ?? []).map(row => [row.module_id, row])));
+
+const dayOptions = computed(() => ([1, 7, 30] as const).map(value => ({ label: p(`impactDays_${value}`), value })));
+
+async function loadImpact() {
+  const { data } = await fetchGetOverprovisionImpact({
+    days: keep.days,
+    cluster: keep.cluster ?? undefined
+  });
+  if (data) impact.value = data;
+}
+
+function estimateSaving(nodes: number) {
+  const cost = keep.nodeMonthlyCost;
+  if (cost === null || cost === undefined || cost <= 0 || !nodes) return null;
+  return nodes * cost * (keep.days / 30);
+}
+function formatMoney(value: number | null) {
+  if (value === null) return '-';
+  const sign = value < 0 ? '-' : '';
+  return `${sign}${formatDecimal(Math.abs(value), 2)}`;
+}
 
 /** every module of the module management, in the pages the server gives (200 at most a page), enabled or not */
 async function loadModules() {
@@ -108,7 +132,15 @@ onBeforeUnmount(() => {
 function reload() {
   loadModules();
   loadResources();
+  loadImpact();
 }
+
+watch(
+  () => [keep.days, keep.cluster],
+  () => {
+    loadImpact();
+  }
+);
 
 const namespaceOptions = computed(() =>
   [...new Set(modules.value.map(row => row.namespace))].sort().map(value => ({ label: value, value }))
@@ -255,6 +287,49 @@ const columnMap: Record<string, any> = {
   cpu_limit: figureColumn('cpu_limit', p('colCpuLimit')),
   memory_request: figureColumn('memory_request', p('colMemRequest')),
   memory_limit: figureColumn('memory_limit', p('colMemLimit')),
+  scaling_pods: {
+    title: () => helpTitle(p('colScalingPods'), p('colScalingPodsHelp')),
+    key: 'scaling_pods',
+    width: 170,
+    render: (row: Api.Forecast.Module) => {
+      const m = impactByModule.value.get(row.id);
+      if (!m || (!m.scale_up_count && !m.scale_down_count))
+        return h('span', { class: 'opacity-60', 'data-no-copy': true }, '-');
+      const net = m.net_pods_reduced;
+      const netTag =
+        net > 0
+          ? h(NTag, { size: 'tiny', bordered: false, type: 'success' }, () => p('impactPodsNetDown', { n: net }))
+          : net < 0
+            ? h(NTag, { size: 'tiny', bordered: false, type: 'warning' }, () => p('impactPodsNetUp', { n: -net }))
+            : null;
+      return h('span', { class: 'inline-flex flex-wrap items-center gap-4px' }, [
+        h('span', p('impactPodsDetail', { reduced: m.pods_reduced, added: m.pods_added })),
+        netTag
+      ]);
+    }
+  },
+  est_nodes: {
+    title: () => helpTitle(p('colEstNodes'), p('colEstNodesHelp')),
+    key: 'est_nodes',
+    width: 120,
+    align: 'right',
+    render: (row: Api.Forecast.Module) => {
+      const m = impactByModule.value.get(row.id);
+      if (!m || !m.estimated_nodes_reduced) return h('span', { class: 'opacity-60', 'data-no-copy': true }, '-');
+      return p('impactNodeUnit', { n: formatDecimal(m.estimated_nodes_reduced, 2) });
+    }
+  },
+  est_saving: {
+    title: () => helpTitle(p('colEstSaving'), p('colEstSavingHelp')),
+    key: 'est_saving',
+    width: 120,
+    align: 'right',
+    render: (row: Api.Forecast.Module) => {
+      const m = impactByModule.value.get(row.id);
+      const saved = m ? estimateSaving(m.estimated_nodes_reduced) : null;
+      return saved === null ? h('span', { class: 'opacity-60', 'data-no-copy': true }, '-') : formatMoney(saved);
+    }
+  },
   operate: {
     title: t('common.operate'),
     key: 'operate',
@@ -289,12 +364,10 @@ const cfg = useTableColumnConfig({
     'name',
     'cluster',
     'module_class',
+    'scaling_pods',
+    'est_nodes',
     'cpu_request',
-    'cpu_limit',
     'memory_request',
-    'memory_limit',
-    'namespace',
-    'workload',
     'operate'
   ],
   columnMinWidths: { operate: 130 }
@@ -340,6 +413,23 @@ onMounted(() => {
           :consistent-menu-width="false"
           :options="classOptions"
         />
+        <NSelect
+          v-model:value="keep.days"
+          size="small"
+          class="w-120px"
+          :consistent-menu-width="false"
+          :options="dayOptions"
+        />
+        <NInputNumber
+          v-model:value="keep.nodeMonthlyCost"
+          size="small"
+          clearable
+          :min="0"
+          :precision="2"
+          :show-button="false"
+          class="w-170px"
+          :placeholder="p('impactHostCostPlaceholder')"
+        />
         <div class="filter-actions">
           <NTag v-if="resourcesError" size="small" :bordered="false" type="warning" :title="resourcesError">
             {{ p('resourcesFailed') }}
@@ -351,6 +441,126 @@ onMounted(() => {
             {{ p('retry') }}
           </NButton>
           <AssistantEntry topic="resources" />
+        </div>
+      </div>
+    </NCard>
+
+    <NCard v-if="impact" :bordered="false" size="small" class="rounded-16px shadow-sm">
+      <div class="impact-strip">
+        <div class="impact-item">
+          <div class="impact-label">
+            <span>{{ p('impactHosts') }}</span>
+            <IconTooltip icon="mdi-help-circle" placement="top">
+              <div class="max-w-320px leading-20px">{{ p('impactHostsHelp') }}</div>
+            </IconTooltip>
+          </div>
+          <div class="impact-value">
+            <template v-if="impact.nodes.total > 0">{{ impact.nodes.ready }} / {{ impact.nodes.total }}</template>
+            <span v-else class="text-12px font-normal opacity-60">{{ p('impactNoHosts') }}</span>
+          </div>
+          <div v-if="impact.nodes.has_trend" class="impact-sub">
+            <NTag
+              size="tiny"
+              :bordered="false"
+              :type="
+                impact.nodes.observed_delta > 0 ? 'success' : impact.nodes.observed_delta < 0 ? 'warning' : 'default'
+              "
+            >
+              {{
+                impact.nodes.observed_delta > 0
+                  ? p('impactHostsDeltaDown', { n: impact.nodes.observed_delta })
+                  : impact.nodes.observed_delta < 0
+                    ? p('impactHostsDeltaUp', { n: -impact.nodes.observed_delta })
+                    : p('impactHostsDeltaSame')
+              }}
+            </NTag>
+          </div>
+        </div>
+
+        <div class="impact-item">
+          <div class="impact-label">
+            <span>{{ p('impactClusterRes') }}</span>
+            <IconTooltip icon="mdi-help-circle" placement="top">
+              <div class="max-w-320px leading-20px">{{ p('impactClusterResHelp') }}</div>
+            </IconTooltip>
+          </div>
+          <div class="impact-value">
+            <template v-if="impact.nodes.total > 0">
+              {{ formatCores(impact.nodes.alloc_cpu_milli / 1000, 1) }} /
+              {{ formatBytes(impact.nodes.alloc_memory_bytes, 1) }}
+            </template>
+            <template v-else>-</template>
+          </div>
+          <div v-if="impact.nodes.total > 0" class="impact-sub">
+            {{
+              p('impactAvgNode', {
+                cpu: formatCores(impact.nodes.avg_alloc_cpu_milli / 1000, 1),
+                mem: formatBytes(impact.nodes.avg_alloc_memory_bytes, 1)
+              })
+            }}
+          </div>
+        </div>
+
+        <div class="impact-item">
+          <div class="impact-label">
+            <span>{{ p('impactPods') }}</span>
+            <IconTooltip icon="mdi-help-circle" placement="top">
+              <div class="max-w-320px leading-20px">{{ p('impactPodsHelp') }}</div>
+            </IconTooltip>
+          </div>
+          <div class="impact-value">
+            {{ p('impactPodsDetail', { reduced: impact.totals.pods_reduced, added: impact.totals.pods_added }) }}
+          </div>
+          <div class="impact-sub">
+            <NTag
+              v-if="impact.totals.net_pods_reduced !== 0"
+              size="tiny"
+              :bordered="false"
+              :type="impact.totals.net_pods_reduced > 0 ? 'success' : 'warning'"
+            >
+              {{
+                impact.totals.net_pods_reduced > 0
+                  ? p('impactPodsNetDown', { n: impact.totals.net_pods_reduced })
+                  : p('impactPodsNetUp', { n: -impact.totals.net_pods_reduced })
+              }}
+            </NTag>
+            <span v-else>-</span>
+          </div>
+        </div>
+
+        <div class="impact-item">
+          <div class="impact-label">
+            <span>{{ p('impactEstNodes') }}</span>
+            <IconTooltip icon="mdi-help-circle" placement="top">
+              <div class="max-w-340px leading-20px">{{ p('impactEstNodesHelp') }}</div>
+            </IconTooltip>
+          </div>
+          <div class="impact-value">
+            {{
+              impact.totals.estimated_nodes_reduced
+                ? p('impactNodeUnit', { n: formatDecimal(impact.totals.estimated_nodes_reduced, 2) })
+                : '-'
+            }}
+          </div>
+          <div v-if="impact.totals.saved_cpu_milli || impact.totals.saved_memory_bytes" class="impact-sub">
+            {{ formatCores(impact.totals.saved_cpu_milli / 1000, 2) }} /
+            {{ formatBytes(impact.totals.saved_memory_bytes, 2) }}
+          </div>
+        </div>
+
+        <div class="impact-item">
+          <div class="impact-label">
+            <span>{{ p('impactEstSaving') }}</span>
+            <IconTooltip icon="mdi-help-circle" placement="top">
+              <div class="max-w-340px leading-20px">{{ p('impactEstSavingHelp') }}</div>
+            </IconTooltip>
+          </div>
+          <div class="impact-value">
+            {{ formatMoney(estimateSaving(impact.totals.estimated_nodes_reduced)) }}
+          </div>
+          <div class="impact-sub">
+            {{ p(`impactDays_${keep.days}`) }}
+          </div>
         </div>
       </div>
     </NCard>
@@ -386,5 +596,31 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+.impact-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 16px;
+}
+.impact-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.impact-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  opacity: 0.72;
+}
+.impact-value {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.impact-sub {
+  font-size: 12px;
+  opacity: 0.75;
 }
 </style>
