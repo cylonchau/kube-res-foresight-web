@@ -373,9 +373,20 @@ const recommendModeLines = computed(() =>
 );
 
 /** what the system settings say where a module leaves a share at 0: read once, shown in the examples of the "?" (0 = not read) */
-const system = reactive({ p90: 0, p95: 0, p99: 0, limitFactor: 0, limitGuard: 0, sustain: 0 });
+const system = reactive({
+  guardProfile: 0,
+  guardMode: 0,
+  p90: 0,
+  p95: 0,
+  p99: 0,
+  limitFactor: 0,
+  limitGuard: 0,
+  sustain: 0
+});
 async function loadSystemDefaults() {
   const keys = {
+    guardProfile: 'analysis.guard_profile',
+    guardMode: 'analysis.guard_mode',
     p90: 'analysis.rec_p90_target_percent',
     p95: 'analysis.rec_p95_target_percent',
     p99: 'analysis.rec_p99_target_percent',
@@ -388,6 +399,10 @@ async function loadSystemDefaults() {
       const { data } = await fetchGetConfig(keys[name]);
       const value = Number(data?.config_value);
       // the percentages of the settings are shares; the sustain window is minutes
+      if (name === 'guardProfile' || name === 'guardMode') {
+        if (Number.isInteger(value)) system[name] = value;
+        return;
+      }
       if (Number.isFinite(value) && value > 0) system[name] = name === 'sustain' ? value : value / 100;
     })
   );
@@ -2023,7 +2038,12 @@ onMounted(() => {
               </template>
               <NSelect v-model:value="form.rec_caliber" :options="caliberOptions" />
             </NFormItem>
-            <ReplicaGuardSettings v-if="form.decision_source === 'rule'" v-model="form.rec_protection" />
+            <ReplicaGuardSettings
+              v-if="form.decision_source === 'rule'"
+              v-model="form.rec_protection"
+              :system-profile="system.guardProfile"
+              :system-mode="system.guardMode"
+            />
             <div class="live-note form-note">
               {{ t(`page.forecast.modules.caliberNote_${form.rec_caliber || 'MAX'}`) }}
             </div>

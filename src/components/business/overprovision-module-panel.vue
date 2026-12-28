@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import {
   NButton,
   NCheckbox,
@@ -25,6 +25,8 @@ import FormulaView from '@/components/common/formula-view.vue';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { allText, amountText, podsOf, shownAmount } from '@/utils/amount';
 import { CHART_GROUPS, chartGroups, resetChartGroups } from '@/utils/chart-groups';
+import { fetchReplicaAnalysis } from '@/service/api';
+import { planWindows, planComparison, planUsage } from '@/utils/replica-plan-guard';
 import type { Caliber } from '@/utils/config-basis';
 import { formatDateTime } from '@/utils/date';
 import { type FormulaLine, recommendationLines } from '@/utils/formula';
@@ -490,7 +492,8 @@ const caliber = ref<Caliber>('all');
 watch(
   () => [props.detail?.module_id, props.detail?.caliber],
   () => {
-    caliber.value = (props.detail?.caliber as Caliber) || 'all';
+    const basis = props.detail?.caliber;
+    caliber.value = basis === 'P90' || basis === 'P95' || basis === 'P99' ? basis : 'all';
   },
   { immediate: true }
 );
@@ -537,6 +540,90 @@ function openBasis(scheme: 'replicas' | 'config') {
 }
 const loadProfile = computed(() => (props.detail?.recommend ?? props.detail?.windows[0])?.load_profile ?? null);
 const replicaPlan = computed(() => (props.detail?.recommend ?? props.detail?.windows[0])?.replica_plan ?? null);
+const job = shallowRef<Awaited<ReturnType<typeof fetchReplicaAnalysis>>['data']>();
+const trial = shallowRef<Api.Rule.ReplicaGuard>();
+const busy = ref(false);
+const guardFailed = ref(false);
+let seq = 0;
+async function loadGuard(preview = false) {
+  const n = ++seq;
+  trial.value = undefined;
+  guardFailed.value = false;
+  if (!props.detail?.module_id) return;
+  busy.value = true;
+  try {
+    const { data } = await fetchReplicaAnalysis(props.detail?.module_id, preview);
+    if (n !== seq) return;
+    guardFailed.value = !data;
+    if (!data) return;
+    if (preview && data.guard) trial.value = data.guard;
+    else job.value = data;
+  } finally {
+    if (n === seq) busy.value = false;
+  }
+}
+watch(
+  () => props.detail?.module_id,
+  () => {
+    job.value = undefined;
+    loadGuard();
+  },
+  { immediate: true }
+);
+
+const gr = (key: string) => t(`page.rule.guard.${key}`);
+const evidence = computed(() => trial.value ?? (job.value ? job.value.guard : props.detail?.replica_guard));
+const windows = computed(() => planWindows(evidence.value));
+const selectedLong = computed(() => {
+  const plan = replicaPlan.value;
+  return caliber.value === 'all' ? plan : plan?.by_caliber?.[caliber.value];
+});
+const comparison = computed(() =>
+  selectedLong.value ? planComparison(selectedLong.value.needed, evidence.value, selectedLong.value.limits) : null
+);
+type Slot = ReturnType<typeof planWindows>[number];
+function slotLabel(slot: Slot) {
+  return slot.minutes ? slot.minutes + gr('mean') : gr('samplesLabel');
+}
+function slotCell(item: PlanRow, slot: Slot) {
+  const g = evidence.value;
+  if (!g || g.issue || item.key === 'round') return '—';
+  if (item.key === 'final') return slot.confirmed ? p('repCount', { n: slot.confirmed }) : '—';
+  const resource = item.row?.resource ?? (item.key === 'need-cpu' ? 'cpu' : 'memory');
+  const w = slot.rows.find(x => x.resource === resource);
+  if (!w || w.issue) return '—';
+  if (!item.row) return w.need ? p('repCount', { n: w.need }) : gr('noTrigger');
+  if (item.row.status === null) return '—';
+  const used = planUsage(w, g.current, props.basis === 'total');
+  if (used === null) return '—';
+  return resource === 'cpu' ? formatCores(used, 3) : formatBytes(used, 2);
+}
+function slotHint(slot: Slot, config: boolean) {
+  const lines = [gr(config ? 'usageHint' : 'needHint')];
+  for (const w of slot.rows) {
+    const name = w.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory');
+    if (w.issue) {
+      lines.push(name + ' · ' + gr(['request', 'coverage'].includes(w.issue) ? w.issue + 'Issue' : w.issue));
+      continue;
+    }
+    const amount = (v: number) => (w.resource === 'cpu' ? formatCores(v, 3) : formatBytes(v, 2));
+    lines.push(
+      name + ' · ' + gr('usage') + ' ' + amount(w.usage) + ' · ' + gr('samples') + ' ' + w.points + ' / ' + w.step + 's'
+    );
+    lines.push(
+      gr('request') +
+        ' ' +
+        amount(w.request) +
+        ' / ' +
+        w.target +
+        '%' +
+        (w.threshold ? ' · ' + gr('alarm') + ' ' + amount(w.threshold) : '')
+    );
+    if (w.recent?.length)
+      lines.push(t('page.rule.guard.rounds', { n: w.recent.length, total: evidence.value?.settings.confirm }));
+  }
+  return lines;
+}
 const basisAvailable = computed(() => Boolean(replicaPlan.value?.resources?.length));
 
 interface PlanRow {
@@ -1078,6 +1165,38 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
           <IconTooltip placement="top">
             <div class="help-pop">{{ p('caliberHelp') }}</div>
           </IconTooltip>
+          <template v-if="evidence">
+            <NTag size="small" :bordered="false">
+              {{
+                gr(
+                  trial
+                    ? 'trial'
+                    : evidence.settings.mode === 2
+                      ? 'apply'
+                      : evidence.settings.mode === 1
+                        ? 'shadow'
+                        : 'historyOnly'
+                )
+              }}
+            </NTag>
+            <span v-if="evidence.at" class="text-12px opacity-75">{{ formatDateTime(evidence.at * 1000) }}</span>
+            <NButton
+              v-if="evidence.settings.profile !== 1"
+              size="tiny"
+              secondary
+              :loading="busy"
+              @click="trial ? loadGuard() : loadGuard(true)"
+            >
+              {{ gr(trial ? 'backToJob' : 'trial') }}
+            </NButton>
+          </template>
+          <NButton size="tiny" quaternary :loading="busy" @click="loadGuard()">{{ gr('readJob') }}</NButton>
+          <span
+            v-if="guardFailed || job?.issue || (evidence?.issue && evidence.issue !== 'offState')"
+            class="text-12px opacity-75"
+          >
+            {{ gr(guardFailed ? 'readFailed' : job?.issue || evidence?.issue || 'waiting') }}
+          </span>
         </div>
 
         <!-- what both ways share: the resource class of the module at the basis chosen and the node pool recommended for it -->
@@ -1136,7 +1255,13 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               </span>
             </div>
             <div class="table-scroll">
-              <NTable size="small" :bordered="true" :single-line="false" class="rec plan text-12px">
+              <NTable
+                size="small"
+                :bordered="true"
+                :single-line="false"
+                class="rec plan text-12px"
+                :class="{ 'with-windows': windows.length }"
+              >
                 <thead>
                   <tr>
                     <th>
@@ -1149,7 +1274,15 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                     <th v-for="c in COLUMNS" :key="c" :class="{ sel: caliber === c }">
                       {{ c === 'all' ? p('caliberAllColumn') : p('colByPercentile', { c }) }}
                     </th>
-                    <th>{{ p('colAdjust') }}</th>
+                    <th v-for="slot in windows" :key="slot.minutes" class="window-cell">
+                      {{ slotLabel(slot) }}
+                      <IconTooltip>
+                        <div class="help-pop">
+                          <div v-for="(line, i) in slotHint(slot, way === 'config')" :key="i">{{ line }}</div>
+                        </div>
+                      </IconTooltip>
+                    </th>
+                    <th>{{ way === 'replicas' && windows.length ? gr('historyAdjust') : p('colAdjust') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1190,6 +1323,14 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                           {{ p('basisDecides') }}
                         </NTag>
                       </td>
+                      <td
+                        v-for="slot in windows"
+                        :key="slot.minutes"
+                        class="window-cell"
+                        :class="{ 'font-semibold': item.strong && slot.confirmed }"
+                      >
+                        {{ slotCell(item, slot) }}
+                      </td>
                       <td>
                         <span v-if="item.adjust.text !== '-'" class="inline-flex items-center gap-4px">
                           <NTag size="small" :bordered="false" :type="item.adjust.type">{{ item.adjust.text }}</NTag>
@@ -1207,7 +1348,44 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                 </tbody>
               </NTable>
             </div>
+            <div v-if="way === 'replicas' && evidence" class="flex flex-wrap items-center gap-12px text-12px">
+              <span v-if="comparison">
+                {{ gr('comparison') }} · {{ caliber === 'all' ? 'MAX' : caliber }} {{ selectedLong?.needed }} →
+                <b>{{ p('repCount', { n: comparison }) }}</b>
+              </span>
+              <span v-if="evidence.hold && !evidence.issue">
+                {{ gr(evidence.settings.mode === 1 ? 'previewHold' : 'hold') }}
+              </span>
+              <span v-if="job?.guard?.base">{{ gr('baseline') }} · {{ job.guard.caliber }} {{ job.guard.base }}</span>
+              <span v-if="job?.guard?.target">
+                {{ gr(job.guard.settings.mode === 1 ? 'preview' : 'target') }} {{ job.guard.target }}
+              </span>
+              <span v-if="job?.guard?.version">
+                {{ gr('published') }} #{{ job.guard.version }} · {{ job.guard.published }}
+              </span>
+              <span v-if="job?.execution">
+                {{ gr('action') }} {{ job.execution.current }} → {{ job.execution.desired }} ·
+                {{ t(`page.forecast.recommendations.result_${job.execution.result}`, job.execution.result) }}
+              </span>
+              <IconTooltip>
+                <div class="help-pop">
+                  <div>{{ gr('comparisonHelp') }}</div>
+                  <div v-if="trial">{{ gr('trialHint') }}</div>
+                  <div v-if="evidence.rule_at">{{ gr('baseAt') }} {{ formatDateTime(evidence.rule_at * 1000) }}</div>
+                  <div v-for="b in evidence.baseline" :key="b.resource + b.name">
+                    {{ b.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory') }} {{ b.name }} ·
+                    {{ gr('raw') }} {{ b.raw === undefined ? '—' : amountText(b.resource as Res, b.raw) }} →
+                    {{ amountText(b.resource as Res, b.usage) }}
+                    {{ b.sustain_minutes ? t('page.rule.guard.smoothing', { n: b.sustain_minutes }) : '' }}
+                  </div>
+                  <div v-if="job?.guard?.version && !job.execution">{{ gr('noAction') }}</div>
+                </div>
+              </IconTooltip>
+            </div>
             <template v-if="way === 'config'">
+              <span v-if="windows.length" class="text-12px opacity-75">
+                {{ gr(basis === 'total' ? 'observedTotal' : 'observedPod') }}
+              </span>
               <div v-for="line in shareLines" :key="line.key" class="text-12px opacity-75">{{ line.text }}</div>
               <div class="text-12px opacity-75">{{ p('percentileRule', { step: step || '-', period: recLabel }) }}</div>
             </template>
@@ -1345,6 +1523,12 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
 </template>
 
 <style scoped>
+.rec.with-windows {
+  min-width: 1040px;
+}
+.rec :deep(.window-cell) {
+  background: rgba(32, 160, 140, 0.055);
+}
 .plan-card {
   display: grid;
   align-content: start;

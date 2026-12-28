@@ -606,6 +606,27 @@ const local = {
     },
     rule: {
       guard: {
+        historyAdjust: 'Baseline change',
+        previewHold: 'Preview holds scale-in',
+        samplesLabel: 'Consecutive samples',
+        usageHint:
+          'Recent usage is for comparison. Per-Pod estimates divide total usage by the desired replica count at sampling time. These samples never change requests or limits.',
+        needHint:
+          'Resource rows show demand. The recommendation row shows confirmed extra floors only. Emergency checks use the minimum across consecutive samples.',
+        backToJob: 'Back to job',
+        comparison: 'Selected basis preview',
+        comparisonHelp:
+          'The selected baseline is compared with confirmed short and emergency demand, then bounded by scale-in protection and replica limits. Changing the selection does not publish a target.',
+        observedTotal: 'Recent columns show total observed usage for comparison.',
+        observedPod: 'Recent columns show estimated usage per Pod for comparison.',
+        profile: 'Replica calculation',
+        historyOnly: 'History only',
+        dualMax: 'Long/short MAX',
+        dualEmergency: 'Long/short MAX + emergency',
+        legacyProfile: 'Existing protection settings',
+        longOnlyHint: 'Uses the baseline only. The short job skips this module.',
+        profileHelp:
+          'Keep the selected long-term percentile. Dual MAX takes the higher replica demand from history and recent usage. Emergency mode also compares urgent demand. An initial dual selection starts in shadow unless a mode was already chosen.',
         smoothing: '{n} min smoothing',
         raw: 'Raw',
         rounds: 'Confirmed {n}/{total} rounds',
@@ -641,7 +662,7 @@ const local = {
         applyHint: 'Takes the maximum valid demand within bounds. Step, cooldown and ownership still apply.',
         compare:
           'Baseline {base}, short {short}, emergency {alarm}, scale-in floor {floor}, combined {target} replicas.',
-        memory: 'Do more replicas reduce memory use per replica?',
+        memory: 'Protection metrics',
         step: 'Sampling interval (s)',
         fast: 'Short window (min)',
         medium: 'Medium window (min)',
@@ -663,14 +684,14 @@ const local = {
         offOption: 'Off · Baseline only',
         shadowOption: 'Shadow · Preview only',
         applyOption: 'Apply · Adjust the target',
-        memoryNo: 'No or unsure · CPU only',
-        memoryYes: 'Yes · CPU and memory',
+        memoryNo: 'CPU only',
+        memoryYes: 'CPU and memory',
         inherit: 'Inherit',
         help: 'Only affects replica counts. Clear a field to inherit its system setting.',
         modeHelp:
           'Inherit uses the system setting.\nOff keeps the long-term recommendation.\nShadow shows the estimate only. If the baseline is 4 and protection suggests 6, the official target stays at 4.\nApply can raise the target to 6 or delay scale-in. Only Auto allows the Operator to scale, subject to limits, step size and cooldown.',
         memoryHelp:
-          'Compare memory per replica at similar total traffic. Choose Yes if sharing requests reduces memory per replica. Choose No or unsure if each replica loads a full model or cache and memory use barely changes. Only CPU then contributes to short-term and emergency protection. The baseline stays unchanged.',
+          'Include memory when sharing requests reduces memory use per Pod. Use CPU only for full caches or models copied to every Pod. The historical calculation stays unchanged.',
         stepHelp:
           'At 15 seconds you get four samples per minute. The job still runs once a minute by default. The interval must be at least the metric template step.',
         fastHelp: 'Defaults to the last 5 minutes of mean total usage. Windows must increase in length.',
@@ -726,7 +747,7 @@ const local = {
         baseAt: 'Baseline checked',
         recover: 'Recovery since',
         noBase: 'No valid baseline. Protection cannot act alone.',
-        mode: 'Replica protection mode'
+        mode: 'Run mode'
       },
       stepUse: 'Usage',
       stepTarget: 'Target utilization',

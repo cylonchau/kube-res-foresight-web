@@ -4,11 +4,15 @@ import { NInputNumber, NSelect } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 
+const props = defineProps<{ systemProfile: number; systemMode: number }>();
 const value = defineModel<string>({ required: true });
 const { t } = useI18n();
 const r = (key: string) => t(`page.rule.guard.${key}`);
 const settings = computed<Record<string, number>>(() => JSON.parse(value.value || '{}'));
+const profile = computed(() => settings.value.profile ?? props.systemProfile);
+const mode = computed(() => settings.value.mode ?? props.systemMode);
 const fields = [
+  { key: 'profile', min: 1, max: 3 },
   { key: 'mode', min: 0, max: 2 },
   { key: 'memory', min: 0, max: 1 },
   { key: 'step', min: 15, max: 60 },
@@ -25,13 +29,27 @@ const fields = [
   { key: 'stable', min: 1, max: 240 },
   { key: 'short', min: 0, max: 1 }
 ];
+const mainFields = computed(() =>
+  fields.slice(0, 3).filter(f => f.key === 'profile' || (profile.value !== 1 && (f.key === 'mode' || mode.value !== 0)))
+);
+const advancedFields = computed(() =>
+  fields.slice(3).filter(f => {
+    if (f.key === 'short') return profile.value === 0;
+    if (profile.value === 2 && ['cpu_alarm', 'memory_alarm', 'points'].includes(f.key)) return false;
+    return !(settings.value.memory === 0 && f.key.startsWith('memory_'));
+  })
+);
 function set(key: string, n: number | null) {
   const next = { ...settings.value };
+  // An explicit choice starts in shadow unless the module already has an explicit run mode.
+  if (key === 'profile' && (n === 2 || n === 3) && !next.mode) next.mode = 1;
   if (n === null) Reflect.deleteProperty(next, key);
   else next[key] = n;
   value.value = Object.keys(next).length ? JSON.stringify(next) : '';
 }
 function options(key: string) {
+  if (key === 'profile')
+    return ['historyOnly', 'dualMax', 'dualEmergency'].map((name, index) => ({ label: r(name), value: index + 1 }));
   if (key === 'step') return [15, 20, 30, 60].map(seconds => ({ label: String(seconds), value: seconds }));
   const choices: Record<string, string[]> = {
     mode: ['offOption', 'shadowOption', 'applyOption'],
@@ -49,7 +67,7 @@ function options(key: string) {
       <div class="max-w-300px">{{ r('help') }}</div>
     </IconTooltip>
     <div class="settings mt-8px">
-      <label v-for="field in fields.slice(0, 2)" :key="field.key">
+      <label v-for="field in mainFields" :key="field.key">
         {{ r(field.key) }}
         <IconTooltip>
           <div class="max-w-300px whitespace-pre-line leading-20px">{{ r(field.key + 'Help') }}</div>
@@ -63,10 +81,25 @@ function options(key: string) {
         />
       </label>
     </div>
-    <details v-if="settings.mode !== 0" class="mt-10px">
+    <p class="mt-10px text-13px leading-22px opacity-80">
+      {{
+        r(
+          profile === 1 || mode === 0
+            ? 'historyOnly'
+            : profile === 2
+              ? 'dualMax'
+              : profile === 3
+                ? 'dualEmergency'
+                : 'legacyProfile'
+        )
+      }}
+      ·
+      {{ r(profile === 1 || mode === 0 ? 'longOnlyHint' : mode === 1 ? 'shadowHint' : 'applyHint') }}
+    </p>
+    <details v-if="profile !== 1 && mode !== 0" class="mt-10px">
       <summary class="cursor-pointer">{{ r('advanced') }}</summary>
       <div class="settings mt-8px">
-        <label v-for="field in fields.slice(2)" :key="field.key">
+        <label v-for="field in advancedFields" :key="field.key">
           {{ r(field.key) }}
           <IconTooltip>
             <div class="max-w-300px whitespace-pre-line leading-20px">{{ r(field.key + 'Help') }}</div>

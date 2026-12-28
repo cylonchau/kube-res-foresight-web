@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { NButton, NCard, NDataTable, NInput, NInputNumber, NSelect } from 'naive-ui';
+import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { useI18n } from 'vue-i18n';
 import { useClusters } from '@/hooks/business/use-clusters';
 import { useOverprovisionListState } from '@/hooks/business/use-overprovision-list-state';
@@ -121,30 +122,39 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <div class="h-full overflow-y-auto">
-    <NCard :bordered="false" class="rounded-16px" :title="t('route.resource-analysis_resource-impact')">
-      <div class="flex flex-wrap items-center gap-16px">
+  <div class="impact-page">
+    <NCard :bordered="false" size="small" class="rounded-12px">
+      <div class="toolbar">
+        <strong>{{ t('route.resource-analysis_resource-impact') }}</strong>
+        <IconTooltip>
+          <div class="max-w-340px leading-22px">
+            {{ p('impactPodsHelp') }} {{ p('netHint') }} {{ p('impactEstSavingHelp') }}
+          </div>
+        </IconTooltip>
         <NSelect
           v-if="clusterOptions.length"
           v-model:value="cluster"
-          class="w-200px"
+          size="small"
+          class="w-165px"
           clearable
           :options="clusterOptions"
           :placeholder="t('page.forecast.modules.cluster')"
         />
-        <NSelect v-model:value="keep.days" class="w-150px" :options="dayOptions" />
+        <NSelect v-model:value="keep.days" size="small" class="w-120px" :options="dayOptions" />
         <NInputNumber
           v-model:value="keep.nodeMonthlyCost"
-          class="w-220px"
+          size="small"
+          class="w-180px"
           clearable
           :min="0"
           :precision="2"
           :show-button="false"
           :placeholder="p('impactHostCostPlaceholder')"
         />
-        <NButton :loading="!impact && !impactFailed" @click="loadImpact">{{ t('common.refresh') }}</NButton>
+        <NButton size="small" :loading="!impact && !impactFailed" @click="loadImpact">
+          {{ t('common.refresh') }}
+        </NButton>
       </div>
-      <p class="mt-16px opacity-75">{{ p('impactPodsHelp') }}</p>
       <div v-if="impactFailed" class="text-warning">{{ p('impactFailure') }}</div>
       <div class="summary">
         <div v-for="[label, value] in summary" :key="label">
@@ -152,44 +162,100 @@ const summary = computed(() => {
           <strong>{{ value }}</strong>
         </div>
       </div>
-      <p class="leading-22px opacity-75">{{ p('netHint') }} {{ p('impactEstSavingHelp') }}</p>
     </NCard>
-    <NCard :bordered="false" class="mt-16px rounded-16px" :title="p('changesDetail')">
-      <NInput v-model:value="keyword" class="mb-16px max-w-360px" clearable :placeholder="p('keyword')" />
+    <NCard
+      size="small"
+      :bordered="false"
+      class="min-h-0 rounded-12px"
+      :content-style="{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }"
+    >
+      <div class="toolbar mb-10px">
+        <strong class="mr-auto">{{ p('changesDetail') }} · {{ rows.length }}</strong>
+        <NInput v-model:value="keyword" size="small" class="max-w-260px" clearable :placeholder="p('keyword')" />
+      </div>
       <NDataTable
         :columns="columns"
         :data="rows"
         :row-key="(row: Row) => row.module_id"
         :loading="!impact && !impactFailed"
         :scroll-x="1302"
-        :pagination="{ pageSize: 15 }"
+        :pagination="false"
+        class="min-h-0 flex-1"
+        flex-height
+        virtual-scroll
+        size="small"
       />
     </NCard>
   </div>
 </template>
 
 <style scoped>
+.impact-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 22px 16px;
-  margin: 24px 0;
+  gap: 10px 16px;
+  margin-top: 12px;
   font-variant-numeric: tabular-nums;
 }
 .summary > div {
-  padding: 8px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 4px 10px;
   border-left: 3px solid rgba(115, 140, 170, 0.4);
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .summary strong {
-  display: block;
-  font-size: 22px;
-  line-height: 1.5;
-  margin-top: 6px;
+  font-size: 17px;
+  line-height: 1.3;
 }
 @media (max-width: 900px) {
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+  }
+  .summary strong {
+    font-size: 14px;
+  }
+}
+@media (max-height: 650px), (max-width: 560px) {
+  .summary {
+    grid-template-columns: repeat(4, minmax(112px, 1fr));
+    overflow-x: auto;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .toolbar > * {
+    flex-shrink: 0;
+  }
+  .summary > div {
+    padding: 1px 6px;
+  }
+  .summary strong {
+    font-size: 14px;
   }
 }
 </style>

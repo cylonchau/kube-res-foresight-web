@@ -27,6 +27,19 @@ function status(emergency: boolean) {
   <section v-if="guard" class="guard">
     <div class="flex flex-wrap items-center gap-8px">
       <strong>{{ r('title') }}</strong>
+      <span>
+        {{
+          r(
+            guard.settings.mode === 0
+              ? 'historyOnly'
+              : guard.settings.profile === 2
+                ? 'dualMax'
+                : guard.settings.profile === 3
+                  ? 'dualEmergency'
+                  : 'legacyProfile'
+          )
+        }}
+      </span>
       <NTag size="small" type="info" :bordered="false">{{ r(['off', 'shadow', 'apply'][guard.settings.mode]) }}</NTag>
       <NTag
         v-if="guard.hold && guard.settings.mode === 2 && !guard.issue"
@@ -36,7 +49,7 @@ function status(emergency: boolean) {
       >
         {{ r('hold') }}
       </NTag>
-      <span v-if="guard.issue">{{ why(guard.issue) }}</span>
+      <span v-if="guard.issue">{{ guard.settings.profile === 1 ? r('longOnlyHint') : why(guard.issue) }}</span>
       <span v-if="!guard.base">{{ r('noBase') }}</span>
     </div>
     <div class="numbers">

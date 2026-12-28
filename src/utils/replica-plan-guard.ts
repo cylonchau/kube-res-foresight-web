@@ -1,0 +1,26 @@
+/** A comparison in the chart only. The published job version remains authoritative. */
+type Guard = Api.Rule.ReplicaGuard;
+type WindowRow = NonNullable<Guard['windows']>[number];
+
+export function planWindows(guard?: Guard) {
+  if (!guard?.settings.mode || guard.issue === 'expired') return [];
+  const c = guard.settings;
+  const slots: number[] = c.short ? [c.fast, c.medium, c.slow] : [];
+  if (c.cpu_alarm || (c.memory && c.memory_alarm)) slots.push(0);
+  return slots.map(minutes => {
+    const rows = (guard.windows ?? []).filter(w => w.minutes === minutes);
+    return { minutes, rows, confirmed: Math.max(0, ...rows.filter(w => !w.issue).map(w => w.confirmed)) };
+  });
+}
+
+export function planComparison(base: number, guard: Guard | undefined, limits: { min: number; max: number }) {
+  if (!base || !guard?.settings.mode || guard.issue || !guard.at) return null;
+  const target = Math.max(base, guard.short, guard.emergency, guard.hold ? guard.current : 0, limits.min);
+  return limits.max > 0 ? Math.min(limits.max, target) : target;
+}
+
+/** Window samples are workload totals. Dividing by the slot replica count is an estimate, never a Pod spec. */
+export function planUsage(row: WindowRow | undefined, current: number, total: boolean) {
+  if (!row || row.issue || (!total && current <= 0)) return null;
+  return total ? row.usage : row.usage / current;
+}

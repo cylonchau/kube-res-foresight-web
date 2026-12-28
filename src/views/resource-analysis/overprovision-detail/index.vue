@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ReplicaAnalysisPanel from '@/components/business/replica-analysis-panel.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NCard, NSelect } from 'naive-ui';
 import { useRoute, useRouter } from 'vue-router';
@@ -203,7 +202,6 @@ onMounted(() => {
     </NCard>
 
     <div class="min-h-0 flex-1 overflow-y-auto">
-      <ReplicaAnalysisPanel v-if="moduleId" :module-id="moduleId" />
       <NCard :bordered="false" size="small" class="rounded-16px shadow-sm">
         <OverprovisionModulePanel
           :detail="detail"
