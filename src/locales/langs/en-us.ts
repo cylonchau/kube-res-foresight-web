@@ -1164,10 +1164,6 @@ const local = {
       jvmNoHeap: 'The heap used and the heap maximum were not read, so no score',
       panelLast: 'Last in range',
       panelPeak: 'Sample peak',
-      overviewModules: 'Matching modules',
-      overviewEnabled: 'Enabled modules',
-      overviewNamespaces: 'Namespaces',
-      overviewWorkloads: 'Workloads',
       listTitle: 'Modules',
       listHelp:
         'Pick a module to open its resource dashboard: the requests, the use, the OOM count and every metric are read from Prometheus as they are now. No forecast takes part and no money is counted. Choose the namespace and then the instance, or press "Analyse" here.',
@@ -1442,6 +1438,10 @@ const local = {
       colAdjustHelp:
         'The figure now against the recommended one, for one Pod: more is over-provisioned (can be given back), less is under-provisioned (to add); the share of the figure now is in brackets. Limits has the difference only, no status of its own.',
       recPeriod: 'Recommendation period {period} (does not follow the chart window)',
+      usageRatio: '{name} utilization',
+      heldWindow: 'Sustained usage window {n} min',
+      roundedDemand: 'Round the maximum up to at least one replica',
+      replicaBounds: 'Replica minimum {min} · maximum {max}',
       shareLine:
         '{name}: use as a share of Requests P90 {p90} · P95 {p95} · P99 {p99} (reasonable range P90 {r90}, P95 {r95}, P99 {r99})',
       adjOver: 'Over-provisioned {amount}',
@@ -2376,6 +2376,13 @@ const local = {
       outdated:
         'The newest recommendation was made with "{old}"; the module is now "{now}". The next cycle uses the new one.',
       degradedTitle: 'What fell back',
+      runLabel: 'Run mode',
+      autoPolicy: 'Automatic replica policy',
+      actionLabel: 'Latest action',
+      valueLabel: 'Effective value',
+      sourceLabel: 'Source',
+      stateLabel: 'Status',
+      decisionLabel: 'Decision source',
       colField: 'Figure',
       colReason: 'Reason',
       colCondition: 'Condition',
@@ -6510,12 +6517,17 @@ const local = {
       ldapEntry: 'LDAP settings'
     },
     task: {
+      guardUnknown: 'Short window settings unavailable',
+      guardWindows: 'One job · System windows {minutes} min · {mode}',
+      guardHelp:
+        'The schedule controls run frequency. One job evaluates all windows together. Modules may override the system defaults of 5, 15 and 30 minutes. The first can be changed to 3 minutes. Pending upgrade means the task definition is missing.',
       notInstalled: 'Not installed',
       upgradeHint: 'Run --upgrade',
       catalogHint:
         'Missing definitions show default schedules only. Run the platform upgrade before managing these tasks.',
       title: 'Task Definition Management',
       columns: {
+        taskLabel: 'Task label',
         taskType: 'Task Type',
         cronExpr: 'Cron Expression',
         lastRun: 'Last Run',

@@ -2,10 +2,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { copyValue, wantsCopy } from './copy-keys.ts';
 
-test('names, identifiers, settings and resource figures are copied; states, times and the operate column are not', () => {
-  for (const key of ['name', 'module', 'workload', 'request_uid', 'config_value', 'cpu', 'memory_request', 'replicas'])
+test('names, identifiers, settings are copied; states, times and the operate column are not', () => {
+  for (const key of ['name', 'module', 'workload', 'request_uid', 'config_value'])
     assert.equal(wantsCopy({ key }), true, key);
-  for (const key of ['status', 'enabled', 'created_at', 'actions', 'operate', 'reason', 'id'])
+  for (const key of [
+    'current',
+    'desired',
+    'replicas',
+    'memory_request',
+    'cpu',
+    'status',
+    'enabled',
+    'created_at',
+    'actions',
+    'operate',
+    'reason',
+    'id'
+  ])
     assert.equal(wantsCopy({ key }), false, key);
 });
 

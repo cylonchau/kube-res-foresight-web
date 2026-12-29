@@ -33,3 +33,9 @@ export function taskSearchTerms(kind: string) {
   if (kind === 'forecast.replica_guard') return '短期计算 短期保护 短期实时 紧急保护 双 MAX 双MAX';
   return '';
 }
+
+/** Match a complete window length, including when the system has changed its shortest window. */
+export function matchesTaskWindow(query: string, minutes?: number[]) {
+  const match = /^(\d+)\s*(?:分钟|min(?:utes?)?)$/i.exec(query.trim());
+  return Boolean(match && minutes?.includes(Number(match[1])));
+}

@@ -878,7 +878,7 @@ watch(
         <span v-if="metric" class="legend-metric">
           {{ t('page.forecast.compare.legendMetric', { name: metric.name }) }}
           <template v-if="per">· {{ t(`page.forecast.compare.per_${per}`) }}</template>
-          · {{ say('lastValues') }}
+          <small>{{ say('lastValues') }}</small>
         </span>
         <span v-for="group in legendGroups" :key="group.kind" class="legend-group" :data-legend-kind="group.kind">
           <span class="legend-kind">{{ t(`page.forecast.compare.kind_${group.kind}`) }}</span>
@@ -907,7 +907,7 @@ watch(
                 :stroke-dasharray="dashArray(item.kind, item.caliber)"
               />
             </svg>
-            {{ item.label }}
+            <span>{{ item.label }}</span>
             <strong v-if="item.last" class="tabular-nums">{{ item.last }}</strong>
           </button>
         </span>
@@ -970,11 +970,13 @@ watch(
 
 <style scoped>
 .chart-root {
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
 .chart-fill,
 .chart-full {
+  container-type: inline-size;
   height: 100%;
 }
 .chart-full {
@@ -1076,6 +1078,7 @@ watch(
   opacity: 0.7;
 }
 .chart-legend {
+  order: 1;
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;
@@ -1167,5 +1170,79 @@ watch(
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0.6;
+}
+
+.legend-metric small {
+  display: block;
+  color: var(--panel-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.chart-bar {
+  border-bottom: 1px solid var(--panel-edge);
+  height: auto;
+  padding-bottom: 9px;
+}
+@container (min-width: 900px) {
+  :is(.chart-fill, .chart-full) .chart-box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(258px, 25%, 332px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'tools tools' 'plot legend';
+    column-gap: 14px;
+  }
+  .chart-bar {
+    grid-area: tools;
+    min-width: 0;
+  }
+  .chart-plot {
+    grid-area: plot;
+    min-width: 0;
+  }
+  :is(.chart-fill, .chart-full) .chart-legend {
+    grid-area: legend;
+    display: block;
+    min-height: 0;
+    max-height: none;
+    padding: 0 10px 8px;
+    background: var(--panel-bg);
+    scrollbar-width: thin;
+    overflow-wrap: anywhere;
+  }
+  .legend-metric {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 -10px;
+    padding: 8px 10px;
+    background: var(--panel-inset);
+    border-bottom: 1px solid var(--panel-edge);
+  }
+  .legend-group {
+    display: grid;
+    gap: 0;
+  }
+  .legend-kind {
+    margin-top: 10px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .legend-item {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 4px 2px;
+    text-align: left;
+    border-bottom: 1px solid var(--panel-edge);
+    line-height: 18px;
+  }
+  .legend-item strong {
+    white-space: nowrap;
+  }
+  .legend-item:hover {
+    background: var(--panel-tint);
+    text-decoration: none;
+  }
 }
 </style>

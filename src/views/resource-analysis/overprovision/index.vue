@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
-import { NButton, NCard, NInput, NSelect, NTag } from 'naive-ui';
+import { NButton, NCard, NInput, NSelect, NTag, NCollapse, NCollapseItem } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
-import MetricStrip from '@/components/business/metric-strip.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import OverprovisionAiAdvice from '@/components/business/overprovision-ai-advice.vue';
 import { useClusters } from '@/hooks/business/use-clusters';
@@ -11,14 +10,12 @@ import { useOverprovisionListState } from '@/hooks/business/use-overprovision-li
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetForecastModules, fetchGetOverprovisionResources } from '@/service/api';
 import ResourceClassTag from '@/components/business/resource-class-tag.vue';
-import { moduleCounts } from '@/utils/dashboard-stats';
 import { helpTitle } from '@/utils/help-title';
 import { formatBytes, formatCores } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
 import { getAdaptivePageSize, getAdaptivePageSizes } from '@/utils/pagination';
 import { operateProps } from '@/utils/operate-button';
 import { reasonText } from '@/utils/reason';
-import AssistantEntry from '@/components/business/assistant-entry.vue';
 import { useAskAi } from '@/hooks/business/use-ask-ai';
 import { figureKind } from '@/utils/figure-why';
 import AiIcon from '@/components/custom/ai-icon.vue';
@@ -40,6 +37,7 @@ const keep = useOverprovisionListState();
 const { clusterOptions, multiple: multipleClusters, nameOf, labelOf, loadClusters } = useClusters();
 
 const modules = shallowRef<Api.Forecast.Module[]>([]);
+const expanded = ref<Array<string | number>>(['search']);
 const modulesLoading = ref(false);
 const resources = shallowRef<Map<number, Api.Overprovision.ModuleResources>>(new Map());
 const resourcesLoading = ref(false);
@@ -149,18 +147,6 @@ const listRows = computed(() => {
   );
 });
 
-// Counts follow the same filters as the table, before pagination.
-const overview = computed(() => {
-  const summary = moduleCounts(listRows.value);
-  const count = (n: number) => (modulesLoading.value ? '—' : n);
-  return [
-    [p('overviewModules'), count(summary.modules), 'mdi:cube-outline', 'primary'],
-    [p('overviewEnabled'), count(summary.enabled), 'mdi:check-circle-outline', 'teal'],
-    [p('overviewNamespaces'), count(summary.namespaces), 'mdi:folder-outline', 'blue'],
-    [p('overviewWorkloads'), count(summary.workloads), 'mdi:layers-outline', 'purple']
-  ] as const;
-});
-
 // the page and its size stay in the list state, so coming back from a module lands on the same page; a new search starts on the first page
 const pagination = reactive({
   page: keep.page,
@@ -178,6 +164,11 @@ const pagination = reactive({
     keep.page = 1;
   }
 });
+function resetFilters() {
+  Object.assign(keep, { cluster: null, namespace: null, workload: null, keyword: '', classCaliber: '' });
+  pagination.page = 1;
+  keep.page = 1;
+}
 watch(
   () => [keep.cluster, keep.namespace, keep.workload, keep.keyword],
   () => {
@@ -336,62 +327,71 @@ onMounted(() => {
 
 <template>
   <div class="h-full flex-col gap-10px overflow-hidden">
-    <NCard :bordered="false" size="small" class="rounded-16px shadow-sm">
-      <div class="filter-bar">
-        <NSelect
-          v-model:value="keep.cluster"
-          clearable
-          filterable
-          size="small"
-          class="w-180px"
-          data-cluster-filter
-          :placeholder="t('page.forecast.modules.cluster')"
-          :options="clusterOptions"
-        />
-        <NSelect
-          v-model:value="keep.namespace"
-          clearable
-          filterable
-          size="small"
-          class="w-180px"
-          :placeholder="p('namespace')"
-          :options="namespaceOptions"
-        />
-        <NSelect
-          v-model:value="keep.workload"
-          clearable
-          filterable
-          size="small"
-          class="w-200px"
-          :placeholder="t('page.forecast.modules.workload')"
-          :options="workloadOptions"
-        />
-        <span class="w-260px">
-          <NInput v-model:value="keep.keyword" clearable size="small" :placeholder="p('keyword')" />
-        </span>
-        <NSelect
-          v-model:value="keep.classCaliber"
-          size="small"
-          class="w-220px"
-          :consistent-menu-width="false"
-          :options="classOptions"
-        />
-        <div class="filter-actions">
-          <NTag v-if="resourcesError" size="small" :bordered="false" type="warning" :title="resourcesError">
-            {{ p('resourcesFailed') }}
-          </NTag>
-          <NTag v-else-if="resourcesPending" size="small" :bordered="false" type="info">
-            {{ p('resourcesPending', { n: resourcesPending }) }}
-          </NTag>
-          <NButton v-if="resourcesError || resourcesPending" size="small" secondary @click="loadResources">
-            {{ p('retry') }}
-          </NButton>
-          <AssistantEntry topic="resources" />
-        </div>
-      </div>
+    <NCard :bordered="false" size="small" class="list-search-card shrink-0 shadow-sm">
+      <NCollapse v-model:expanded-names="expanded" class="list-search-collapse">
+        <NCollapseItem name="search" :title="t('common.search')">
+          <template #header-extra>
+            <div v-if="expanded.includes('search')" class="flex items-center gap-8px" @click.stop>
+              <NButton size="small" @click="resetFilters">{{ t('common.reset') }}</NButton>
+              <NButton size="small" type="primary" :loading="modulesLoading" @click="reload">
+                {{ t('common.search') }}
+              </NButton>
+            </div>
+          </template>
+          <div class="filter-bar">
+            <NSelect
+              v-model:value="keep.cluster"
+              clearable
+              filterable
+              size="small"
+              class="w-180px"
+              data-cluster-filter
+              :placeholder="t('page.forecast.modules.cluster')"
+              :options="clusterOptions"
+            />
+            <NSelect
+              v-model:value="keep.namespace"
+              clearable
+              filterable
+              size="small"
+              class="w-180px"
+              :placeholder="p('namespace')"
+              :options="namespaceOptions"
+            />
+            <NSelect
+              v-model:value="keep.workload"
+              clearable
+              filterable
+              size="small"
+              class="w-200px"
+              :placeholder="t('page.forecast.modules.workload')"
+              :options="workloadOptions"
+            />
+            <span class="w-260px">
+              <NInput v-model:value="keep.keyword" clearable size="small" :placeholder="p('keyword')" />
+            </span>
+            <NSelect
+              v-model:value="keep.classCaliber"
+              size="small"
+              class="w-220px"
+              :consistent-menu-width="false"
+              :options="classOptions"
+            />
+            <div class="filter-actions">
+              <NTag v-if="resourcesError" size="small" :bordered="false" type="warning" :title="resourcesError">
+                {{ p('resourcesFailed') }}
+              </NTag>
+              <NTag v-else-if="resourcesPending" size="small" :bordered="false" type="info">
+                {{ p('resourcesPending', { n: resourcesPending }) }}
+              </NTag>
+              <NButton v-if="resourcesError || resourcesPending" size="small" secondary @click="loadResources">
+                {{ p('retry') }}
+              </NButton>
+            </div>
+          </div>
+        </NCollapseItem>
+      </NCollapse>
     </NCard>
-
-    <MetricStrip class="shrink-0" compact :items="overview" />
     <OverprovisionAiAdvice />
 
     <div class="min-h-0 flex-1 flex-col">

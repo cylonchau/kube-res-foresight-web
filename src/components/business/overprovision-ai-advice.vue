@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { NButton, NCard, NSpin, NTag } from 'naive-ui';
+import { NButton, NCard, NSpin, NTag, NCollapse, NCollapseItem } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { fetchAssistantStatus, fetchEnableAiAdvice, fetchGetAiAdvice, fetchRunAiAdvice } from '@/service/api';
@@ -23,7 +23,7 @@ const p = (key: string, named?: Record<string, unknown>) => t(`page.overprovisio
 const advice = ref<Api.Overprovision.AiAdvice | null>(null);
 const loading = ref(true);
 const unavailable = ref(false);
-const open = ref(false);
+
 const busy = ref(false);
 const ready = ref<boolean | undefined>(undefined);
 const problem = ref('');
@@ -104,54 +104,66 @@ onBeforeUnmount(stop);
 </script>
 
 <template>
-  <NCard v-if="!unavailable && !loading" :bordered="false" size="small" class="advice rounded-16px shadow-sm">
-    <div class="advice-head">
-      <span class="font-medium">{{ p('adviceTitle') }}</span>
-      <IconTooltip placement="top">
-        <div class="help-pop">{{ p('adviceHelp') }}</div>
-      </IconTooltip>
-      <NTag v-if="report" size="small" :bordered="false">
-        {{ p('adviceReportAt', { at: formatDateTime(report.finished_at || report.started_at) }) }}
-      </NTag>
-      <NTag v-if="running" size="small" :bordered="false" type="info">
-        <NSpin :size="12" class="mr-4px" />
-        {{ p('adviceRunning') }}
-      </NTag>
-      <NTag v-else-if="failed" size="small" :bordered="false" type="warning">{{ p('adviceFailed') }}</NTag>
-      <span v-if="advice?.task?.next_run_at" class="advice-note">
-        {{ p('adviceNext', { at: formatDateTime(advice.task.next_run_at) }) }}
-      </span>
-      <span class="advice-actions">
-        <NButton v-if="advice?.task" size="tiny" secondary :loading="busy" :disabled="running" @click="runNow">
-          {{ p('adviceRunNow') }}
-        </NButton>
-        <NButton
-          v-else
-          size="tiny"
-          type="primary"
-          secondary
-          :loading="busy"
-          :disabled="ready === false"
-          @click="enable"
-        >
-          {{ p('adviceEnable') }}
-        </NButton>
-        <NButton v-if="report" size="tiny" quaternary @click="open = !open">
-          {{ open ? p('adviceCollapse') : p('adviceExpand') }}
-        </NButton>
-      </span>
-    </div>
-    <div v-if="!advice?.task" class="advice-note">
-      {{ ready === false ? problem || p('adviceNotReady') : p('adviceNone') }}
-    </div>
-    <div v-else-if="failed" class="advice-fail">
-      {{
-        p('adviceLastFailed', { at: formatDateTime(advice.last?.started_at), reason: reasonText(advice.last?.error) })
-      }}
-      <template v-if="report">{{ p('adviceShowsBefore') }}</template>
-    </div>
-    <div v-else-if="!report && !running" class="advice-note">{{ p('adviceNoReport') }}</div>
-    <div v-if="report && open" class="advice-body" v-html="html"></div>
+  <NCard
+    v-if="!unavailable && !loading"
+    :bordered="false"
+    size="small"
+    class="advice list-search-card shrink-0 shadow-sm"
+  >
+    <NCollapse class="list-search-collapse">
+      <NCollapseItem name="advice">
+        <template #header>
+          <span class="inline-flex items-center gap-8px">
+            {{ p('adviceTitle') }}
+            <IconTooltip placement="top">
+              <div class="help-pop">{{ p('adviceHelp') }}</div>
+            </IconTooltip>
+            <NTag v-if="running || failed" size="small" :type="running ? 'info' : 'warning'">
+              <NSpin v-if="running" :size="12" class="mr-4px" />
+              {{ p(running ? 'adviceRunning' : 'adviceFailed') }}
+            </NTag>
+          </span>
+        </template>
+        <div class="advice-head">
+          <NTag v-if="report" size="small" :bordered="false">
+            {{ p('adviceReportAt', { at: formatDateTime(report.finished_at || report.started_at) }) }}
+          </NTag>
+          <span v-if="advice?.task?.next_run_at" class="advice-note">
+            {{ p('adviceNext', { at: formatDateTime(advice.task.next_run_at) }) }}
+          </span>
+          <span class="advice-actions">
+            <NButton v-if="advice?.task" size="small" secondary :loading="busy" :disabled="running" @click="runNow">
+              {{ p('adviceRunNow') }}
+            </NButton>
+            <NButton
+              v-else
+              size="small"
+              type="primary"
+              secondary
+              :loading="busy"
+              :disabled="ready === false"
+              @click="enable"
+            >
+              {{ p('adviceEnable') }}
+            </NButton>
+          </span>
+        </div>
+        <div v-if="!advice?.task" class="advice-note">
+          {{ ready === false ? problem || p('adviceNotReady') : p('adviceNone') }}
+        </div>
+        <div v-else-if="failed" class="advice-fail">
+          {{
+            p('adviceLastFailed', {
+              at: formatDateTime(advice.last?.started_at),
+              reason: reasonText(advice.last?.error)
+            })
+          }}
+          <template v-if="report">{{ p('adviceShowsBefore') }}</template>
+        </div>
+        <div v-else-if="!report && !running" class="advice-note">{{ p('adviceNoReport') }}</div>
+        <div v-if="report" class="advice-body" v-html="html"></div>
+      </NCollapseItem>
+    </NCollapse>
   </NCard>
 </template>
 

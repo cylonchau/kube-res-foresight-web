@@ -1120,10 +1120,6 @@ const local = {
       jvmNoHeap: '没有读到堆已用和堆上限，算不出评分',
       panelLast: '时段末值',
       panelPeak: '采样峰值',
-      overviewModules: '匹配模块',
-      overviewEnabled: '已启用模块',
-      overviewNamespaces: '命名空间',
-      overviewWorkloads: '工作负载',
       listTitle: '模块列表',
       listHelp:
         '选一个模块进入它的资源大盘：请求、使用量、OOM 数量和各项指标都是向 Prometheus 实时查的，不用预测，也不算金额。可以先选命名空间再选实例，也可以直接点这里的“分析”。',
@@ -1383,6 +1379,10 @@ const local = {
       colAdjustHelp:
         '当前值和推荐值的差，单位是单 Pod：多出来的是超配（可以回收），少了的是欠配（需要增加）；括号里是占当前值的比例。Limits 只写差，不单独判状态。',
       recPeriod: '推荐分析周期 {period}（不随图表窗口变化）',
+      usageRatio: '{name} 使用率',
+      heldWindow: '持续使用量窗口 {n} 分钟',
+      roundedDemand: '取最大值向上取整，至少 1 个副本',
+      replicaBounds: '副本下限 {min} · 上限 {max}',
       shareLine:
         '{name}：使用量占 Requests 的比例 P90 {p90} · P95 {p95} · P99 {p99}（合理区间 P90 {r90}、P95 {r95}、P99 {r99}）',
       adjOver: '超配 {amount}',
@@ -2255,6 +2255,13 @@ const local = {
       computed: '计算于 {at}，有效到 {until}',
       outdated: '最新推荐是按“{old}”算出的，模块现在是“{now}”：下一个计算周期按新方式计算。',
       degradedTitle: '降级明细',
+      runLabel: '运行模式',
+      autoPolicy: '自动调整副本数（策略）',
+      actionLabel: '最近执行动作',
+      valueLabel: '生效值',
+      sourceLabel: '计算来源',
+      stateLabel: '运行状态',
+      decisionLabel: '决策来源',
       colField: '项目',
       colReason: '原因',
       colCondition: '触发条件',
@@ -6170,11 +6177,16 @@ const local = {
       ldapEntry: 'LDAP 认证配置'
     },
     task: {
+      guardUnknown: '短期窗口配置暂不可用',
+      guardWindows: '同一作业 · 系统窗口 {minutes} 分钟 · {mode}',
+      guardHelp:
+        '调度周期决定作业多久运行一次。一次采样同时计算各短期窗口，模块可覆盖系统设置。默认 5、15、30 分钟。可将首个窗口改为 3 分钟。待升级表示尚未安装任务定义。',
       notInstalled: '待升级',
       upgradeHint: '需执行 --upgrade',
       catalogHint: '待升级的任务仅展示默认周期，尚未调度。执行平台 --upgrade 后可管理。',
       title: '任务策略定义',
       columns: {
+        taskLabel: '任务标签',
         taskType: '任务类型',
         cronExpr: 'Cron 表达式',
         lastRun: '上次运行',

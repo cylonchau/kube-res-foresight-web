@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, h, reactive, computed, watch } from 'vue';
-import { taskCatalog, taskName, taskOption, taskSearchTerms } from '@/utils/task-catalog';
+import { matchesTaskWindow, taskCatalog, taskName, taskOption, taskSearchTerms } from '@/utils/task-catalog';
 import StatusSelect from '@/components/business/status-select.vue';
 import HelpLabel from '@/components/common/help-label.vue';
 import { fetchGetTasks, fetchUpdateTask } from '@/service/api/system';
@@ -93,9 +93,13 @@ const rules = {
   cron_expr: { required: true, message: t('form.required'), trigger: 'blur' }
 };
 
-function taskTypeTagType(_type: string): 'info' {
-  return 'info';
-}
+const guardDefaults = ref<Api.System.TaskList['replica_windows']>();
+const guardSummary = computed(() => {
+  const cfg = guardDefaults.value;
+  if (!cfg) return t('page.task.guardUnknown');
+  const mode = !cfg.short || cfg.mode === 0 ? 'off' : cfg.mode === 1 ? 'shadow' : 'apply';
+  return t('page.task.guardWindows', { minutes: cfg.minutes.join(' / '), mode: t('page.rule.guard.' + mode) });
+});
 
 const columnMap: Record<string, any> = {
   id: {
@@ -105,19 +109,23 @@ const columnMap: Record<string, any> = {
     align: 'center',
     resizable: true
   },
-  task_type: {
-    title: t('page.task.columns.taskType'),
-    key: 'task_type',
-    width: 225,
-    align: 'center',
+  task_label: {
+    title: t('page.task.columns.taskLabel'),
+    key: 'task_label',
+    width: 210,
     resizable: true,
     render(row: Api.System.Task) {
       const name = taskName(row.task_type, locale.value);
-      return h('div', {}, [
-        h(NTag, { type: taskTypeTagType(row.task_type), bordered: false }, { default: () => name }),
-        name !== row.task_type ? h('div', { class: 'text-12px opacity-70' }, row.task_type) : null
-      ]);
+      return name === row.task_type ? '—' : h(NTag, { size: 'small', bordered: false, type: 'info' }, () => name);
     }
+  },
+  task_type: {
+    title: t('page.task.columns.taskType'),
+    key: 'task_type',
+    width: 215,
+    resizable: true,
+    copy: true,
+    render: (row: Api.System.Task) => h('code', { class: 'text-12px' }, row.task_type)
   },
   cron_expr: {
     title: t('page.task.columns.cronExpr'),
@@ -170,6 +178,7 @@ const columnMap: Record<string, any> = {
     resizable: true,
     ellipsis: { tooltip: true },
     render(row: any) {
+      if (row.task_type === 'forecast.replica_guard') return guardSummary.value;
       return taskText(row.description) || '-';
     }
   },
@@ -292,6 +301,7 @@ async function handleToggleTaskEnabled(row: Api.System.Task) {
 }
 
 const defaultColumnKeys = [
+  'task_label',
   'task_type',
   'cron_expr',
   'enabled',
@@ -312,9 +322,11 @@ const filteredTasks = computed(() => {
     if (enabledFilter === '1' && !task.enabled) return false;
     if (enabledFilter === '0' && task.enabled) return false;
     if (!kw) return true;
+    if (task.task_type === 'forecast.replica_guard' && matchesTaskWindow(kw, guardDefaults.value?.minutes)) return true;
     return [
       taskOption(task.task_type, locale.value),
       taskSearchTerms(task.task_type),
+      task.task_type === 'forecast.replica_guard' ? guardSummary.value : '',
       taskText(task.description),
       task.cron_expr,
       task.description,
@@ -365,6 +377,7 @@ async function loadTasks() {
       if (error || !data) return;
       rows.push(...data.list);
       if (!data.list.length || rows.length >= data.total) {
+        guardDefaults.value = data.replica_windows;
         tasks.value = taskCatalog(rows, data.defaults ?? []);
         break;
       }
@@ -490,6 +503,20 @@ onMounted(() => {
           :show-delete="false"
           @refresh="loadTasks"
         />
+        <div
+          v-if="filteredTasks.some(row => row.task_type === 'forecast.replica_guard')"
+          class="flex flex-wrap items-center gap-8px text-12px"
+        >
+          <HelpLabel :label="taskName('forecast.replica_guard', locale)" :help="t('page.task.guardHelp')" />
+          <span>{{ guardSummary }}</span>
+          <NTag
+            v-if="tasks.some(row => row.task_type === 'forecast.replica_guard' && row.catalogOnly)"
+            type="warning"
+            size="small"
+          >
+            {{ t('page.task.notInstalled') }}
+          </NTag>
+        </div>
         <div class="flex-1 overflow-hidden">
           <ExpandableDataTable
             v-model:columns="tableColumns"
@@ -500,7 +527,7 @@ onMounted(() => {
             :pagination="pagination"
             hide-synthetic-id
             :size="density"
-            :scroll-x="1400"
+            :scroll-x="1600"
             class="h-full"
             flex-height
             @update:columns="handleColumnUpdate"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue';
 import { NAlert, NButton, NDataTable, NTag, useMessage } from 'naive-ui';
+import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { useI18n } from 'vue-i18n';
 import { fetchUpdateForecastModule } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
@@ -150,11 +151,12 @@ const columns = computed(() => [
       // the Pod spec in force was kept: the recommendation is then not what the forecast needs, and says why
       if (row.held) {
         tags.push(
-          h(NTag, { size: 'tiny', bordered: false, type: 'info' }, () =>
+          h(IconTooltip, {}, () => [
             row.held === 'hold' && row.heldSince
               ? t('page.forecast.need.held_hold_since', { n: row.heldLimit ?? 0, since: formatDateTime(row.heldSince) })
-              : t(`page.forecast.need.held_${row.held}`, { n: row.heldLimit ?? 0 })
-          )
+              : t(`page.forecast.need.held_${row.held}`, { n: row.heldLimit ?? 0 }),
+            h('div', t('page.forecast.need.heldHelp'))
+          ])
         );
       }
       if (!tags.length) return rounded(row.kind, row.recommended);
@@ -236,9 +238,6 @@ async function apply(payload: Api.Forecast.ModulePayload) {
     <NDataTable size="small" :columns="columns" :data="rows" :row-key="(row: Row) => row.key" :scroll-x="780" />
     <div class="text-12px leading-20px opacity-70">
       {{ t(`page.forecast.need.help_${need.basis}`) }}
-    </div>
-    <div v-if="rows.some(row => row.held)" class="text-12px leading-20px opacity-70">
-      {{ t('page.forecast.need.heldHelp') }}
     </div>
 
     <!-- the replicas follow three different things; they are never shown as one number -->

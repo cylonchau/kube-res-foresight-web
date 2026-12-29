@@ -430,6 +430,20 @@ const shareLines = computed(() => {
         b ? `${formatDecimal(b.low * 100, 0)}%–${formatDecimal(b.high * 100, 0)}%` : '-';
       return {
         key: item.resource,
+        name: p('usageRatio', { name: resName(item.resource) }),
+        sustain: item.result.sustained ? item.result.sustain_minutes : 0,
+        values: (['p90', 'p95', 'p99'] as const).map(k => ({
+          label: k.toUpperCase(),
+          ratio: formatPercent(sh[k], 0),
+          equation:
+            k.toUpperCase() +
+            ' · ' +
+            amountText(item.resource, (item.result.sustained ?? item.result.usage)[k]) +
+            ' ÷ ' +
+            amountText(item.resource, item.result.request) +
+            ' (Requests) × 100% ≈ ' +
+            formatPercent(sh[k], 1)
+        })),
         text: p('shareLine', {
           name: resName(item.resource),
           p90: shareText(sh.p90),
@@ -635,17 +649,56 @@ const snapshotResources = computed(() => {
   if (!spec) return '';
   const cpu = (n?: number) => (n ? formatCores(n / 1000, 3) : p('unchangedSpec'));
   const memory = (n?: number) => (n ? formatBytes(n, 2) : p('unchangedSpec'));
-  return (
-    'Requests ' +
-    cpu(spec.cpu_milli) +
-    ' / ' +
-    memory(spec.memory_bytes) +
-    ' · Limits ' +
-    cpu(spec.cpu_limit_milli) +
-    ' / ' +
-    memory(spec.memory_limit_bytes)
-  );
+  return [
+    { name: resName('cpu'), request: cpu(spec.cpu_milli), limit: cpu(spec.cpu_limit_milli) },
+    { name: resName('memory'), request: memory(spec.memory_bytes), limit: memory(spec.memory_limit_bytes) }
+  ];
 });
+const targetLines = computed(() =>
+  Object.fromEntries(
+    COLUMNS.map(c => {
+      const plan = c === 'all' ? replicaPlan.value : replicaPlan.value?.by_caliber?.[c];
+      if (!plan?.needed || !plan.resources.length) return [c, []];
+      const lines: string[] = [];
+      for (const r of plan.resources) {
+        const res = r.resource as Res;
+        const amount = (n: number) => amountText(res, n);
+        const name = resName(res);
+        for (const part of r.parts ?? []) {
+          if (part.counted)
+            lines.push(
+              name +
+                ' ' +
+                part.name +
+                ' · ' +
+                amount(part.total) +
+                ' ÷ (' +
+                amount(r.request) +
+                ' × ' +
+                formatPercent(part.target, 1) +
+                ') ≈ ' +
+                formatDecimal(part.needed, 3)
+            );
+        }
+        if (r.limit_needed > 0) {
+          const peak = r.parts?.find(part => part.name === (c === 'all' ? 'P99' : c));
+          const threshold = props.detail?.params?.peak_near_limit;
+          const formula =
+            peak?.raw != null && threshold
+              ? amount(peak.raw) + ' ÷ (' + amount(r.limit) + ' × ' + formatPercent(threshold, 1) + ') ≈ '
+              : '';
+          lines.push(name + ' Limits · ' + formula + formatDecimal(r.limit_needed, 3));
+        }
+        lines.push(name + ' · ' + p('roundedDemand') + ' → ' + p('repCount', { n: r.needed }));
+      }
+      lines.push('max(' + plan.resources.map(r => resName(r.resource) + ' ' + r.needed).join(', ') + ') = ' + plan.raw);
+      if (plan.limits) lines.push(p('replicaBounds', { min: plan.limits.min || '—', max: plan.limits.max || '—' }));
+      for (const code of plan.reasons ?? []) if (code !== 'replicas_step') lines.push(p('reason_' + code));
+      lines.push(p('mergedTarget') + ' · ' + p('repCount', { n: plan.needed }));
+      return [c, lines];
+    })
+  )
+);
 const pace = computed(() =>
   readingUsage.value || basisMismatch.value || snapshotMismatch.value
     ? null
@@ -1508,6 +1561,11 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                         :class="{ sel: caliber === c, key: item.strong && caliber === c }"
                       >
                         {{ item.cells[c] }}
+                        <IconTooltip v-if="item.key === 'final' && targetLines[c]?.length">
+                          <div class="help-pop">
+                            <div v-for="(line, index) in targetLines[c]" :key="index">{{ line }}</div>
+                          </div>
+                        </IconTooltip>
                         <NTag
                           v-if="item.decides && (item.decides === c || (item.decides === 'all' && c === 'all'))"
                           size="tiny"
@@ -1603,15 +1661,46 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               </IconTooltip>
             </div>
             <template v-if="way === 'config'">
-              <div v-if="snapshotResources && job?.guard?.version" class="text-12px">
-                {{ p('snapshotSpec') }} #{{ job.guard.version }} · {{ snapshotResources }}
-                <div class="opacity-75">{{ p('snapshotPolicy') }}</div>
+              <div v-if="snapshotResources" class="usage-summary">
+                <strong>
+                  {{ p('snapshotSpec') }}
+                  <template v-if="job?.guard?.version">#{{ job.guard.version }}</template>
+                  <IconTooltip :desc="p('snapshotPolicy')" />
+                </strong>
+                <span v-for="row in snapshotResources" :key="row.name">
+                  {{ row.name }} · Requests
+                  <b>{{ row.request }}</b>
+                  · Limits
+                  <b>{{ row.limit }}</b>
+                </span>
               </div>
-              <span v-if="recent" class="text-12px opacity-75">
-                {{ gr(basis === 'total' ? 'observedTotal' : 'observedPod') }}
-              </span>
-              <div v-for="line in shareLines" :key="line.key" class="text-12px opacity-75">{{ line.text }}</div>
-              <div class="text-12px opacity-75">{{ p('percentileRule', { step: step || '-', period: recLabel }) }}</div>
+              <div class="usage-summary">
+                <strong>
+                  {{ recent ? gr(basis === 'total' ? 'observedTotal' : 'observedPod') : recLabel }}
+                  <IconTooltip>
+                    <div class="help-pop">{{ p('percentileRule', { step: step || '-', period: recLabel }) }}</div>
+                  </IconTooltip>
+                </strong>
+                <span v-for="line in shareLines" :key="line.key">
+                  {{ line.name }}
+                  <IconTooltip>
+                    <div class="help-pop">
+                      <div v-if="line.sustain">{{ p('heldWindow', { n: line.sustain }) }}</div>
+                      <div v-for="v in line.values" :key="v.label">{{ v.equation }}</div>
+                      <div>{{ line.text }}</div>
+                    </div>
+                  </IconTooltip>
+                  <span
+                    v-for="v in line.values"
+                    :key="v.label"
+                    class="usage-ratio"
+                    :class="{ selected: caliber === v.label }"
+                  >
+                    {{ v.label }}
+                    <b>{{ v.ratio }}</b>
+                  </span>
+                </span>
+              </div>
             </template>
           </div>
         </template>
@@ -1753,6 +1842,31 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
 </template>
 
 <style scoped>
+.usage-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 0;
+}
+.usage-summary > span {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.usage-ratio {
+  padding: 2px 4px;
+  background: var(--panel-inset);
+  border-radius: 4px;
+}
+.usage-ratio.selected {
+  color: var(--panel-accent);
+  font-weight: 600;
+}
+
 .rec.with-windows {
   min-width: 1040px;
 }

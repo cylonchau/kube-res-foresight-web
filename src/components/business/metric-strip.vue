@@ -8,12 +8,11 @@ defineProps<{
       tone: 'primary' | 'blue' | 'teal' | 'amber' | 'purple'
     ]
   >;
-  compact?: boolean;
 }>();
 </script>
 
 <template>
-  <dl class="metric-strip" :class="{ 'is-compact': compact }">
+  <dl class="metric-strip">
     <div v-for="[label, value, icon, tone] in items" :key="label" :data-tone="tone">
       <dt>
         <SvgIcon :icon="icon" aria-hidden="true" />
@@ -81,37 +80,14 @@ dd {
   color: var(--panel-ink);
   line-height: 1.3;
 }
-.is-compact {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.is-compact > div {
-  flex-direction: row;
-  align-items: center;
-  padding: 9px 14px;
-}
 @media (max-width: 920px) {
-  .metric-strip,
-  .is-compact {
+  .metric-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
   .metric-strip > div {
     padding: 8px 10px;
     gap: 4px;
-  }
-}
-@media (max-height: 680px), (max-width: 520px) {
-  .is-compact {
-    display: flex;
-    overflow-x: auto;
-  }
-  .is-compact > div {
-    flex: none;
-    gap: 8px;
-    padding: 5px 9px;
-  }
-  .is-compact dd {
-    font-size: 15px;
   }
 }
 </style>

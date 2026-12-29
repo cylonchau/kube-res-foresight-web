@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SpecVersion from '@/components/business/spec-version.vue';
 import { computed, h, ref, watch } from 'vue';
 import { NButton, NDataTable, NDescriptions, NDescriptionsItem, NModal, NTag } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
@@ -210,7 +211,7 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
             {{ detail.algorithm ? `${detail.algorithm} (${detail.score.toFixed(2)})` : '-' }}
           </NDescriptionsItem>
           <NDescriptionsItem :label="t('page.forecast.recommendations.specVersion')">
-            {{ t('page.forecast.recommendations.specVersionTag', { version: detail.resource_version || 1 }) }}
+            <SpecVersion :version="detail.resource_version" :held="detail.resource_held" />
           </NDescriptionsItem>
         </NDescriptions>
       </section>

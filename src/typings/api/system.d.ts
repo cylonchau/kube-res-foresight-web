@@ -211,6 +211,7 @@ declare namespace Api {
 
     /** task list */
     interface TaskList {
+      replica_windows?: { minutes: number[]; mode: number; short: boolean } | null;
       defaults?: Task[];
       list: Task[];
       total: number;

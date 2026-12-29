@@ -1,5 +1,5 @@
 /**
- * The columns of a list whose value is worth copying: names, identifiers, settings and the figures of a resource. The shared list table gives their cells a copy icon; a column may say
+ * The columns of a list whose value is worth copying: names, identifiers and reusable settings. The shared list table gives their cells a copy icon; a column may say
  * `copy: true` or `copy: false` itself.
  */
 export const COPY_KEYS: ReadonlySet<string> = new Set([
@@ -47,27 +47,7 @@ export const COPY_KEYS: ReadonlySet<string> = new Set([
   'params',
   'spec',
   'fe_route',
-  'fe_component',
-  'cpu',
-  'memory',
-  'gpu',
-  'replicas',
-  'cpu_milli',
-  'memory_bytes',
-  'recommended_cpu',
-  'recommended_memory',
-  'cpu_request',
-  'cpu_limit',
-  'memory_request',
-  'memory_limit',
-  'requests',
-  'limits',
-  'current',
-  'desired',
-  'recommended',
-  'original',
-  'hpa_replicas',
-  'hpa_bounds'
+  'fe_component'
 ]);
 
 export function wantsCopy(column: { key?: string | number; type?: string; copy?: boolean }) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SpecVersion from '@/components/business/spec-version.vue';
 import { computed, h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NFormItemGi, NModal, NSelect, NSpace, NTag } from 'naive-ui';
 import { useRoute } from 'vue-router';
@@ -309,17 +310,11 @@ const columnMap: Record<string, any> = {
   spec: {
     title: () => helpTitle(t('page.forecast.recommendations.specVersion'), t('page.forecast.recommendations.help')),
     key: 'spec',
-    width: 150,
+    width: 125,
     align: 'center',
+    copy: false,
     render: (row: Api.Forecast.Recommendation) =>
-      h(NSpace, { size: 4, justify: 'center', wrap: false }, () => [
-        h(NTag, { size: 'small', bordered: false, type: 'info' }, () =>
-          t('page.forecast.recommendations.specVersionTag', { version: row.resource_version || 1 })
-        ),
-        row.resource_held
-          ? h(NTag, { size: 'small', bordered: false }, () => t('page.forecast.recommendations.specHeld'))
-          : null
-      ])
+      h(SpecVersion, { version: row.resource_version, held: row.resource_held })
   },
   gpu: {
     title: 'GPU',

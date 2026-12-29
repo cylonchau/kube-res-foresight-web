@@ -36,6 +36,7 @@ const search = reactive({
   range: lastHours(24 * 7) as [number, number] | null
 });
 const { moduleOptions, moduleName, loadModules, cluster, clusterOptions } = useForecastModules({
+  plainNames: true,
   get: () => search.moduleId,
   set: id => (search.moduleId = id)
 });

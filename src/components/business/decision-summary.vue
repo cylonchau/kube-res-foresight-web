@@ -80,11 +80,12 @@ const cards = computed(() =>
     if (field.clamped) flags.push({ text: t('page.forecast.explain.clamped'), type: 'warning' });
     if (field.floored) flags.push({ text: t('page.forecast.explain.floored'), type: 'error' });
     if (field.floor_capped) flags.push({ text: t('page.forecast.explain.floorCapped'), type: 'error' });
-    if (need?.held) flags.push({ text: t('page.forecast.recommendations.specHeld'), type: 'info' });
+
     return [
       {
         resource,
         source: sourceWord(field.source, Boolean(code)),
+        held: need?.held,
         flags,
         current: current > 0 ? amount(resource, current) : '-',
         decided: field.set
@@ -210,6 +211,7 @@ const currentFrom = computed(() => {
           <NTag size="small" :bordered="false" :type="sourceType(card.source)">
             {{ t(`page.forecast.recommendations.source_${card.source}`, card.source) }}
           </NTag>
+          <IconTooltip v-if="card.held">{{ t('page.forecast.need.heldHelp') }}</IconTooltip>
           <NTag v-for="flag in card.flags" :key="flag.text" size="small" :bordered="false" :type="flag.type">
             {{ flag.text }}
           </NTag>

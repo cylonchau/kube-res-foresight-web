@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SpecVersion from '@/components/business/spec-version.vue';
 import ReplicaGuardView from '@/components/business/replica-guard-view.vue';
 import { computed, h } from 'vue';
 import { NAlert, NDataTable, NEmpty, NTag } from 'naive-ui';
@@ -377,16 +378,7 @@ const specColumns = computed(() => [
     render: (row: { name: string }) => t(`page.forecast.explain.field_${row.name}`)
   },
   { title: t('page.forecast.explain.specComputed'), key: 'computed', width: 130 },
-  { title: t('page.forecast.explain.specPinned'), key: 'pinned', width: 130 },
-  {
-    title: t('page.forecast.explain.state'),
-    key: 'kept',
-    width: 130,
-    render: (row: { kept: boolean }) =>
-      h(NTag, { size: 'small', bordered: false, type: row.kept ? 'info' : 'success' }, () =>
-        t(row.kept ? 'page.forecast.recommendations.specHeld' : 'page.forecast.recommendations.specChanged')
-      )
-  }
+  { title: t('page.forecast.explain.specPinned'), key: 'pinned', width: 130 }
 ]);
 
 // ---- the fixed periods of the module and whether they decided, and the metrics the figures are calculated from
@@ -495,25 +487,21 @@ const sourceColumns = computed(() => [
     <div v-if="parsed.resource_spec" class="flex flex-col gap-6px">
       <div class="flex flex-wrap items-center gap-8px text-13px">
         <span class="font-medium">{{ t('page.forecast.explain.spec') }}</span>
-        <NTag size="small" :bordered="false" type="info">
-          {{ t('page.forecast.explain.specVersion', { version: parsed.resource_spec.version }) }}
-        </NTag>
-        <NTag v-if="parsed.resource_spec.held" size="small" :bordered="false" type="default">
-          {{ t('page.forecast.recommendations.specHeld') }}
-        </NTag>
+        <SpecVersion
+          :version="parsed.resource_spec.version"
+          :held="parsed.resource_spec.held"
+          :help="
+            t('page.forecast.explain.specHelp', {
+              percent: parsed.resource_spec.change_percent,
+              hours: parsed.resource_spec.hold_hours
+            })
+          "
+        />
         <span v-if="parsed.resource_spec.changed_at" class="opacity-70">
           {{ t('page.forecast.explain.specChangedAt', { time: when(parsed.resource_spec.changed_at) }) }}
         </span>
       </div>
       <NDataTable size="small" :columns="specColumns" :data="specRows" :row-key="(row: any) => row.name" />
-      <div class="text-12px leading-20px opacity-70">
-        {{
-          t('page.forecast.explain.specHelp', {
-            percent: parsed.resource_spec.change_percent,
-            hours: parsed.resource_spec.hold_hours
-          })
-        }}
-      </div>
     </div>
 
     <div v-if="parsed.node_pool" class="flex flex-col gap-4px">

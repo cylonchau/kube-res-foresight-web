@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import IconTooltip from '@/components/common/icon-tooltip.vue';
+import { sourceWord } from '@/utils/source-tag';
 import AssistantEntry from '@/components/business/assistant-entry.vue';
 import { computed, ref, watch } from 'vue';
 import { NAlert, NModal, NSpin, NTable, NTag } from 'naive-ui';
@@ -16,6 +18,7 @@ import {
   resourceFormula,
   degradedRows,
   inForce,
+  fieldValue,
   protectionLine,
   replicasLine,
   stateBasis
@@ -62,6 +65,8 @@ const written = computed(() => {
         key: f.field,
         name: w.say(`field_${f.field}`),
         value: inForce(f, w.say),
+        amount: f.set ? fieldValue(f.field, f.value, w.say, f.source) : w.say('keptOriginal'),
+        origin: f.set ? w.say('from_' + sourceWord(f.source, Boolean(f.code))) : '—',
         formula: resourceFormula(r, f.field, w)
       }))
   };
@@ -167,23 +172,49 @@ watch(
       <div class="max-h-70vh min-h-200px flex-col gap-14px overflow-y-auto pr-4px text-13px leading-22px">
         <template v-if="report && written">
           <section class="flex-col gap-6px">
-            <div class="flex flex-wrap items-center gap-8px">
-              <NTag :bordered="false" size="small" :type="MODULE_STATE_TYPE[report.state]">
-                {{ t(`page.moduleState.state_${report.state}`) }}
-              </NTag>
-              <NTag :bordered="false" size="small" type="info">
-                {{ t(`page.forecast.modules.decision_${decision}`) }}
-              </NTag>
-              <NTag :bordered="false" size="small">{{ t(`page.forecast.modules.mode_${report.run_mode}`) }}</NTag>
-              <span v-if="report.recommendation" class="opacity-70">
-                {{
-                  t('page.moduleState.computed', {
-                    at: formatDateTime(report.recommendation.computed_at),
-                    until: formatDateTime(report.recommendation.valid_until)
-                  })
-                }}
-              </span>
+            <div class="state-grid">
+              <div>
+                <span>{{ words.say('stateLabel') }}</span>
+                <NTag :bordered="false" size="small" :type="MODULE_STATE_TYPE[report.state]">
+                  {{ words.say('state_' + report.state) }}
+                </NTag>
+              </div>
+              <div>
+                <span>
+                  {{ words.say('runLabel') }}
+                  <IconTooltip :desc="words.say('effect_' + report.run_mode)" />
+                </span>
+                <b>{{ words.say('runMode_' + report.run_mode) }}</b>
+              </div>
+              <div>
+                <span>{{ words.say('decisionLabel') }}</span>
+                <b>{{ t(`page.forecast.modules.decision_${decision}`) }}</b>
+              </div>
+              <div v-if="report.replicas.applies">
+                <span>{{ words.say('autoPolicy') }}</span>
+                <b>{{ t(report.run_mode === 'auto' ? 'common.enabled' : 'common.disabled') }}</b>
+              </div>
+              <div>
+                <span>{{ words.say('actionLabel') }}</span>
+                <b>
+                  {{
+                    report.operator
+                      ? locale === 'zh-CN'
+                        ? scalingActionText(report.operator.action)
+                        : report.operator.action
+                      : '—'
+                  }}
+                </b>
+              </div>
             </div>
+            <span v-if="report.recommendation" class="opacity-70">
+              {{
+                t('page.moduleState.computed', {
+                  at: formatDateTime(report.recommendation.computed_at),
+                  until: formatDateTime(report.recommendation.valid_until)
+                })
+              }}
+            </span>
             <div>{{ written.why }}</div>
             <NAlert v-if="report.operator_offline" type="warning" :show-icon="false">
               {{
@@ -352,9 +383,16 @@ watch(
             <div v-if="written.protection" class="opacity-75">
               {{ t('page.moduleState.protection', { line: written.protection }) }}
             </div>
-            <div class="opacity-75">{{ t(`page.moduleState.effect_${report.run_mode}`) }}</div>
-            <div v-if="report.replicas.applies" data-operator-state>
-              {{ operatorLine }}
+            <div v-if="report.replicas.applies" class="flex flex-wrap items-center gap-10px" data-operator-state>
+              <template v-if="report.operator && report.run_mode === 'auto'">
+                <span>Operator · {{ formatDateTime(report.operator.created_at) }}</span>
+                <b>{{ report.operator.current }} → {{ report.operator.desired }}</b>
+                <NTag size="small" :bordered="false">{{ resultText(report.operator.result) }}</NTag>
+                <IconTooltip>
+                  <div class="max-w-420px">{{ operatorLine }}</div>
+                </IconTooltip>
+              </template>
+              <span v-else>{{ operatorLine }}</span>
               <AskField
                 topic="state"
                 kind="runtime"
@@ -369,22 +407,41 @@ watch(
 
           <section class="flex-col gap-6px">
             <div class="sec-title">{{ t('page.moduleState.resourcesTitle') }}</div>
-            <div v-for="row in written.resources" :key="row.key">
-              <span class="inline-flex items-center gap-6px">
-                {{ row.name }}{{ t('page.moduleState.colon') }}{{ row.value }}
-                <AskField
-                  topic="state"
-                  :module-id="moduleId"
-                  :module-name="report?.name"
-                  kind="metric"
-                  variant="resource"
-                  :label="row.name"
-                  :value="row.value"
-                  :context="[row.formula]"
-                />
-              </span>
-              <div v-if="row.formula" class="font-mono text-12px opacity-75">{{ row.formula }}</div>
-            </div>
+            <NTable size="small">
+              <thead>
+                <tr>
+                  <th>{{ words.say('colField') }}</th>
+                  <th>{{ words.say('valueLabel') }}</th>
+                  <th>{{ words.say('sourceLabel') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in written.resources" :key="row.key">
+                  <td>
+                    {{ row.name }}
+                    <AskField
+                      topic="state"
+                      :module-id="moduleId"
+                      :module-name="report?.name"
+                      kind="metric"
+                      variant="resource"
+                      :label="row.name"
+                      :value="row.value"
+                      :context="[row.formula]"
+                    />
+                  </td>
+                  <td>
+                    <b>{{ row.amount }}</b>
+                  </td>
+                  <td>
+                    <NTag size="small" :bordered="false">{{ row.origin }}</NTag>
+                    <IconTooltip v-if="row.formula">
+                      <div class="max-w-460px whitespace-pre-wrap font-mono">{{ row.formula }}</div>
+                    </IconTooltip>
+                  </td>
+                </tr>
+              </tbody>
+            </NTable>
             <ResourceClassTag :value="report.class" explain />
           </section>
         </template>
@@ -394,6 +451,31 @@ watch(
 </template>
 
 <style scoped>
+section {
+  font-variant-numeric: tabular-nums;
+}
+section + section {
+  border-top: 1px solid var(--panel-edge);
+  padding-top: 12px;
+}
+.state-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  background: var(--panel-inset);
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-edge);
+}
+.state-grid > div {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+.state-grid > div > span:first-child {
+  color: var(--panel-muted);
+  font-size: 12px;
+}
 .sec-title {
   font-weight: 600;
 }

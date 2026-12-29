@@ -10,6 +10,7 @@ import { decisionModeOf } from '@/utils/decision-mode';
  * in the cluster chosen is let go.
  */
 export function useForecastModules(selected?: {
+  plainNames?: boolean;
   get: () => number | null | undefined;
   set: (id: number | null) => void;
 }) {
@@ -21,13 +22,13 @@ export function useForecastModules(selected?: {
   const visible = computed(() =>
     cluster.value ? modules.value.filter(item => nameOf(item.cluster) === cluster.value) : modules.value
   );
-  const moduleOptions = computed(() =>
-    visible.value.map(item => ({ label: labelOf(item.name, item.cluster), value: item.id }))
-  );
+  const displayName = (item: Api.Forecast.Module) =>
+    selected?.plainNames ? item.name : labelOf(item.name, item.cluster);
+  const moduleOptions = computed(() => visible.value.map(item => ({ label: displayName(item), value: item.id })));
 
   const moduleName = (id: number) => {
     const found = modules.value.find(item => item.id === id);
-    return found ? labelOf(found.name, found.cluster) : String(id);
+    return found ? displayName(found) : String(id);
   };
   /** the ids of the modules of the cluster chosen; undefined when no cluster is chosen (nothing to narrow by) */
   const clusterModuleIds = computed(() => (cluster.value ? visible.value.map(item => item.id) : undefined));
