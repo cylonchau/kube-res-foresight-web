@@ -308,7 +308,7 @@ onMounted(() => {
 <template>
   <div class="home h-full flex-col gap-12px overflow-y-auto">
     <!-- the window of the figures: a day, a week or a month; no search to fill in -->
-    <div class="flex flex-wrap items-center justify-between gap-8px">
+    <div class="home-tools flex items-center justify-between gap-8px">
       <div class="text-12px opacity-65">{{ p('updatedAt', { at: updatedAt }) }}</div>
       <div class="flex items-center gap-8px">
         <NRadioGroup v-model:value="hours" size="small" data-home-window>
@@ -322,7 +322,7 @@ onMounted(() => {
 
     <NSpin :show="loading" content-class="home-spin">
       <!-- the four figures that say how the platform is doing -->
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-12px">
+      <div class="home-stats">
         <NCard :bordered="false" size="small" class="stat rounded-16px shadow-sm" data-home-card="modules">
           <div class="stat-head">
             <span class="stat-icon" style="--tone: 42, 120, 214"><SvgIcon icon="mdi:cube-outline" /></span>
@@ -591,9 +591,32 @@ onMounted(() => {
   font-weight: 400;
   opacity: 0.55;
 }
+.home-tools,
+.home-stats {
+  overflow-x: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+}
+.home-tools > * {
+  flex-shrink: 0;
+}
+.home-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(226px, 1fr));
+  gap: 10px;
+}
+.home-stats .stat {
+  min-width: 0;
+}
+.home-stats :deep(.n-card__content) {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 12px;
+}
 .stat-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
   min-height: 24px;
   margin-top: 6px;

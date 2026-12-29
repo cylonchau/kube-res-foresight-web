@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SnapshotBasis from '@/components/business/snapshot-basis.vue';
 import { computed, ref, watch } from 'vue';
 import { NModal, NSpin } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
@@ -24,17 +25,21 @@ const loading = ref(false);
 const result = ref<Api.Forecast.ModuleNeed | null>(null);
 const failed = ref('');
 
+let loadSeq = 0;
 async function load() {
-  if (!props.moduleId) return;
+  const id = props.moduleId;
+  const seq = ++loadSeq;
+  if (!id) return;
   loading.value = true;
   result.value = null;
   failed.value = '';
   try {
-    const { data, error } = await fetchModuleNeed(props.moduleId);
+    const { data, error } = await fetchModuleNeed(id);
+    if (seq !== loadSeq) return;
     if (error || !data) failed.value = t('page.forecast.need.failed');
     else result.value = data;
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
@@ -65,9 +70,15 @@ watch(() => props.moduleId, load);
     @update:show="value => !value && emit('close')"
   >
     <NSpin :show="loading">
-      <div class="min-h-160px flex flex-col gap-10px">
+      <div class="max-h-70vh overflow-auto min-h-160px flex flex-col gap-10px">
         <div v-if="failed" class="text-13px">{{ failed }}</div>
         <template v-if="result">
+          <SnapshotBasis
+            :version="result.version"
+            :label="result.version_label"
+            :need="result.need"
+            :guard="result.replica_guard"
+          />
           <div v-if="notes.length" class="flex flex-col gap-2px text-13px opacity-80">
             <span v-for="note in notes" :key="note.text">
               {{ note.fields }}{{ t('page.moduleState.colon') }}{{ note.text }}
@@ -75,7 +86,6 @@ watch(() => props.moduleId, load);
           </div>
           <NeedCompare :need="result.need" :module-id="moduleId ?? undefined" @applied="applied" />
         </template>
-        <div class="text-12px leading-20px opacity-70">{{ t('page.forecast.need.estimateHelp') }}</div>
       </div>
     </NSpin>
   </NModal>

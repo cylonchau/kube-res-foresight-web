@@ -241,7 +241,11 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
 
       <section>
         <div class="mb-6px font-medium">{{ t('page.forecast.snapshots.partConfig') }}</div>
-        <RecommendationExplain :detail="detail.detail" />
+        <RecommendationExplain
+          :version="detail.version"
+          :version-label="detail.version_label"
+          :detail="detail.detail"
+        />
       </section>
     </div>
     <NDataTable

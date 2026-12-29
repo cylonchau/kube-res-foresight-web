@@ -493,7 +493,13 @@ onMounted(async () => {
         />
       </div>
       <div class="max-h-60vh overflow-auto">
-        <RecommendationExplain v-if="detail" :detail="detail.detail" :module-id="detail.module_id" />
+        <RecommendationExplain
+          v-if="detail"
+          :version="detail.version"
+          :version-label="detail.version_label"
+          :detail="detail.detail"
+          :module-id="detail.module_id"
+        />
       </div>
     </NModal>
     <SnapshotHistoryModal

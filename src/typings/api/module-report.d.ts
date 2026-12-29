@@ -104,6 +104,8 @@ declare namespace Api {
 
     /** the running state of a module, what it rests on and what decides its replicas: see forecastsvc.ModuleReport */
     interface ModuleReport {
+      snapshot_need?: NeedDetail;
+      replica_guard?: Api.Rule.ReplicaGuard;
       module_id: number;
       name: string;
       at: string;

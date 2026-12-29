@@ -421,7 +421,12 @@ onMounted(async () => {
             <span v-if="change.now_note" class="opacity-80">· {{ reasonText(change.now_note) }}</span>
           </div>
         </div>
-        <RecommendationExplain v-if="snapshot" :detail="snapshot.detail" />
+        <RecommendationExplain
+          v-if="snapshot"
+          :version="snapshot.version"
+          :version-label="snapshot.version_label"
+          :detail="snapshot.detail"
+        />
       </div>
     </NModal>
   </div>

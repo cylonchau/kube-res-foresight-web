@@ -604,6 +604,9 @@ declare namespace Api {
 
     /** the answer of GET /modules/:id/need */
     interface ModuleNeed {
+      version?: number;
+      version_label?: string;
+      replica_guard?: Api.Rule.ReplicaGuard;
       need: NeedDetail;
       algorithm?: string;
       score?: number;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SnapshotBasis from '@/components/business/snapshot-basis.vue';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { sourceWord } from '@/utils/source-tag';
 import AssistantEntry from '@/components/business/assistant-entry.vue';
@@ -215,6 +216,13 @@ watch(
                 })
               }}
             </span>
+            <SnapshotBasis
+              v-if="report.snapshot_need"
+              :need="report.snapshot_need"
+              :version="report.outdated ? undefined : report.recommendation?.version"
+              :label="report.recommendation?.version_label"
+              :guard="report.replica_guard"
+            />
             <div>{{ written.why }}</div>
             <NAlert v-if="report.operator_offline" type="warning" :show-icon="false">
               {{

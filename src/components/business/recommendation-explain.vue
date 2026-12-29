@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SnapshotBasis from '@/components/business/snapshot-basis.vue';
 import SpecVersion from '@/components/business/spec-version.vue';
 import ReplicaGuardView from '@/components/business/replica-guard-view.vue';
 import { computed, h } from 'vue';
@@ -151,13 +152,15 @@ interface Detail {
 }
 
 interface Props {
+  version?: number;
+  versionLabel?: string;
   /** Recommendation detail JSON (forecastsvc.RecommendDetail). */
   detail: string | Record<string, any> | null | undefined;
   /** the module, so the bounds the need advises changing can be changed from here */
   moduleId?: number;
 }
 
-const props = withDefaults(defineProps<Props>(), { moduleId: undefined });
+const props = withDefaults(defineProps<Props>(), { moduleId: undefined, version: undefined, versionLabel: undefined });
 const { t } = useI18n();
 
 const parsed = computed<Detail | null>(() => {
@@ -461,6 +464,7 @@ const sourceColumns = computed(() => [
       {{ parsed.bypass_reason }}
     </div>
 
+    <SnapshotBasis v-if="parsed.need && version" :need="parsed.need" :version="version" :label="versionLabel" />
     <ReplicaGuardView :guard="parsed.replica_guard" />
     <DecisionSummary :detail="parsed" />
     <div class="text-12px leading-20px opacity-70">{{ t('page.forecast.explain.precedence') }}</div>

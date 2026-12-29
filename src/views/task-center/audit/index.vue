@@ -120,7 +120,7 @@ const latestOptions = computed(() => [
 
 const jobTypeOptions = computed(() => [
   { label: t('common.allJobTypes'), value: '' },
-  ...jobTypes.value.map(type => ({ label: taskOption(type, locale.value), value: type }))
+  ...jobTypes.value.map(type => ({ label: taskName(type, locale.value), value: type }))
 ]);
 
 async function loadJobTypes() {
@@ -143,29 +143,24 @@ const columnMap: Record<string, any> = {
     resizable: true,
     sorter: true
   },
-  job_type: {
-    title: t('page.job.columns.jobType'),
-    key: 'job_type',
-    width: 218,
-    align: 'center',
+  task_label: {
+    title: t('page.task.columns.taskLabel'),
+    key: 'task_label',
+    width: 210,
     resizable: true,
-    sorter: true,
     render(row: Api.System.Job) {
-      return h('div', {}, [
-        h(NTag, { type: 'info', bordered: false }, { default: () => jobTypeLabel(row.job_type) }),
-        jobTypeLabel(row.job_type) !== row.job_type ? h('div', { class: 'text-12px opacity-70' }, row.job_type) : null
-      ]);
+      const label = jobTypeLabel(row.job_type);
+      return label === row.job_type ? '—' : h(NTag, { type: 'info', size: 'small', bordered: false }, () => label);
     }
   },
-  target_name: {
-    title: t('page.job.columns.targetName'),
-    key: 'target_name',
-    width: 150,
-    align: 'center',
+  job_type: {
+    title: t('page.task.columns.taskType'),
+    key: 'job_type',
+    width: 225,
     resizable: true,
     sorter: true,
-    // the name of a scheduled run is the description of its task, that of a step says the step and what it works on
-    render: (row: Api.System.Job) => reasonText(taskText(row.target_name)) || '-'
+    copy: true,
+    render: (row: Api.System.Job) => h('code', { class: 'text-12px' }, row.job_type)
   },
   status: {
     title: t('page.job.columns.status'),
@@ -231,13 +226,17 @@ const columnMap: Record<string, any> = {
     resizable: true,
     render(row: Api.System.Job) {
       const result = reasonText(row.result) || '-';
+      const note = reasonText(taskText(row.target_name));
       return h(
         NButton,
         {
           text: true,
           class: 'job-result-button',
           onClick: () => {
-            currentResult.value = result;
+            currentResult.value =
+              note && note !== jobTypeLabel(row.job_type) && note !== result
+                ? t('common.remark') + ' · ' + note + '\n\n' + result
+                : result;
             showResultModal.value = true;
           }
         },
@@ -277,14 +276,14 @@ const columnMap: Record<string, any> = {
 const defaultKeys = [
   '__selection__',
   'id',
+  'task_label',
   'job_type',
-  'target_name',
   'status',
+  'result',
   'scheduled_at',
   'started_at',
   'finished_at',
   'retry_count',
-  'result',
   'operate'
 ];
 
@@ -352,6 +351,11 @@ onMounted(() => {
                   filterable
                   :consistent-menu-width="false"
                   :options="jobTypeOptions"
+                  :filter="
+                    (query, option) =>
+                      taskOption(String(option.value), locale).toLowerCase().includes(query.toLowerCase()) ||
+                      String(option.label).toLowerCase().includes(query.toLowerCase())
+                  "
                   @update:value="getTableData"
                 />
               </NFormItemGi>

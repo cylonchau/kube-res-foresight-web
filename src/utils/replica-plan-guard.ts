@@ -2,8 +2,12 @@
 type Guard = Api.Rule.ReplicaGuard;
 type WindowRow = NonNullable<Guard['windows']>[number];
 
-export function planWindows(guard?: Guard, observations: Api.Overprovision.UsageWindow[] = []) {
-  if (!guard && !observations.length) return [];
+export function planWindows(
+  guard?: Guard,
+  observations: Api.Overprovision.UsageWindow[] = [],
+  samples: Api.Overprovision.UsageWindow[] = []
+) {
+  if (!guard && !observations.length && !samples.length) return [];
   const c = guard?.settings;
   // Keep the configured intervals visible independently of evidence freshness.
   const slots = observations.length
@@ -11,13 +15,13 @@ export function planWindows(guard?: Guard, observations: Api.Overprovision.Usage
     : c
       ? [c.fast, c.medium, c.slow].filter(n => n > 0)
       : [];
-  if (c && (c.cpu_alarm || (c.memory && c.memory_alarm))) slots.push(0);
+  if (samples.length || (c && (c.cpu_alarm || (c.memory && c.memory_alarm)))) slots.push(0);
   return slots.map(minutes => {
     const rows = !guard?.settings.mode || guard.issue ? [] : (guard.windows ?? []).filter(w => w.minutes === minutes);
     return {
       minutes,
       rows,
-      observations: observations.filter(w => w.minutes === minutes),
+      observations: !minutes ? samples : observations.filter(w => w.minutes === minutes),
       confirmed: Math.max(0, ...rows.filter(w => !w.issue).map(w => w.confirmed))
     };
   });

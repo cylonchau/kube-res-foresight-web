@@ -131,3 +131,24 @@ test('short demand limits scale-in without adding another hold', () => {
   assert.equal(planComparison(4, { ...g, short: 3 }, limits), 4);
   assert.equal(planComparison(4, { ...g, hold: true }, limits), 8);
 });
+
+test('consecutive observations stay visible without enabling a guard decision', () => {
+  const sample = {
+    resource: 'cpu',
+    minutes: 0,
+    total: 0,
+    pod: 0,
+    total_points: 3,
+    pod_points: 3,
+    step: 60
+  } as Api.Overprovision.UsageWindow;
+  const off = { ...guard, settings: { ...guard.settings, mode: 0, cpu_alarm: 0 } };
+  const slots = planWindows(off, [], [sample]);
+  assert.deepEqual(
+    slots.map(s => s.minutes),
+    [5, 15, 30, 0]
+  );
+  assert.equal(slots[3].observations[0].pod, 0);
+  assert.equal(slots[3].confirmed, 0);
+  assert.deepEqual(slots[3].rows, []);
+});

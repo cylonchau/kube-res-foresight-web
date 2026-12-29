@@ -215,6 +215,14 @@ export function useTableColumnConfig(
         ...allKnownKeys.filter(k => !savedKeySet.has(k))
       ];
 
+      // Older task lists saved the label and code as one column. Keep the new label beside its code.
+      if (columnMap.task_label && !savedKeySet.has('task_label')) {
+        const code = columnMap.task_type ? 'task_type' : 'job_type';
+        if (savedKeySet.has(code)) {
+          orderedKeys.splice(orderedKeys.indexOf('task_label'), 1);
+          orderedKeys.splice(orderedKeys.indexOf(code), 0, 'task_label');
+        }
+      }
       columnChecks.value = orderedKeys.map(key => {
         const savedState = savedColumns.find(item => String(item.key) === key);
         const baseCol = columnMap[key];

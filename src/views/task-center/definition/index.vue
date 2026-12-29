@@ -47,7 +47,7 @@ const searchForm = reactive({
 const taskTypes = computed(() => tasks.value.map(row => row.task_type));
 const taskTypeOptions = computed(() => [
   { label: t('common.all', '全部类型'), value: 'all' },
-  ...taskTypes.value.map(value => ({ label: taskOption(value, locale.value), value }))
+  ...taskTypes.value.map(value => ({ label: taskName(value, locale.value), value }))
 ]);
 
 const statusOptions = computed(() => [
@@ -458,6 +458,11 @@ onMounted(() => {
                   filterable
                   :consistent-menu-width="false"
                   :options="taskTypeOptions"
+                  :filter="
+                    (query, option) =>
+                      taskOption(String(option.value), locale).toLowerCase().includes(query.toLowerCase()) ||
+                      String(option.label).toLowerCase().includes(query.toLowerCase())
+                  "
                   @update:value="submitSearch"
                 />
               </NFormItem>

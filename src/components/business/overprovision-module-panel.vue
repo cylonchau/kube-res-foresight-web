@@ -615,7 +615,7 @@ watch(
 
 const gr = (key: string) => t(`page.rule.guard.${key}`);
 const evidence = computed(() => trial.value ?? (job.value ? job.value.guard : props.detail?.replica_guard));
-const windows = computed(() => planWindows(evidence.value, recent.value?.windows));
+const windows = computed(() => planWindows(evidence.value, recent.value?.windows, recent.value?.samples));
 const calculationKey = computed(() => {
   const c = job.value?.guard?.settings ?? evidence.value?.settings;
   return c ? profileKey(c.profile, c.mode, Boolean(c.cpu_alarm || (c.memory && c.memory_alarm))) : '';
@@ -732,12 +732,12 @@ function observation(slot: Slot, resource: string) {
   if (!w) return '—';
   const total = props.basis === 'total';
   const amount = total ? w.total : w.pod;
-  const format = (v: number) => (resource === 'cpu' ? formatCores(v, 3) : formatBytes(v, 2));
+  const format = (v: number) => (resource === 'cpu' ? formatCores(v, 2) : formatBytes(v, 1));
   if (amount != null) return format(amount);
   const alternate = total ? w.pod : w.total;
   return alternate == null ? '—' : p(total ? 'basisPod' : 'basisTotal') + ' ' + format(alternate);
 }
-function slotCell(item: PlanRow, slot: Slot) {
+function slotCell(item: PlanRow, slot: Slot, explain = false) {
   if (item.key === 'final') {
     if (slot.confirmed) return p('shortFloor', { n: slot.confirmed });
     if (!evidence.value?.settings.mode || (slot.minutes && !evidence.value.settings.short)) return p('excluded');
@@ -750,7 +750,7 @@ function slotCell(item: PlanRow, slot: Slot) {
     const w = slot.observations.find(x => x.resource === row.resource);
     const stats = limitObservation(w, total, total ? row.currentTotal || row.current * row.pods : row.current);
     if (!stats) return p('noCalculation');
-    const format = (v: number) => (row.resource === 'cpu' ? formatCores(v, 3) : formatBytes(v, 2));
+    const format = (v: number) => (row.resource === 'cpu' ? formatCores(v, 2) : formatBytes(v, 1));
     const first =
       stats.mean != null
         ? p('limitMean', { value: format(stats.mean) })
@@ -763,10 +763,14 @@ function slotCell(item: PlanRow, slot: Slot) {
         : stats.mean == null
           ? p('noLimit')
           : '';
-    return [first, note].filter(Boolean).join('\n');
+    if (explain) return [first, note].filter(Boolean).join(' · ');
+    return stats.mean != null ? format(stats.mean) : '—';
   }
   const resource = item.row?.resource ?? (item.key === 'need-cpu' ? 'cpu' : 'memory');
-  if (slot.minutes) return observation(slot, resource);
+  if (slot.minutes || slot.observations.length) {
+    const value = observation(slot, resource);
+    return !slot.minutes && value === '—' ? p('incompleteSample') : value;
+  }
   const w = slot.rows.find(x => x.resource === resource);
   if (!w || w.issue) return '—';
   if (!item.row) return w.need ? p('repCount', { n: w.need }) : gr('noTrigger');
@@ -775,7 +779,7 @@ function slotCell(item: PlanRow, slot: Slot) {
   return resource === 'cpu' ? formatCores(used, 3) : formatBytes(used, 2);
 }
 function jobDemand(item: PlanRow, slot: Slot) {
-  if (!slot.minutes || item.row || !item.key.startsWith('need-')) return '';
+  if (item.row || !item.key.startsWith('need-')) return '';
   const w = slot.rows.find(x => item.key === 'need-' + x.resource);
   if (!w || w.issue) return '';
   const total = w.resource === 'cpu' ? formatCores(w.usage, 3) : formatBytes(w.usage, 2);
@@ -789,6 +793,7 @@ function jobDemand(item: PlanRow, slot: Slot) {
 }
 function slotHint(slot: Slot, config: boolean) {
   const lines = [config ? p('usageLimitHelp') : gr('needHint')];
+  if (!slot.minutes) lines.unshift(p('sampleHelp'));
   for (const w of slot.observations) {
     const name = w.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory');
     const points = props.basis === 'total' ? w.total_points : w.pod_points;
@@ -1536,23 +1541,25 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                   <template v-for="item in way === 'replicas' ? replicaRows : configRows" :key="item.key">
                     <tr>
                       <td :class="{ 'font-medium': item.strong }">
-                        {{ item.label }}
-                        <AskField
-                          v-if="asked"
-                          topic="resources"
-                          kind="metric"
-                          :variant="way === 'replicas' ? 'planReplicas' : 'planConfig'"
-                          :module-id="asked.moduleId"
-                          :module-name="asked.moduleName"
-                          :label="`${way === 'replicas' ? p('schemeByReplicas') : p('schemeByConfig')} · ${item.label}`"
-                          :value="rowValue(item)"
-                        />
-                        <IconTooltip v-if="item.basisLines?.length" placement="top">
-                          <div class="help-pop">
-                            <div class="font-medium">{{ p('basisRowTitle', { label: item.label }) }}</div>
-                            <div v-for="(line, i) in item.basisLines" :key="i">{{ line }}</div>
-                          </div>
-                        </IconTooltip>
+                        <span class="scheme-label">
+                          {{ item.label }}
+                          <AskField
+                            v-if="asked"
+                            topic="resources"
+                            kind="metric"
+                            :variant="way === 'replicas' ? 'planReplicas' : 'planConfig'"
+                            :module-id="asked.moduleId"
+                            :module-name="asked.moduleName"
+                            :label="`${way === 'replicas' ? p('schemeByReplicas') : p('schemeByConfig')} · ${item.label}`"
+                            :value="rowValue(item)"
+                          />
+                          <IconTooltip v-if="item.basisLines?.length" placement="top">
+                            <div class="help-pop">
+                              <div class="font-medium">{{ p('basisRowTitle', { label: item.label }) }}</div>
+                              <div v-for="(line, i) in item.basisLines" :key="i">{{ line }}</div>
+                            </div>
+                          </IconTooltip>
+                        </span>
                       </td>
                       <td>{{ item.now }}</td>
                       <td
@@ -1581,8 +1588,14 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                         class="window-cell"
                         :class="{ 'font-semibold': item.strong && slot.confirmed }"
                       >
-                        <span class="whitespace-pre-line">{{ slotCell(item, slot) }}</span>
-                        <div v-if="jobDemand(item, slot)" class="text-12px opacity-75">{{ jobDemand(item, slot) }}</div>
+                        <span class="slot-value">
+                          {{ slotCell(item, slot) }}
+                          <IconTooltip
+                            v-if="slot.minutes && item.row?.status === null"
+                            :desc="slotCell(item, slot, true)"
+                          />
+                          <IconTooltip v-else-if="jobDemand(item, slot)" :desc="jobDemand(item, slot)" />
+                        </span>
                       </td>
                       <td>
                         <span v-if="item.adjust.text !== '-'" class="inline-flex items-center gap-4px">
@@ -1868,7 +1881,34 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
 }
 
 .rec.with-windows {
-  min-width: 1040px;
+  min-width: 1340px;
+}
+.rec.plan :deep(th:first-child) {
+  width: 184px;
+}
+.scheme-label,
+.slot-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.scheme-label > * {
+  flex-shrink: 0;
+}
+.rec.plan :deep(.window-cell) {
+  white-space: nowrap;
+}
+.rec.plan :deep(th.window-cell) {
+  width: 140px;
+}
+.rec.plan :deep(td.window-cell .slot-value) {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.rec.plan :deep(td.window-cell) {
+  font-variant-numeric: tabular-nums;
 }
 .rec :deep(.window-cell) {
   background: rgba(32, 160, 140, 0.055);
