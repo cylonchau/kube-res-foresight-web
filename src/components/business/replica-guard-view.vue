@@ -113,7 +113,7 @@ function status(emergency: boolean) {
               base: guard.base,
               short: guard.short || '—',
               alarm: guard.emergency || '—',
-              floor: guard.hold ? guard.current : '—',
+              floor: guard.hold && guard.current > 0 ? guard.current : '—',
               target: guard.target
             })
           }}
@@ -211,11 +211,13 @@ table {
   width: 100%;
   border-collapse: collapse;
   margin-bottom: 10px;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
 }
 th,
 td {
-  padding: 11px 14px;
+  padding: 8px 6px;
   text-align: left;
   border-bottom: 1px solid rgba(128, 128, 128, 0.18);
 }

@@ -3,9 +3,10 @@ import { computed } from 'vue';
 import { NTable, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
+import { formatDateTime } from '@/utils/date';
 import { amountText } from '@/utils/amount';
 import { spanOf } from '@/utils/module-report';
-import { type ReplicaCalc, exactNeed, replicaWhy } from '@/utils/replica-calc';
+import { type ReplicaCalc, appliedGuard, exactNeed, replicaWhy } from '@/utils/replica-calc';
 
 defineOptions({ name: 'ReplicaCalcView' });
 
@@ -13,7 +14,7 @@ defineOptions({ name: 'ReplicaCalcView' });
  * How the replicas of a decision of the recommendation mode were worked out, written in full: the percentile it rests on, the three counts (what runs, what the use asks for, what
  * was decided), what each resource asked for with the figures that went into it, why the count is what it is, and the settings that held it. Nothing is cut short.
  */
-const props = defineProps<{ calc: ReplicaCalc; decided: number | null }>();
+const props = defineProps<{ guard?: Api.Rule.ReplicaGuard; calc: ReplicaCalc; decided: number | null }>();
 const { t } = useI18n();
 const p = (key: string, named?: Record<string, unknown>) => t(`page.forecast.replicaCalc.${key}`, named ?? {});
 
@@ -49,7 +50,26 @@ const rows = computed(() =>
   }))
 );
 
-const why = computed(() => replicaWhy(props.calc, props.decided, resourceName));
+const evidence = computed(() => appliedGuard(props.guard));
+const why = computed(() => replicaWhy(props.calc, evidence.value ? null : props.decided, resourceName));
+const formula = computed(() =>
+  Object.entries(evidence.value?.inputs ?? {})
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => p(k) + ' ' + v)
+    .join(', ')
+);
+const cause = computed(() => {
+  const e = evidence.value;
+  if (!e?.g.hold) return '';
+  const w = e.trigger;
+  const issue = e.g.issue || w?.issue;
+  const label = w ? resourceName(w.resource) + ' · ' + (w.minutes ? w.minutes + ' min' : p('emergency')) + ' · ' : '';
+  if (issue) return label + t('page.rule.guard.' + (['coverage', 'request'].includes(issue) ? issue + 'Issue' : issue));
+  if (w) return label + p('pressure', { n: w.need });
+  if (e.g.stable_since)
+    return p('stableHold', { time: formatDateTime(e.g.stable_since * 1000), n: e.g.settings.stable });
+  return p('unknownHold');
+});
 const second = (value: number) =>
   value > 0 ? spanOf(value, (key, named) => t(`page.moduleState.${key}`, named ?? {})) : p('none');
 const settings = computed(() => {
@@ -83,7 +103,7 @@ const settings = computed(() => {
     <!-- the three counts: what runs, what the use asks for, what was decided -->
     <div class="counts" data-replica-counts>
       <span class="count">
-        <small>{{ p('current') }}</small>
+        <small>{{ p(evidence ? 'historical' : 'current') }}</small>
         <b>{{ plan.current || '-' }}</b>
       </span>
       <span class="arrow">→</span>
@@ -92,6 +112,13 @@ const settings = computed(() => {
         <b>{{ plan.raw }}</b>
       </span>
       <span class="arrow">→</span>
+      <template v-if="evidence">
+        <span class="count">
+          <small>{{ p('sample') }}</small>
+          <b>{{ evidence.g.current || '—' }}</b>
+        </span>
+        <span class="arrow">→</span>
+      </template>
       <span class="count is-final">
         <small>{{ p('decided') }}</small>
         <b>{{ decided ?? plan.needed }}</b>
@@ -99,6 +126,18 @@ const settings = computed(() => {
     </div>
 
     <div class="overflow-x-auto">
+      <div v-if="evidence" class="guard-proof" data-guard-proof>
+        <strong>max({{ formula }}) = {{ evidence.peak }}</strong>
+        <span v-if="evidence.peak !== evidence.g.target">· {{ p('bounded', { n: evidence.g.target }) }}</span>
+        <span v-if="decided && decided !== evidence.g.target">· {{ p('afterGuard', { n: decided }) }}</span>
+        <span v-else-if="evidence.maintained">· {{ p('keep', { n: evidence.g.current }) }}</span>
+        <div v-if="cause">{{ p('holdReason') }} · {{ cause }}</div>
+        <div class="text-12px opacity-75">
+          <span v-if="evidence.g.rule_at">{{ p('base') }} {{ formatDateTime(evidence.g.rule_at * 1000) }} ·</span>
+          <span v-if="evidence.g.at">{{ p('sample') }} {{ formatDateTime(evidence.g.at * 1000) }} ·</span>
+          {{ p('observed', { desired: evidence.g.current || '—', ready: evidence.g.ready ?? '—' }) }}
+        </div>
+      </div>
       <NTable size="small" :single-line="false" class="calc-table">
         <thead>
           <tr>
@@ -160,7 +199,14 @@ const settings = computed(() => {
   border-radius: 8px;
   background: rgba(32, 128, 240, 0.05);
 }
+.guard-proof {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(32, 128, 240, 0.08);
+  line-height: 1.65;
+}
 .counts {
+  flex-wrap: wrap;
   display: flex;
   align-items: flex-end;
   gap: 12px;

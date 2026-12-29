@@ -8,7 +8,7 @@ import { directionOf, sourceType, sourceWord } from '@/utils/source-tag';
 import { spanOf } from '@/utils/module-report';
 import { type BasisDetail, caliberText, sourceOfDecision, windowText } from '@/utils/recommendation-basis';
 import { inParens } from '@/utils/punctuation';
-import { parseReplicaCalc } from '@/utils/replica-calc';
+import { appliedGuard, parseReplicaCalc } from '@/utils/replica-calc';
 import ReplicaCalcView from '@/components/business/replica-calc-view.vue';
 
 defineOptions({ name: 'DecisionSummary' });
@@ -29,6 +29,7 @@ interface Field {
 }
 
 interface Detail extends BasisDetail {
+  replica_guard?: Api.Rule.ReplicaGuard;
   cpu?: Field;
   memory?: Field;
   gpu?: Field;
@@ -68,13 +69,17 @@ const needOf = (resource: Resource) => {
   return need.replicas;
 };
 
+const guard = computed(() =>
+  props.detail.replicas?.source === 'rule' ? appliedGuard(props.detail.replica_guard)?.g : undefined
+);
+const runningReplicas = computed(() => guard.value?.current || props.detail.need?.replicas.current || 0);
 const cards = computed(() =>
   (['replicas', 'cpu', 'memory', 'gpu'] as const).flatMap(resource => {
     const field = props.detail[resource];
     const code = props.detail.degraded?.[resource];
     if (!field || (resource === 'gpu' && !field.set && !code)) return [];
     const need = needOf(resource);
-    const current = need?.current ?? 0;
+    const current = resource === 'replicas' ? runningReplicas.value : (need?.current ?? 0);
     const flags: Array<{ text: string; type: 'warning' | 'error' | 'info' }> = [];
     if (code) flags.push({ text: t(`page.forecast.fallbacks.reason_${code}`, code), type: 'error' });
     if (field.clamped) flags.push({ text: t('page.forecast.explain.clamped'), type: 'warning' });
@@ -148,7 +153,7 @@ const degraded = computed(() => {
  */
 const twoWays = computed(() => {
   const { rule, replicas, cpu, memory } = props.detail;
-  const running = props.detail.need?.replicas.current ?? 0;
+  const running = runningReplicas.value;
   if (!rule || rule.replicas_first || !replicas?.set || !(cpu?.set || memory?.set)) return false;
   return running > 0 && replicas.value !== running;
 });
@@ -218,7 +223,13 @@ const currentFrom = computed(() => {
         </div>
         <div class="figures">
           <span class="now">
-            <small>{{ t('page.forecast.need.current') }}</small>
+            <small>
+              {{
+                card.resource === 'replicas' && guard?.current
+                  ? t('page.forecast.replicaCalc.sample')
+                  : t('page.forecast.need.current')
+              }}
+            </small>
             <b>{{ card.current }}</b>
           </span>
           <span class="arrow">{{ card.direction === 'up' ? '↗' : card.direction === 'down' ? '↘' : '→' }}</span>
@@ -238,6 +249,7 @@ const currentFrom = computed(() => {
     <ReplicaCalcView
       v-if="replicaCalc && detail.rule?.replicas_taken !== false"
       :calc="replicaCalc"
+      :guard="guard"
       :decided="detail.replicas?.set ? detail.replicas.value : null"
     />
   </section>

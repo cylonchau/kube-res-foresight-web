@@ -96,3 +96,15 @@ export function replicaWhy(
   }
   return out;
 }
+
+/** Read only the inputs retained with this decision. A trial has no effect. */
+export function appliedGuard(g?: Api.Rule.ReplicaGuard) {
+  if (g?.settings?.mode !== 2 || !g.target) return null;
+  const floor = g.hold && g.current > 0 ? g.current : 0;
+  const demand = Math.max(g.base, g.short || 0, g.emergency || 0);
+  const inputs = { base: g.base, short: g.short, emergency: g.emergency, floor };
+  const trigger = g.hold
+    ? g.windows?.find(w => w.issue || w.need >= g.current || (!w.minutes && w.need > 0))
+    : undefined;
+  return { g, inputs, peak: Math.max(demand, floor), trigger, maintained: floor > demand && g.target === floor };
+}

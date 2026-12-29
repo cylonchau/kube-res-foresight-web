@@ -120,13 +120,13 @@ const RULES: Rule[] = [
   [/^capped at the maximum (\d+)$/, m => `被压到模块上限 ${m[1]}`],
   [
     /^the fewest and the most Pods the CPU forecasts of (\S+) needed over the last 24 hours, at the Pod CPU request and the target utilization of the module$/,
-    m => `按 ${m[1]} 近 24 小时的 CPU 预测，在模块的 Pod CPU 请求和目标利用率下，最少和最多需要的副本数`
+    m => `按 ${m[1]} 近 24 小时的 CPU 预测，在模块的 Pod CPU Requests 和目标利用率下，最少和最多需要的副本数`
   ],
   [
     /^ceil\(forecast x headroom ([\d.]+) \/ \(Pod (CPU|memory) request (\d+)(m| bytes) x target utilization (\d+)%\)\), kept within the module replica bounds$/,
     m => {
       const size = m[4] === 'm' ? formatCpuMilli(Number(m[3])) : formatMemoryBytes(Number(m[3]));
-      return `⌈预测值 × 余量系数 ${m[1]} ÷（Pod ${m[2] === 'CPU' ? 'CPU' : '内存'}请求 ${size} × 目标利用率 ${m[5]}%）⌉，再限制在模块的副本上下限内`;
+      return `⌈预测值 × 余量系数 ${m[1]} ÷（Pod ${m[2] === 'CPU' ? 'CPU' : '内存'} Requests ${size} × 目标利用率 ${m[5]}%）⌉，再限制在模块的副本上下限内`;
     }
   ],
   // why a field fell back to the default (see degradeReason in the backend)
@@ -154,7 +154,7 @@ const RULES: Rule[] = [
   [
     /^the module does not state the (CPU|memory) capacity of one Pod \(dynamic replicas with a Pod (?:CPU|memory) request\)(?:, so there is no range to suggest)?$/,
     m =>
-      `模块没有写明单个 Pod 的${m[1] === 'CPU' ? 'CPU' : '内存'}（要在模块里选动态副本并填 Pod ${m[1] === 'CPU' ? 'CPU' : '内存'}请求），所以预测值换算不出副本数`
+      `模块没有写明单个 Pod 的${m[1] === 'CPU' ? 'CPU' : '内存'}（要在模块里选动态副本并填 Pod ${m[1] === 'CPU' ? 'CPU' : '内存'} Requests），所以预测值换算不出副本数`
   ],
   [/^only a CPU or memory forecast has a replica count$/, () => '只有 CPU 或内存的预测能换算成副本数'],
   [/^(?:\S+: )?no prediction yet$/, () => '还没有预测'],
@@ -239,12 +239,12 @@ const RULES: Rule[] = [
   [/^module "?(.+?)"? is in bypass$/, m => `模块 ${m[1]} 在旁路中`],
   [/^admission mode is switched off by an administrator \((\S+)\)$/, m => `管理员已关闭准入模式（${m[1]}）`],
   [/^auto mode is switched off by an administrator \((\S+)\)$/, m => `管理员已关闭自动模式（${m[1]}）`],
-  [/^the recommendation keeps the original requests.*$/, () => '推荐值保持原请求值不变'],
+  [/^the recommendation keeps the original requests.*$/, () => '推荐值保持原 Requests 不变'],
   [/^cpu is outside the module's current bounds$/, () => 'CPU 推荐值超出模块当前的上下限'],
   [/^memory is outside the module's current bounds$/, () => '内存推荐值超出模块当前的上下限'],
   [/^gpu is outside the module's current bounds$/, () => 'GPU 推荐值超出模块当前的上下限'],
-  [/^cpu request would exceed the container's limit$/, () => 'CPU 请求值会超过容器的上限'],
-  [/^memory request would exceed the container's limit$/, () => '内存请求值会超过容器的上限'],
+  [/^cpu request would exceed the container's limit$/, () => 'CPU Requests 会超过容器的上限'],
+  [/^memory request would exceed the container's limit$/, () => '内存 Requests 会超过容器的上限'],
   [/^decision from platform:(\S+)$/, m => `决策来自平台（${m[1]}）`],
   [
     /^enabled, but no training run is recorded for this module and metric yet$/,
@@ -322,10 +322,10 @@ const RULES: Rule[] = [
     /^held at the current (\d+): (\d+) forecast steps are fewer than the (\d+) needed to confirm a decline$/,
     m => `保持当前 ${m[1]} 个：预测只有 ${m[2]} 步，确认下降需要 ${m[3]} 步`
   ],
-  [/^the per-pod CPU request is required to estimate capacity$/, () => '估算容量需要单 Pod 的 CPU 请求'],
+  [/^the per-pod CPU request is required to estimate capacity$/, () => '估算容量需要单 Pod 的 CPU Requests'],
   [
     /^only (\d+) of (\d+) samples were near saturation \(CPU at least (\d+)% of the requests\); (\d+) are needed$/,
-    m => `${m[2]} 个样本里只有 ${m[1]} 个接近饱和（CPU 达到请求的 ${m[3]}%），需要 ${m[4]} 个`
+    m => `${m[2]} 个样本里只有 ${m[1]} 个接近饱和（CPU 达到 Requests 的 ${m[3]}%），需要 ${m[4]} 个`
   ],
   [/^entered by the administrator$/, () => '管理员填写'],
   [
@@ -594,7 +594,7 @@ const RULES: Rule[] = [
   [
     /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+|[\d.]+ [MG]iB), request in force (\d+|[\d.]+ [MG]iB) = limit (\d+|[\d.]+ [MG]iB) \/ limit ratio ([\d.]+)\) x OOM uplift ([\d.]+)$/,
     m =>
-      `${m[2]} 天内 ${m[1]} 次 OOM（最近 ${formatDateTime(m[3])}）；max(工作集 ${memoryAmount(m[4])}，现行请求 ${memoryAmount(m[5])} = 上限 ${memoryAmount(m[6])} ÷ 上限比例 ${m[7]}) × OOM 保护系数 ${m[8]}`
+      `${m[2]} 天内 ${m[1]} 次 OOM（最近 ${formatDateTime(m[3])}）；max(工作集 ${memoryAmount(m[4])}，现行 Requests ${memoryAmount(m[5])} = 上限 ${memoryAmount(m[6])} ÷ 上限比例 ${m[7]}) × OOM 保护系数 ${m[8]}`
   ],
   [
     /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+|[\d.]+ [MG]iB), limit (\d+|[\d.]+ [MG]iB)\) x OOM uplift ([\d.]+)$/,
@@ -760,11 +760,11 @@ const RULES: Rule[] = [
   ],
   [
     /^OOM: not below max\(working set (.*) x ([\d.]+), request (.*)\)$/,
-    m => `OOM：不低于 max(工作集 ${m[1]} × ${m[2]}, 请求 ${m[3]})`
+    m => `OOM：不低于 max(工作集 ${m[1]} × ${m[2]}, Requests ${m[3]})`
   ],
   [
     /^throttled ([\d.]+)% of the time \(limit (\d+)%\): not below the request$/,
-    m => `CPU 限流时间占 ${m[1]}%（上限 ${m[2]}%）：不低于当前请求`
+    m => `CPU 限流时间占 ${m[1]}%（上限 ${m[2]}%）：不低于当前 Requests`
   ],
   [/^(cpu|memory) replicas = (.*)$/, m => `${METRIC[m[1]]}副本数 = ${translateReason(m[2])}`],
   [

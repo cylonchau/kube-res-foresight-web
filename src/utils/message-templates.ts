@@ -798,8 +798,8 @@ export const MESSAGE_TEMPLATES: [string, string][] = [
   ['window exceeds %d steps; request a shorter range', '时间窗口超过 {1} 步，请缩短范围'],
   // forecastsvc/compare.go
   ['the window holds more than %d steps; choose a shorter range', '时间窗口超过 {1} 步，请选择更短的范围'],
-  ['Pod CPU request %dm', 'Pod CPU 请求 {1}m'],
-  ['Pod memory request %d bytes', 'Pod 内存请求 {1} 字节'],
+  ['Pod CPU request %dm', '单 Pod CPU Requests 为 {1}m'],
+  ['Pod memory request %d bytes', 'Pod 内存 Requests {1} 字节'],
   [
     'ceil(forecast x headroom %.2f / (%s x target utilization %.0f%%)), kept within the module replica bounds',
     '⌈预测值 × 余量系数 {1} ÷（{2} × 目标利用率 {3}%）⌉，并限制在模块的副本上下限内'
@@ -822,7 +822,7 @@ export const MESSAGE_TEMPLATES: [string, string][] = [
   ['the sources of the module could not be read: %s', '无法读取模块的指标来源：{1}'],
   [
     'the load cannot be turned into replicas: no workload-level CPU, memory or request-rate series with a per-Pod request or capacity',
-    '负载无法换算成副本数：缺少工作负载级的 CPU、内存或请求量序列及单 Pod 请求或容量'
+    '负载无法换算成副本数：缺少工作负载级的 CPU、内存或请求量序列及单 Pod Requests 或容量'
   ],
   [
     'the module has no ready-replicas series, so what ran cannot be measured',

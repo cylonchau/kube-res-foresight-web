@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decidingPart, exactNeed, parseReplicaCalc, replicaWhy } from './replica-calc.ts';
+import { appliedGuard, decidingPart, exactNeed, parseReplicaCalc, replicaWhy } from './replica-calc.ts';
 
 const plan = (over: Record<string, unknown> = {}) =>
   ({
@@ -110,4 +110,31 @@ test('replica calculation: a scale-in with no scale-down cooldown says so', () =
     name => name
   );
   assert.ok(!held.some(item => item.key === 'nocooldown'));
+});
+
+test('a sampled floor can hold three despite demand for two, but a trial cannot', () => {
+  const g = {
+    settings: { mode: 2 },
+    base: 2,
+    current: 3,
+    short: 0,
+    emergency: 0,
+    hold: true,
+    target: 3,
+    issue: 'waiting',
+    period: '1h',
+    at: 1000,
+    until: 1060,
+    ready: 2,
+    recovering: false,
+    caliber: 'P90',
+    rule_at: 500,
+    windows: null
+  } satisfies Api.Rule.ReplicaGuard;
+  assert.equal(appliedGuard(g)?.maintained, true);
+  assert.equal(appliedGuard(g)?.inputs.floor, 3);
+  assert.equal(appliedGuard({ ...g, settings: { mode: 1 } }), null);
+  assert.equal(appliedGuard({ ...g, hold: false, target: 2 })?.peak, 2);
+  assert.equal(appliedGuard({ ...g, short: 4, target: 4 })?.maintained, false);
+  assert.equal(appliedGuard({ ...g, emergency: 5, target: 4 })?.peak, 5);
 });
