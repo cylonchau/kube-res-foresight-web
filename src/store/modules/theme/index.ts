@@ -47,16 +47,19 @@ export const useThemeStore = defineStore(SetupStoreId.Theme, () => {
   /** Theme colors */
   const themeColors = computed(() => {
     const { themeColor, otherColor, isInfoFollowPrimary } = settings.value;
+    const primary = darkMode.value && themeColor === '#4f46e5' ? '#a5b4fc' : themeColor;
     const colors: App.Theme.ThemeColor = {
-      primary: themeColor,
+      primary,
       ...otherColor,
-      info: isInfoFollowPrimary ? themeColor : otherColor.info
+      info: isInfoFollowPrimary ? primary : otherColor.info
     };
     return colors;
   });
 
   /** Naive theme */
-  const naiveTheme = computed(() => getNaiveTheme(themeColors.value, settings.value, naiveThemeOverrides.value));
+  const naiveTheme = computed(() =>
+    getNaiveTheme(themeColors.value, settings.value, darkMode.value, naiveThemeOverrides.value)
+  );
 
   /**
    * Settings json

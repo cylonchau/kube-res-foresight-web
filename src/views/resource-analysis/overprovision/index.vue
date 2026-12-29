@@ -2,6 +2,7 @@
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import { NButton, NCard, NInput, NSelect, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
+import MetricStrip from '@/components/business/metric-strip.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import OverprovisionAiAdvice from '@/components/business/overprovision-ai-advice.vue';
 import { useClusters } from '@/hooks/business/use-clusters';
@@ -10,6 +11,7 @@ import { useOverprovisionListState } from '@/hooks/business/use-overprovision-li
 import { useTableColumnConfig } from '@/hooks/business/use-table-column-config';
 import { fetchGetForecastModules, fetchGetOverprovisionResources } from '@/service/api';
 import ResourceClassTag from '@/components/business/resource-class-tag.vue';
+import { moduleCounts } from '@/utils/dashboard-stats';
 import { helpTitle } from '@/utils/help-title';
 import { formatBytes, formatCores } from '@/utils/format';
 import { operateWidth } from '@/utils/operate-width';
@@ -145,6 +147,18 @@ const listRows = computed(() => {
       (!keep.cluster || nameOf(row.cluster) === keep.cluster) &&
       (!keyword || `${row.name} ${row.namespace} ${row.workload}`.toLowerCase().includes(keyword))
   );
+});
+
+// Counts follow the same filters as the table, before pagination.
+const overview = computed(() => {
+  const summary = moduleCounts(listRows.value);
+  const count = (n: number) => (modulesLoading.value ? '—' : n);
+  return [
+    [p('overviewModules'), count(summary.modules), 'mdi:cube-outline', 'primary'],
+    [p('overviewEnabled'), count(summary.enabled), 'mdi:check-circle-outline', 'teal'],
+    [p('overviewNamespaces'), count(summary.namespaces), 'mdi:folder-outline', 'blue'],
+    [p('overviewWorkloads'), count(summary.workloads), 'mdi:layers-outline', 'purple']
+  ] as const;
 });
 
 // the page and its size stay in the list state, so coming back from a module lands on the same page; a new search starts on the first page
@@ -321,7 +335,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="h-full flex-col gap-16px overflow-hidden">
+  <div class="h-full flex-col gap-10px overflow-hidden">
     <NCard :bordered="false" size="small" class="rounded-16px shadow-sm">
       <div class="filter-bar">
         <NSelect
@@ -377,6 +391,7 @@ onMounted(() => {
       </div>
     </NCard>
 
+    <MetricStrip class="shrink-0" compact :items="overview" />
     <OverprovisionAiAdvice />
 
     <div class="min-h-0 flex-1 flex-col">
@@ -401,7 +416,12 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: 8px 10px;
+}
+.filter-bar > :deep(.n-select),
+.filter-bar > span {
+  flex: 1 1 150px;
+  min-width: 0;
 }
 .filter-actions {
   display: flex;

@@ -201,7 +201,23 @@ export function useEcharts<T extends ECOption>(optionsFactory: () => T, hooks: C
 
     chart.value = echarts.init(element, chartTheme);
 
-    chart.value.setOption(SMOOTH_DEFAULTS);
+    const dark = darkMode.value;
+    chart.value.setOption({
+      ...SMOOTH_DEFAULTS,
+      textStyle: {
+        fontFamily: 'Inter, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif',
+        color: dark ? '#b9c7db' : '#526176'
+      },
+      tooltip: {
+        ...SMOOTH_DEFAULTS.tooltip,
+        backgroundColor: dark ? '#202736' : '#ffffff',
+        borderColor: dark ? '#414d60' : '#d6dce6',
+        borderWidth: 1,
+        padding: [8, 12],
+        textStyle: { color: dark ? '#e6edf7' : '#182030', fontSize: 12 },
+        extraCssText: 'border-radius:7px;box-shadow:0 4px 16px #0206171c;font-variant-numeric:tabular-nums;'
+      }
+    });
     chart.value?.setOption({ ...chartOptions, backgroundColor: 'transparent' });
     // as in Grafana: a double click puts the zoom back to the whole range
     chart.value.getZr().on('dblclick', () => {

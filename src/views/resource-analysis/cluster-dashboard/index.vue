@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import ClusterDataSources from '@/components/business/cluster-data-sources.vue';
 import GrafanaLink from '@/components/business/grafana-link.vue';
+import MetricStrip from '@/components/business/metric-strip.vue';
 import ListTablePanel from '@/components/business/list-table-panel.vue';
 import OverprovisionClusterCard from '@/components/business/overprovision-cluster-card.vue';
 import { useClusters } from '@/hooks/business/use-clusters';
@@ -66,19 +67,26 @@ onMounted(async () => {
 });
 const stats = computed(() => {
   const data = activity.value;
-  if (!data) return [];
+  if (!data) return [] as const;
   const { nodes, totals } = data;
   return [
-    [p('impactHosts'), nodes.total ? `${nodes.ready} / ${nodes.total}` : '—'],
+    [p('impactHosts'), nodes.total ? `${nodes.ready} / ${nodes.total}` : '—', 'mdi:server-outline', 'primary'],
     [
       p('impactClusterRes'),
       nodes.total
         ? `${formatCores(nodes.alloc_cpu_milli / 1000, 1)} / ${formatBytes(nodes.alloc_memory_bytes, 1)}`
-        : '—'
+        : '—',
+      'mdi:memory',
+      'blue'
     ],
-    [p('scaledUp'), totals.scale_up_count],
-    [p('scaledDown'), totals.scale_down_count],
-    [p('impactPods'), p('impactPodsDetail', { reduced: totals.pods_reduced, added: totals.pods_added })]
+    [p('scaledUp'), totals.scale_up_count, 'mdi:arrow-top-right', 'teal'],
+    [p('scaledDown'), totals.scale_down_count, 'mdi:arrow-bottom-right', 'amber'],
+    [
+      p('impactPods'),
+      p('impactPodsDetail', { reduced: totals.pods_reduced, added: totals.pods_added }),
+      'mdi:cube-outline',
+      'purple'
+    ]
   ] as const;
 });
 
@@ -190,29 +198,24 @@ onMounted(() => {
     <NCard size="small" :bordered="false" class="shrink-0 rounded-16px shadow-sm" :title="p('noTemplate')">
       <div class="mb-12px flex flex-wrap items-center gap-12px">
         <NSelect
-          v-model:value="days"
-          class="mr-8px w-120px"
-          size="small"
-          :options="[1, 7, 30].map(value => ({ value, label: p('impactDays_' + value) }))"
-        />
-        <NSelect
           v-if="clusterOptions.length"
           v-model:value="operatorCluster"
           size="small"
           class="w-170px"
           :options="clusterOptions"
         />
+        <NSelect
+          v-model:value="days"
+          class="mr-8px w-120px"
+          size="small"
+          :options="[1, 7, 30].map(value => ({ value, label: p('impactDays_' + value) }))"
+        />
         <NButton class="ml-8px" size="small" :loading="!activity && !activityError" @click="loadActivity">
           {{ t('common.refresh') }}
         </NButton>
       </div>
       <div v-if="activityError" class="text-warning">{{ p('impactFailure') }}</div>
-      <div class="operator-stats">
-        <div v-for="[label, value] in stats" :key="label">
-          <div class="text-12px opacity-70">{{ label }}</div>
-          <strong class="text-18px">{{ value }}</strong>
-        </div>
-      </div>
+      <MetricStrip v-if="stats.length" :items="stats" />
       <div class="mt-8px text-12px opacity-70">
         <span v-if="activity?.nodes.has_trend" class="mr-12px">
           {{
@@ -265,13 +268,3 @@ onMounted(() => {
     </NCard>
   </div>
 </template>
-
-<style scoped>
-.operator-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 20px;
-  padding: 12px 0;
-  font-variant-numeric: tabular-nums;
-}
-</style>

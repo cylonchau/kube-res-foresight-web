@@ -1162,6 +1162,12 @@ const local = {
       jvmScoreHelp:
         '100 x (1 - heap share / pressure threshold), 0 when the share reaches the threshold; the higher the more room.',
       jvmNoHeap: 'The heap used and the heap maximum were not read, so no score',
+      panelLast: 'Last in range',
+      panelPeak: 'Sample peak',
+      overviewModules: 'Matching modules',
+      overviewEnabled: 'Enabled modules',
+      overviewNamespaces: 'Namespaces',
+      overviewWorkloads: 'Workloads',
       listTitle: 'Modules',
       listHelp:
         'Pick a module to open its resource dashboard: the requests, the use, the OOM count and every metric are read from Prometheus as they are now. No forecast takes part and no money is counted. Choose the namespace and then the instance, or press "Analyse" here.',

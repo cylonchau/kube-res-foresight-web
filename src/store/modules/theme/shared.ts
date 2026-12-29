@@ -4,6 +4,7 @@ import { addColorAlpha, getColorPalette, getPaletteColorByNumber, getRgb } from 
 import { DARK_CLASS } from '@/constants/app';
 import { toggleHtmlClass } from '@/utils/common';
 import { localStg } from '@/utils/storage';
+import { consoleTheme } from '@/theme/console';
 import { overrideThemeSettings, themeSettings } from '@/theme/settings';
 import { themeVars } from '@/theme/vars';
 
@@ -26,6 +27,17 @@ export function initThemeSettings() {
   // to defu's internal `nullish` helper type — so the result is asserted back to the real type.
   let settings = defu(localSettings, themeSettings) as App.Theme.ThemeSetting;
 
+  // Refresh only the original defaults, keeping saved custom palettes and layouts.
+  if (settings.themeColor === '#646cff') settings.themeColor = themeSettings.themeColor;
+  if (settings.tokens.light.colors.layout === 'rgb(247, 250, 252)') {
+    settings.tokens.light.colors.layout = themeSettings.tokens.light.colors.layout;
+  }
+  const savedDark = settings.tokens.dark?.colors;
+  const defaultDark = themeSettings.tokens.dark?.colors;
+  if (savedDark?.layout === 'rgb(18, 18, 18)' && savedDark.container === 'rgb(28, 28, 28)' && defaultDark) {
+    savedDark.layout = defaultDark.layout;
+    savedDark.container = defaultDark.container;
+  }
   const isOverride = localStg.get('overrideThemeFlag') === BUILD_TIME;
 
   if (!isOverride) {
@@ -243,62 +255,22 @@ function getNaiveThemeColors(colors: App.Theme.ThemeColor, recommended = false) 
  *
  * @param colors Theme colors
  * @param settings Theme settings object
+ * @param dark Resolved appearance, including system preference
  * @param overrides Optional manual overrides from preset
  */
 export function getNaiveTheme(
   colors: App.Theme.ThemeColor,
   settings: App.Theme.ThemeSetting,
+  dark: boolean,
   overrides?: GlobalThemeOverrides
 ) {
   const { primary: colorLoading } = colors;
 
   const theme: GlobalThemeOverrides = {
-    common: {
-      ...getNaiveThemeColors(colors, settings.recommendColor),
-      borderRadius: `${settings.themeRadius}px`,
-      fontSize: '13px',
-      fontSizeMini: '11px',
-      fontSizeTiny: '11px',
-      fontSizeSmall: '12px',
-      fontSizeMedium: '13px',
-      fontSizeLarge: '14px',
-      heightMini: '22px',
-      heightTiny: '24px',
-      heightSmall: '28px',
-      heightMedium: '32px',
-      heightLarge: '36px'
-    },
-    LoadingBar: {
-      colorLoading
-    },
-    Tag: {
-      borderRadius: `${settings.themeRadius}px`,
-      heightSmall: '20px',
-      heightMedium: '22px',
-      fontSizeSmall: '11px',
-      fontSizeMedium: '12px'
-    },
-    DataTable: {
-      fontSizeSmall: '11px',
-      fontSizeMedium: '12px',
-      fontSizeLarge: '13px',
-      thPaddingSmall: '5px 8px',
-      thPaddingMedium: '6px 9px',
-      thPaddingLarge: '7px 10px',
-      tdPaddingSmall: '5px 8px',
-      tdPaddingMedium: '6px 9px',
-      tdPaddingLarge: '7px 10px',
-      paginationMargin: '8px 0 0 0'
-    },
-    Card: {
-      fontSizeSmall: '12px',
-      fontSizeMedium: '13px',
-      paddingSmall: '10px 12px',
-      paddingMedium: '12px 14px',
-      titleFontSizeSmall: '13px',
-      titleFontSizeMedium: '14px'
-    }
+    ...consoleTheme(dark, settings.themeRadius),
+    LoadingBar: { colorLoading }
   };
+  theme.common = { ...theme.common, ...getNaiveThemeColors(colors, settings.recommendColor) };
 
   // If there are overrides, merge them with priority
   // overrides has higher priority than auto-generated theme

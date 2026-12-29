@@ -2,12 +2,32 @@
 @import './nprogress.css';
 @import './transition.css';
 
+/* Neutral surfaces for panels that sit outside the Naive UI provider. */
+:root {
+  --panel-bg: rgb(var(--container-bg-color, 255 255 255));
+  --panel-inset: #f8fafc;
+  --panel-ink: #182030;
+  --panel-muted: #526176;
+  --panel-edge: #e5e9f0;
+  --panel-shadow: 0 1px 2px #0f172a08;
+  --panel-accent: rgb(var(--primary-color, 79 70 229));
+  --panel-tint: color-mix(in srgb, var(--panel-accent) 7%, var(--panel-bg));
+}
+html.dark {
+  --panel-inset: #202736;
+  --panel-ink: #e6edf7;
+  --panel-muted: #aebbd0;
+  --panel-edge: #303948;
+  --panel-shadow: 0 1px 3px #0002;
+  --panel-tint: color-mix(in srgb, var(--panel-accent) 17%, var(--panel-bg));
+}
+
 html,
 body,
 #app {
   height: 100%;
   text-autospace: normal;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 html {
@@ -28,7 +48,7 @@ html {
 
 .n-menu .n-menu-item-content {
   height: var(--kube-res-foresight-menu-item-height) !important;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .n-menu .n-menu-item-content__icon {
@@ -42,7 +62,7 @@ html {
 
 /* Keep list pages information-dense: controls and table rows should not dominate the viewport. */
 .n-form-item .n-form-item-label {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* The extra label height only belongs above the control. Side labels (modal
@@ -60,24 +80,51 @@ html {
   gap: 4px;
 }
 
-.n-button,
-.n-input,
-.n-base-selection,
+.n-data-table,
+.n-statistic,
 .n-pagination {
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-.n-data-table {
-  font-size: 12px;
+.n-card:is(.shadow-sm, .rounded-16px, .rounded-12px, .list-search-card, .card-wrapper) {
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--n-border-radius, 10px);
+  box-shadow: var(--panel-shadow);
+}
+
+.n-card.n-modal {
+  border: 1px solid var(--panel-edge);
+  box-shadow: 0 18px 60px #02061726;
+}
+
+.n-card.n-modal > .n-card-header {
+  border-bottom: 1px solid var(--panel-edge);
+  margin-bottom: 14px;
+}
+
+.n-card.n-modal > .n-card__action,
+.n-card.n-modal > .n-card__footer {
+  border-top: 1px solid var(--panel-edge);
+  padding-top: 12px;
+}
+
+.n-button:focus-visible,
+.legend-item:focus-visible {
+  outline: 2px solid var(--panel-accent);
+  outline-offset: 2px;
+}
+
+.n-data-table .n-data-table-th {
+  letter-spacing: 0.01em;
+}
+
+.n-data-table .n-data-table__pagination {
+  align-items: center;
 }
 
 .n-data-table .n-data-table-th,
 .n-data-table .n-data-table-td {
   line-height: 1.35;
-}
-
-.n-card.rounded-16px {
-  border-radius: 10px;
 }
 
 .n-card.mb-16px {
@@ -92,11 +139,16 @@ html {
 
 /* Unified compact search bars for list pages. */
 .list-search-card.n-card .n-card__content {
-  padding: 8px 12px 10px;
+  padding: 10px 16px 12px;
 }
 
-.list-search-card.rounded-16px {
-  border-radius: 10px;
+.list-search-collapse.n-collapse .n-collapse-item__header-main {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--panel-ink);
+}
+.list-search-collapse.n-collapse .n-collapse-item--active .n-collapse-item__content-inner {
+  padding-top: 8px;
 }
 
 .list-search-card.mb-16px,
@@ -191,7 +243,7 @@ html {
   display: flex !important;
   flex-wrap: wrap !important;
   grid-template-columns: none !important;
-  gap: 10px 24px !important;
+  gap: 10px 14px !important;
   align-items: flex-end !important;
 }
 
@@ -459,12 +511,6 @@ html {
 
 .n-data-table .n-data-table-td .n-space {
   gap: 4px !important;
-}
-
-/* Denser tables: the columns take the width of their content, not of their padding. */
-.n-data-table {
-  --n-th-padding: 8px 10px;
-  --n-td-padding: 6px 10px;
 }
 
 /*

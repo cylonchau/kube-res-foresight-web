@@ -979,10 +979,7 @@ watch(
 }
 .chart-full {
   padding: 12px 16px;
-  background: #fff;
-}
-:global(.dark) .chart-full {
-  background: #18181c;
+  background: var(--panel-bg, #fff);
 }
 .chart-box {
   display: flex;
@@ -1083,8 +1080,13 @@ watch(
   flex-shrink: 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 20px;
-  max-height: 96px;
+  gap: 4px 18px;
+  padding: 7px 10px;
+  border: 1px solid var(--panel-edge);
+  background: var(--panel-inset);
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+  max-height: clamp(96px, 16vh, 148px);
   overflow-y: auto;
   font-size: 12px;
   line-height: 20px;
@@ -1099,7 +1101,15 @@ watch(
   gap: 4px 12px;
 }
 .legend-kind {
-  opacity: 0.6;
+  color: var(--panel-muted);
+}
+.legend-item strong {
+  font-weight: 600;
+}
+.legend-item:hover {
+  color: var(--panel-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .legend-item {
   display: inline-flex;

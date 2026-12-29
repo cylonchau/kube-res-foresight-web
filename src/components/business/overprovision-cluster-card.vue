@@ -273,13 +273,15 @@ const stats = computed(() => {
 .card {
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(128, 128, 128, 0.07);
+  background: var(--panel-inset);
+  border: 1px solid var(--panel-edge);
+  font-variant-numeric: tabular-nums;
 }
 .stat-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 2px 0;
+  padding: 4px 0;
   font-size: 12px;
 }
 .setup {

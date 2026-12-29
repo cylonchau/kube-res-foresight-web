@@ -6,6 +6,7 @@ import { type ECOption, useEcharts } from '@/hooks/common/echarts';
 import { valueAxisFor } from '@/utils/chart-axis';
 import { type ChartGroup, chartGroups, groupShown } from '@/utils/chart-groups';
 import { axisTimeLabelFor, formatDateTime } from '@/utils/date';
+import { sampleStats } from '@/utils/dashboard-stats';
 import { formatMeasured } from '@/utils/format';
 
 defineOptions({ name: 'OverprovisionLineChart' });
@@ -49,6 +50,7 @@ interface Props {
 }
 const props = withDefaults(defineProps<Props>(), { plotHeight: 230 });
 const { t, locale } = useI18n();
+const LEGEND_HEIGHT = 28;
 
 /** the width of the Requests and of the Limits, the same for both: 70% of the 5.6 the Requests was drawn with when it sat under another line */
 const CONFIG_WIDTH = 3.9;
@@ -56,7 +58,10 @@ const LINE_COLORS = ['#2080f0', '#18a058', '#f0a020', '#8e44ad', '#00a3a3', '#d0
 
 const lines = computed(() => props.spec.lines.filter(line => line.ts.length > 0 && groupShown(line.group)));
 const refs = computed(() => props.spec.refs.filter(ref => ref.value > 0 && groupShown(ref.group)));
-/** a chart whose every curve is filtered away says so, instead of drawing nothing */
+const summary = computed(() => {
+  const line = lines.value[0];
+  return lines.value.length === 1 ? sampleStats(line.ts, line.value) : null;
+});
 /**
  * Lines that sit on one value (a Requests that is also the recommended Requests) would hide each other: they are drawn as stripes, the first the widest and at the bottom,
  * each next one narrower and above it, so every one of them shows at its edge.
@@ -140,37 +145,22 @@ async function draw() {
   // a size in bytes has its ticks on round numbers of its unit: the top is the next one up, so no odd figure is written at the top of the axis
   const interval = 'interval' in axis ? (axis.interval as number | undefined) : undefined;
   const names = series.map(item => item.name as string);
-  const subtextLines = spec.figures ? Math.max(1, Math.ceil((spec.figures.length * 6.2) / 420)) : 0;
-  const titleH = 26 + subtextLines * 15;
-  const legendH = 28;
-  const total = titleH + legendH + props.plotHeight + 30;
-  if (domRef.value) domRef.value.style.height = `${total}px`;
-
   await updateOptions(
     opts =>
       ({
         ...opts,
-        title: {
-          text: spec.title,
-          subtext: spec.figures,
-          left: 4,
-          top: 0,
-          itemGap: 3,
-          textStyle: { fontSize: 13, fontWeight: 600 },
-          subtextStyle: { fontSize: 11, lineHeight: 15 }
-        },
         legend: {
           type: 'scroll',
-          top: titleH,
+          top: 0,
           left: 4,
           right: 4,
           itemWidth: 16,
           itemHeight: 8,
           itemGap: 12,
-          textStyle: { fontSize: 11 },
+          textStyle: { fontSize: 12 },
           data: names
         },
-        grid: { top: titleH + legendH, height: props.plotHeight, left: 8, right: 14, containLabel: true },
+        grid: { top: LEGEND_HEIGHT, height: props.plotHeight, left: 8, right: 14, containLabel: true },
         xAxis: {
           type: 'time',
           min: first,
@@ -183,7 +173,7 @@ async function draw() {
           scale: false,
           min: 0,
           max: interval ? Math.ceil(Math.max(...values, 0) / interval) * interval : undefined,
-          splitLine: { lineStyle: { type: 'dashed', opacity: 0.45 } },
+          splitLine: { lineStyle: { type: 'solid', opacity: 0.55 } },
           ...axis,
           name: ''
         },
@@ -222,13 +212,56 @@ onMounted(draw);
 
 <template>
   <div class="min-w-0">
+    <header class="panel-heading">
+      <strong>{{ spec.title }}</strong>
+      <span v-if="summary" class="panel-values">
+        <span :title="formatDateTime(summary.lastAt * 1000)">
+          {{ t('page.overprovision.panelLast') }}
+          <b>{{ formatMeasured(summary.last, spec.unit) }}</b>
+        </span>
+        <span>
+          {{ t('page.overprovision.panelPeak') }}
+          <b>{{ formatMeasured(summary.peak, spec.unit) }}</b>
+        </span>
+      </span>
+    </header>
+    <div v-if="spec.figures && hasData" class="panel-refs">{{ spec.figures }}</div>
     <NEmpty v-if="!hasCurves" class="h-120px justify-center" :description="t('page.overprovision.noData')" />
-    <div v-else-if="!hasData" class="all-hidden">{{ spec.title }} · {{ t('page.overprovision.chartAllHidden') }}</div>
-    <div v-show="hasData" ref="domRef" class="w-full" style="height: 320px"></div>
+    <div v-else-if="!hasData" class="all-hidden">{{ t('page.overprovision.chartAllHidden') }}</div>
+    <div v-show="hasData" ref="domRef" class="w-full" :style="{ height: plotHeight + LEGEND_HEIGHT + 30 + 'px' }"></div>
   </div>
 </template>
 
 <style scoped>
+.panel-heading,
+.panel-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 14px;
+}
+.panel-heading {
+  justify-content: space-between;
+  padding: 3px 5px 7px;
+  color: var(--panel-ink);
+  overflow-wrap: anywhere;
+}
+.panel-values,
+.panel-refs {
+  color: var(--panel-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.panel-values b {
+  color: var(--panel-ink);
+  font-weight: 600;
+}
+.panel-refs {
+  border-top: 1px solid var(--panel-edge);
+  padding: 6px 5px 3px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
 .all-hidden {
   padding: 24px 0;
   font-size: 12px;

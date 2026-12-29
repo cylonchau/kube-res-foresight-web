@@ -219,11 +219,14 @@ const summary = computed(() => {
   justify-content: space-between;
   gap: 2px 8px;
   padding: 4px 10px;
-  border-left: 3px solid rgba(115, 140, 170, 0.4);
+  border-radius: 6px;
+  background: var(--panel-inset);
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 .summary strong {
+  color: var(--panel-ink);
   font-size: 17px;
   line-height: 1.3;
 }

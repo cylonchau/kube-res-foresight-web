@@ -1760,12 +1760,14 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
   background: rgba(32, 160, 140, 0.055);
 }
 .plan-card {
+  background: var(--panel-bg);
+  font-variant-numeric: tabular-nums;
   display: grid;
   align-content: start;
   gap: 6px;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid rgba(128, 128, 128, 0.25);
+  border: 1px solid var(--panel-edge);
   border-radius: 8px;
 }
 
@@ -1775,7 +1777,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
   gap: 6px 8px;
   align-items: center;
   padding: 8px 12px;
-  border: 1px solid rgba(128, 128, 128, 0.25);
+  border: 1px solid var(--panel-edge);
   border-radius: 8px;
   font-size: 13px;
 }
@@ -1801,10 +1803,13 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
 
 .rec :deep(th.sel),
 .rec :deep(td.sel) {
-  background: rgba(32, 128, 240, 0.08);
+  background: var(--panel-tint);
 }
 
 .chart-filter {
+  padding: 7px 12px;
+  border-radius: 7px;
+  background: var(--panel-inset);
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
@@ -1815,10 +1820,14 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
 .chart-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
+  gap: 12px;
 }
 
 .chart-cell {
+  border: 1px solid var(--panel-edge);
+  background: var(--panel-bg);
+  padding: 8px;
+  border-radius: 8px;
   min-width: 0;
 }
 

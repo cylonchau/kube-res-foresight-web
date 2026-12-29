@@ -1118,6 +1118,12 @@ const local = {
       jvmScore: 'JVM 压力评分',
       jvmScoreHelp: '100 × (1 − 堆占用率 ÷ 压力阈值)，占用率到阈值时为 0；越高越从容。',
       jvmNoHeap: '没有读到堆已用和堆上限，算不出评分',
+      panelLast: '时段末值',
+      panelPeak: '采样峰值',
+      overviewModules: '匹配模块',
+      overviewEnabled: '已启用模块',
+      overviewNamespaces: '命名空间',
+      overviewWorkloads: '工作负载',
       listTitle: '模块列表',
       listHelp:
         '选一个模块进入它的资源大盘：请求、使用量、OOM 数量和各项指标都是向 Prometheus 实时查的，不用预测，也不算金额。可以先选命名空间再选实例，也可以直接点这里的“分析”。',
