@@ -40,6 +40,8 @@ import {
   fetchUpdateCluster
 } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
+import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
+import { formatPodResources } from '@/utils/reason-rules';
 import { renderMiniMarkdown } from '@/utils/mini-markdown';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
@@ -547,23 +549,18 @@ function objectText(c: Api.Cluster.Change) {
 function reasonText(c: Api.Cluster.Change) {
   const r = c.reasons?.[0];
   if (!r) return '';
-  return [r.reason, r.message].filter(Boolean).join(' · ');
+  return formatPodResources([r.reason, r.message].filter(Boolean).join(' · '), locale.value === 'zh-CN');
 }
 
-const MIB = 1024 * 1024;
-function memText(bytes: number) {
-  if (bytes >= 1024 * MIB) return `${Number((bytes / (1024 * MIB)).toFixed(2))} GiB`;
-  return `${Number((bytes / MIB).toFixed(1))} MiB`;
-}
 function resText(r?: Api.Cluster.Res | null) {
   if (!r) return '-';
-  return `${r.cpu_milli}m · ${memText(r.memory_bytes)}`;
+  return `${formatCpuMilli(r.cpu_milli)} · ${formatMemoryBytes(r.memory_bytes)}`;
 }
 function usageCpu(v: number | null) {
   return v === null || v === undefined ? p('usageNone') : `${Number(v.toFixed(3))}`;
 }
 function usageMem(v: number | null) {
-  return v === null || v === undefined ? p('usageNone') : memText(v);
+  return v === null || v === undefined ? p('usageNone') : formatMemoryBytes(v);
 }
 
 function renderUsageStatus(row: Api.Cluster.Change) {

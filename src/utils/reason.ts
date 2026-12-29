@@ -2,11 +2,11 @@
  * A reason the platform gave, in the language of the page: translated on a Chinese page (see utils/reason-rules.ts), as written on an English one.
  */
 import { getLocale } from '@/locales';
-import { translateReason } from './reason-rules';
+import { formatPodResources, translateReason } from './reason-rules';
 
 export function reasonText(text: string | null | undefined): string {
   if (!text) return '';
-  if (getLocale() !== 'zh-CN') return text.trim();
+  if (getLocale() !== 'zh-CN') return formatPodResources(text.trim());
   // the reasons of two sources of one figure are in one text, apart by " | "
   return text.includes(' | ') ? text.split(' | ').map(translateReason).join('；') : translateReason(text);
 }

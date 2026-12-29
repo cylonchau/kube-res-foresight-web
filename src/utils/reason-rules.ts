@@ -19,6 +19,7 @@ const bytes = (value: string) => formatBytes(Number(value), 2);
 const memoryAmount = (value: string) => (/^\d+$/.test(value) ? bytes(value) : value);
 /** the amount of a kept Pod spec with its unit; a record written before the unit was part of the sentence has the bare number */
 const specAmount = (value: string) => {
+  if (/^[\d.]+Mi$/.test(value)) return formatMemoryBytes(Number(value.slice(0, -2)) * 1024 ** 2);
   if (!/^\d+$/.test(value)) return value;
   return Number(value) >= 1024 * 1024 ? formatMemoryBytes(Number(value)) : formatCpuMilli(Number(value));
 };
@@ -52,6 +53,7 @@ const ageText = (age: string) =>
 type Rule = [RegExp, (m: RegExpMatchArray) => string];
 
 const RULES: Rule[] = [
+  [/^Pod memory request (\d+) bytes$/, m => 'Pod 内存 Requests ' + bytes(m[1])],
   [
     /^insufficient history: (\S+) needs (\d+) samples, got (\d+)$/,
     m => `历史不足：${m[1]} 至少需要 ${m[2]} 个样本，只有 ${m[3]} 个`
@@ -123,9 +125,10 @@ const RULES: Rule[] = [
     m => `按 ${m[1]} 近 24 小时的 CPU 预测，在模块的 Pod CPU Requests 和目标利用率下，最少和最多需要的副本数`
   ],
   [
-    /^ceil\(forecast x headroom ([\d.]+) \/ \(Pod (CPU|memory) request (\d+)(m| bytes) x target utilization (\d+)%\)\), kept within the module replica bounds$/,
+    /^ceil\(forecast x headroom ([\d.]+) \/ \(Pod (CPU|memory) request ([\d.]+)(m| bytes| [KMGT]?i?B) x target utilization (\d+)%\)\), kept within the module replica bounds$/,
     m => {
-      const size = m[4] === 'm' ? formatCpuMilli(Number(m[3])) : formatMemoryBytes(Number(m[3]));
+      const size =
+        m[4] === 'm' ? formatCpuMilli(Number(m[3])) : m[4] === ' bytes' ? formatMemoryBytes(Number(m[3])) : m[3] + m[4];
       return `⌈预测值 × 余量系数 ${m[1]} ÷（Pod ${m[2] === 'CPU' ? 'CPU' : '内存'} Requests ${size} × 目标利用率 ${m[5]}%）⌉，再限制在模块的副本上下限内`;
     }
   ],
@@ -299,7 +302,7 @@ const RULES: Rule[] = [
     m => `没有可用预测，也没有降级默认值：保持原值${m[1] ? `（跳过：${translateReason(m[1])}）` : ''}`
   ],
   [
-    /^raised to the OOM floor (\d+(?= bytes)|[\d.]+ [MG]iB)(?: bytes)? \((.*)\)$/,
+    /^raised to the OOM floor (\d+(?= bytes)|[\d.]+ (?:[KMGT]i)?B)(?: bytes)? \((.*)\)$/,
     m => `抬高到 OOM 下限 ${memoryAmount(m[1])}（${translateReason(m[2])}）`
   ],
   [/^the module maximum (\d+) is below the floor and caps it$/, m => `模块上限 ${m[1]} 低于该下限，以上限为准`],
@@ -541,11 +544,12 @@ const RULES: Rule[] = [
   ],
   [
     /^the fixed formula over (\S+) at (\S+): ([\d.e+-]+) cores of one Pod$/,
-    m => `按固定公式（${m[1]}，${m[2]}）：单 Pod ${m[3]} 核`
+    m => `按固定公式（${m[1]}，${m[2]}）：单 Pod ${formatCpuMilli(Number(m[3]) * 1000)}`
   ],
   [
-    /^the fixed formula over (\S+) at (\S+): (\d+) MiB of one Pod$/,
-    m => `按固定公式（${m[1]}，${m[2]}）：单 Pod ${m[3]} MiB`
+    /^the fixed formula over (\S+) at (\S+): ([\d.]+) ((?:[KMGT]i)?B) of one Pod$/,
+    m =>
+      `按固定公式（${m[1]}，${m[2]}）：单 Pod ${m[4] === 'MiB' ? formatMemoryBytes(Number(m[3]) * 1024 ** 2) : m[3] + ' ' + m[4]}`
   ],
   [/^a DaemonSet has no replica count to set$/, () => 'DaemonSet 没有副本数'],
   [
@@ -592,12 +596,12 @@ const RULES: Rule[] = [
     m => `${m[1]} 次 OOM（最近 ${formatDateTime(m[2])}），但没有工作集、上限或内存历史可用于确定下限`
   ],
   [
-    /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+|[\d.]+ [MG]iB), request in force (\d+|[\d.]+ [MG]iB) = limit (\d+|[\d.]+ [MG]iB) \/ limit ratio ([\d.]+)\) x OOM uplift ([\d.]+)$/,
+    /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+|[\d.]+ (?:[KMGT]i)?B), request in force (\d+|[\d.]+ (?:[KMGT]i)?B) = limit (\d+|[\d.]+ (?:[KMGT]i)?B) \/ limit ratio ([\d.]+)\) x OOM uplift ([\d.]+)$/,
     m =>
       `${m[2]} 天内 ${m[1]} 次 OOM（最近 ${formatDateTime(m[3])}）；max(工作集 ${memoryAmount(m[4])}，现行 Requests ${memoryAmount(m[5])} = 上限 ${memoryAmount(m[6])} ÷ 上限比例 ${m[7]}) × OOM 保护系数 ${m[8]}`
   ],
   [
-    /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+|[\d.]+ [MG]iB), limit (\d+|[\d.]+ [MG]iB)\) x OOM uplift ([\d.]+)$/,
+    /^(\d+) OOM kill\(s\) in (\d+) days, latest (\S+); max\(working set (\d+|[\d.]+ (?:[KMGT]i)?B), limit (\d+|[\d.]+ (?:[KMGT]i)?B)\) x OOM uplift ([\d.]+)$/,
     m =>
       `${m[2]} 天内 ${m[1]} 次 OOM（最近 ${formatDateTime(m[3])}）；max(工作集 ${memoryAmount(m[4])}，上限 ${memoryAmount(m[5])}) × OOM 保护系数 ${m[6]}`
   ],
@@ -648,12 +652,12 @@ const RULES: Rule[] = [
   [/^taken: no forecast-made spec in force yet$/, () => '采用：还没有在用的推荐规格'],
   [/^taken: the spec in force is outside the module's bounds$/, () => '采用：在用规格超出模块上下限'],
   [
-    /^the Pod spec is kept at ([\d.]+(?:m|Mi)?): the forecast moved ([\d.]+)%, within the (\d+)% that changes it$/,
+    /^the Pod spec is kept at ([\d.]+(?:m|Mi| (?:[KMGT]i)?B)?): the forecast moved ([\d.]+)%, within the (\d+)% that changes it$/,
     m => `Pod 规格保持 ${specAmount(m[1])}：变化 ${m[2]}%，未超过 ${m[3]}%`
   ],
   [/^kept: the forecast moved ([\d.]+)%, within (\d+)%$/, m => `保持：变化 ${m[1]}%，未超过 ${m[2]}%`],
   [
-    /^the Pod spec is kept at ([\d.]+(?:m|Mi)?): a decrease waits until the spec has stood for (\S+) \(changed (\S+) ago\)$/,
+    /^the Pod spec is kept at ([\d.]+(?:m|Mi| (?:[KMGT]i)?B)?): a decrease waits until the spec has stood for (\S+) \(changed (\S+) ago\)$/,
     m => `Pod 规格保持 ${specAmount(m[1])}：下调要等规格稳定 ${m[2]}（${m[3]} 前改过）`
   ],
   [/^kept: a decrease of ([\d.]+)% waits out the (\S+) hold$/, m => `保持：下调 ${m[1]}% 需等待 ${m[2]}`],
@@ -786,8 +790,42 @@ function translateWhole(text: string): string | null {
   return fromTemplates(text);
 }
 
+// Older Operator records embed Kubernetes quantities in free text. Only
+// interpret values attached to explicit resource fields, never IDs or counts.
+function podQuantity(resource: string, raw: string, chinese: boolean) {
+  const cpu = resource.toLowerCase() === 'cpu';
+  if (cpu) {
+    if (!/^\d+(?:\.\d+)?m?$/.test(raw)) return raw;
+    return formatCpuMilli(raw.endsWith('m') ? Number(raw.slice(0, -1)) : Number(raw) * 1000, chinese ? '核' : 'cores');
+  }
+  const match = raw.match(/^(\d+(?:\.\d+)?)\s*(Ki|Mi|Gi|Ti|bytes|B)?$/);
+  if (!match) return raw;
+  const factors: Record<string, number> = { Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3, Ti: 1024 ** 4 };
+  return formatMemoryBytes(Number(match[1]) * (factors[match[2]] ?? 1));
+}
+
+export function formatPodResources(text: string, chinese = false) {
+  if (!/\b(?:memory|cpu) (?:request|limit)/i.test(text)) return text;
+  const name = (kind: string) => (kind.toLowerCase() === 'cpu' ? 'CPU' : chinese ? '内存' : 'Memory');
+  const blocked = text.replace(
+    /\bthe (memory|cpu) request ([\d.]+(?:[a-z]+| [KMGT]iB)?) is above the limit ([\d.]+(?:[a-z]+| [KMGT]iB)?), left as it is/gi,
+    (_, kind, req, lim) => {
+      const r = podQuantity(kind, req, chinese);
+      const l = podQuantity(kind, lim, chinese);
+      return chinese
+        ? name(kind) + ' Requests ' + r + ' 超过 Limits ' + l + '，保留原配置'
+        : name(kind) + ' Requests ' + r + ' exceed Limits ' + l + ', unchanged';
+    }
+  );
+  return blocked.replace(
+    /\b(memory|cpu) (requests?|limits?) ([\d.]+(?:[a-z]+| (?:[KMGT]iB|bytes|B))?)(?=$|[,;；，)）])/gi,
+    (_, kind, field, value) =>
+      name(kind) + (field.toLowerCase().startsWith('r') ? ' Requests ' : ' Limits ') + podQuantity(kind, value, chinese)
+  );
+}
+
 export function translateReason(text: string | null | undefined): string {
-  const said = translateSentence(text);
+  const said = formatPodResources(translateSentence(text), true);
   // the formulas write their CPU figures in "cores"; a sentence that was not translated stays exactly as it is
   return said === (text ?? '').trim() ? said : said.replace(/(\d) cores\b/g, '$1 核');
 }

@@ -14,7 +14,7 @@ import { useTableSort } from '@/hooks/business/use-table-sort';
 import { fetchGetAdmissions, fetchBatchDeleteRecords } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
 import { decisionLabel } from '@/utils/decision-mode';
-import { formatBytes, formatMilli } from '@/utils/format';
+import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
 import { copyCell } from '@/utils/copy-cell';
 import { reasonText } from '@/utils/reason';
 import { operateWidth } from '@/utils/operate-width';
@@ -84,8 +84,8 @@ function resetSearch() {
   Object.assign(search, { moduleId: null, applied: null, origin: null, keyword: '', range: lastHours(24 * 7) });
 }
 
-const cpu = (value: number) => (value ? formatMilli(value) : '-');
-const memory = (value: number) => (value ? formatBytes(value) : '-');
+const cpu = (value: number) => (value ? formatCpuMilli(value) : '-');
+const memory = (value: number) => (value ? formatMemoryBytes(value) : '-');
 const change = (now: number, before: number, format: (value: number) => string) =>
   before && now && before !== now ? `${format(before)} → ${format(now)}` : format(now);
 
@@ -356,12 +356,12 @@ onMounted(async () => {
                 value: detail?.mode ? t(`page.forecast.modules.mode_${detail.mode}`) : ''
               },
               { label: t('page.forecast.recommendations.algorithm'), value: detail?.algorithm },
-              { label: 'CPU requests', value: detail ? change(detail.cpu_milli, detail.original_cpu_milli, cpu) : '' },
+              { label: 'CPU Requests', value: detail ? change(detail.cpu_milli, detail.original_cpu_milli, cpu) : '' },
               {
                 label: t('page.forecast.admissions.memory'),
                 value: detail ? change(detail.memory_bytes, detail.original_memory_bytes, memory) : ''
               },
-              { label: 'CPU limits', value: detail ? cpu(detail.limit_cpu_milli) : '' },
+              { label: 'CPU Limits', value: detail ? cpu(detail.limit_cpu_milli) : '' },
               {
                 label: t('page.forecast.admissions.limitMemory'),
                 value: detail ? memory(detail.limit_memory_bytes) : ''

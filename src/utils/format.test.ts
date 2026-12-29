@@ -24,14 +24,15 @@ test('a CPU request reads in millicores below a core and in cores from one', () 
   assert.equal(formatCpuMilli(Number.NaN), '-');
 });
 
-test('a memory request reads as a manifest writes it', () => {
-  assert.equal(formatMemoryBytes(320 * MIB), '320Mi');
-  assert.equal(formatMemoryBytes(420 * MIB), '420Mi');
-  assert.equal(formatMemoryBytes(1024 * MIB), '1Gi');
-  assert.equal(formatMemoryBytes(2048 * MIB), '2Gi');
-  assert.equal(formatMemoryBytes(1088 * MIB), '1088Mi');
-  assert.equal(formatMemoryBytes(0), '0Mi');
-  assert.equal(formatMemoryBytes(320.5 * MIB), '320.5Mi');
+test('configured memory uses readable binary units', () => {
+  assert.equal(formatMemoryBytes(320 * MIB), '320 MiB');
+  assert.equal(formatMemoryBytes(420 * MIB), '420 MiB');
+  assert.equal(formatMemoryBytes(1024 * MIB), '1 GiB');
+  assert.equal(formatMemoryBytes(2048 * MIB), '2 GiB');
+  assert.equal(formatMemoryBytes(1088 * MIB), '1.06 GiB');
+  assert.equal(formatMemoryBytes(0), '0 MiB');
+  assert.equal(formatMemoryBytes(320.5 * MIB), '320.5 MiB');
+  assert.equal(formatMemoryBytes(3498861554), '3.26 GiB');
   assert.equal(formatMemoryBytes(undefined), '-');
 });
 

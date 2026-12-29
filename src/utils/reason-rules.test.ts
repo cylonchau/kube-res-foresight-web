@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { translateReason } from './reason-rules.ts';
+import { formatPodResources, translateReason } from './reason-rules.ts';
 
 test('the sentences the platform writes are said in Chinese', () => {
   const cases = [
@@ -103,5 +103,33 @@ test('the reasons a figure of the dashboard is missing, of the operator and of P
   assert.equal(
     translateReason('provisional: 30% of the window has data, 25% accepted here, more is asked: raised, never lowered'),
     '暂定：统计窗口里只有 30% 有数据（模块接受 25% 起，系统要求更高）：数值只升不降'
+  );
+});
+
+test('Pod changes show units for legacy bytes and new audit messages', () => {
+  const old = 'decision from platform:rule; Pod spec written (simulator: cpu limit 800m, memory limit 3498861554)';
+  const display = translateReason(old);
+  assert.match(display, /simulator: CPU Limits 800m, 内存 Limits 3\.26 GiB/);
+  assert.equal(display, translateReason(old.replace('3498861554', '3.26 GiB')));
+  assert.match(formatPodResources(old), /Memory Limits 3\.26 GiB/);
+  assert.equal(translateReason('Pod memory request 3498861554 bytes'), 'Pod 内存 Requests 3.26 GiB');
+  assert.match(
+    translateReason('app: the memory request 4Gi is above the limit 3498861554, left as it is'),
+    /内存 Requests 4 GiB 超过 Limits 3\.26 GiB/
+  );
+  assert.equal(
+    formatPodResources('sim-3498861554: cpu request 2, memory request 512Mi'),
+    'sim-3498861554: CPU Requests 2 cores, Memory Requests 512 MiB'
+  );
+  assert.equal(formatPodResources('version 3498861554, replicas 3'), 'version 3498861554, replicas 3');
+});
+
+test('resource reasons accept historical and current units', () => {
+  assert.match(translateReason('the fixed formula over 7d at P90: 0.8 cores of one Pod'), /800m/);
+  assert.match(translateReason('the fixed formula over 7d at P90: 3072 MiB of one Pod'), /3 GiB/);
+  assert.match(translateReason('the fixed formula over 7d at P90: 3.26 GiB of one Pod'), /3.26 GiB/);
+  assert.match(
+    translateReason('the Pod spec is kept at 3.26 GiB: the forecast moved 4.0%, within the 20% that changes it'),
+    /规格保持 3.26 GiB/
   );
 });
