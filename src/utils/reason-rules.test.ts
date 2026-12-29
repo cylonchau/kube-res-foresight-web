@@ -133,3 +133,13 @@ test('resource reasons accept historical and current units', () => {
     /规格保持 3.26 GiB/
   );
 });
+
+test('a hold distinguishes the trigger from the platform source', () => {
+  assert.match(
+    translateReason(
+      'decision from platform:rule; replica protection holds scale-in (emergency); blocked replica change 3 -> 2'
+    ),
+    /紧急保护触发/
+  );
+  assert.match(translateReason('replica protection holds scale-in (short)'), /短期窗口/);
+});

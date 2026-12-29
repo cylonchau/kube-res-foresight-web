@@ -1031,7 +1031,7 @@ const local = {
       publishedTarget: 'Published target',
       noCalculation: 'Insufficient data',
       usageLimitHelp:
-        'Usage rows show measured means. Limits rows show mean limits and usage shares. Without limit samples the share uses the current limit for comparison.',
+        'Requests rows show usage per Pod. Limits show the window mean per Pod. Preset queries sum container limits within each Pod before averaging across matched Pods. If samples are missing, only the share uses the current limit.',
       repCount: '{n} replicas',
       replicasNeedBy: 'Needed by the {r}',
       schemeByConfigNote: 'The replicas stay {n}; only the CPU and memory Requests and Limits of a Pod change',
@@ -1470,7 +1470,8 @@ const local = {
       colCpuReqRec: 'CPU Requests recommended (one Pod)',
       colMemReqNow: 'Memory Requests now (one Pod)',
       colMemReqRec: 'Memory Requests recommended (one Pod)',
-      colSchemeItem: 'Item',
+      colSchemeItem: 'Calculation',
+      observationsOnly: 'Observations only',
       repRequestsCaliberHelp:
         'The CPU Requests and Memory Requests in this area are those of one Pod: the Requests each Pod has now, which the replicas are worked out against.',
       colRecShort: 'Recommended',
@@ -4089,6 +4090,9 @@ const local = {
           'Not degraded: no way of deciding that is on works this figure out, so the default set on the module is used.'
       },
       snapshots: {
+        admissionRecords: 'Admission records',
+        podWritten: 'Pod spec updated',
+        reportReason: 'Execution reason',
         name: '{module} recommendation {version}',
         history: 'Snapshot history',
         backToHistory: 'Back to the history',
@@ -4754,7 +4758,8 @@ const local = {
         afterGuard: 'Subsequently adjusted to {n}',
         keep: 'Hold the sampled {n} replicas. A hold alone cannot scale out.',
         holdReason: 'Scale-in held',
-        observed: 'Desired {desired}, ready {ready}',
+        observed:
+          'Operator read desired {desired} from Kubernetes spec.replicas, ready {ready}. The desired count comes from the workload and can hold scale-in.',
         pressure: 'Window needs {n} replicas',
         stableHold: 'Observing for {n} min since {time}',
         unknownHold: 'Trigger unavailable in snapshot',
@@ -5531,6 +5536,7 @@ const local = {
         mean_config: 'Observed configuration from Prometheus on the same basis as usage.',
         compactReplicas: 'replicas',
         lastValues: 'Last available value per line in this range',
+        ruleFactors: '{pod} per Pod × {n} replicas',
         rule_amount: '{caliber} recommended',
         rule_replicas: '{caliber} recommended replicas',
         ruleLatestAt: 'No result of the recommendation mode in this time range; the newest was calculated at {at}',

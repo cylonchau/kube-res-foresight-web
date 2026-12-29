@@ -6,9 +6,9 @@ import type { DataTableColumns } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import RecommendationExplain from '@/components/business/recommendation-explain.vue';
 import { usePagedList } from '@/hooks/business/use-paged-list';
-import { fetchGetSnapshot, fetchGetSnapshots } from '@/service/api';
+import { fetchGetSnapshot, fetchGetSnapshots, fetchGetExecutions, fetchGetAdmissions } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
-import { formatResource, roundedResource, workedOut } from '@/utils/format';
+import { formatCpuMilli, formatMemoryBytes, formatResource, roundedResource, workedOut } from '@/utils/format';
 import { snapshotReasonText } from '@/utils/snapshot-text';
 import { operateWidth } from '@/utils/operate-width';
 import { operateProps } from '@/utils/operate-button';
@@ -29,6 +29,7 @@ const props = defineProps<{
   moduleName: string;
   /** open on the snapshot that covers this recommendation version (an execution names the version it acted on) */
   focusVersion?: number | null;
+  report?: Api.Forecast.Execution;
 }>();
 const emit = defineEmits<{ 'update:show': [value: boolean] }>();
 const { t } = useI18n();
@@ -115,7 +116,7 @@ const resultText = (row: Api.Forecast.Snapshot) =>
   ].join(' · ');
 
 async function openDetail(row: Api.Forecast.Snapshot) {
-  const { data } = await fetchGetSnapshot(row.id);
+  const { data } = await fetchGetSnapshot(row.id, false);
   detail.value = data ?? null;
 }
 
@@ -163,6 +164,82 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
       )
   }
 ]);
+
+type RecordRow = Api.Forecast.Execution | Api.Forecast.Admission;
+const snapshotKey = (row: Api.Forecast.Snapshot) => row.id;
+const recordKind = ref<'execution' | 'admission' | null>(null);
+const records = usePagedList<RecordRow>(async (page, pageSize) => {
+  const d = detail.value;
+  if (!d || !recordKind.value) return null;
+  const params = {
+    module_id: d.module_id,
+    version_from: d.version,
+    version_until: d.span_end || undefined,
+    page,
+    page_size: pageSize
+  };
+  if (recordKind.value === 'execution') return (await fetchGetExecutions({ ...params, changes_only: true })).data;
+  return (await fetchGetAdmissions(params)).data;
+});
+records.pagination.pageSize = 8;
+records.pagination.showSizePicker = false;
+function showRecords(kind: 'execution' | 'admission') {
+  recordKind.value = kind;
+  records.rows.value = [];
+  records.search();
+}
+watch(
+  () => props.show,
+  () => {
+    recordKind.value = null;
+  }
+);
+const recordColumns = computed<DataTableColumns<RecordRow>>(() => [
+  { key: 'created_at', title: t('common.createTime'), width: 162, render: r => formatDateTime(r.created_at) },
+  {
+    key: 'version',
+    title: t('page.forecast.recommendations.version'),
+    width: 136,
+    render: r =>
+      'decision_version' in r
+        ? versionText(r.decision_label, r.decision_version)
+        : versionText(r.version_label, r.version)
+  },
+  {
+    key: 'change',
+    title: t('page.forecast.admissions.result'),
+    width: 235,
+    render: r => {
+      if ('action' in r) {
+        const action =
+          r.current === r.desired
+            ? r.reason?.includes('Pod spec written (')
+              ? t('page.forecast.snapshots.podWritten')
+              : t('page.forecast.recommendations.result_' + r.result, r.result)
+            : scalingActionText(r.action);
+        return action + ' · ' + r.current + ' → ' + r.desired;
+      }
+      const cpu = (n: number) => (n ? formatCpuMilli(n) : '—');
+      const mem = (n: number) => (n ? formatMemoryBytes(n) : '—');
+      return h('div', [
+        h('b', t('page.forecast.admissions.' + (r.applied ? 'applied' : 'refused')) + ' · ' + r.container),
+        h(
+          'div',
+          'Requests · ' +
+            cpu(r.original_cpu_milli) +
+            ' / ' +
+            mem(r.original_memory_bytes) +
+            ' → ' +
+            cpu(r.cpu_milli) +
+            ' / ' +
+            mem(r.memory_bytes)
+        ),
+        h('div', 'Limits · ' + cpu(r.limit_cpu_milli) + ' / ' + mem(r.limit_memory_bytes))
+      ]);
+    }
+  },
+  { key: 'reason', title: t('page.forecast.admissions.reason'), render: r => reasonText(r.reason) || '—' }
+]);
 </script>
 
 <template>
@@ -178,6 +255,27 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
         {{ t('page.forecast.snapshots.backToHistory') }}
       </NButton>
 
+      <section
+        v-if="
+          report &&
+          report.decision_version >= detail.version &&
+          (!detail.span_end || report.decision_version < detail.span_end)
+        "
+        class="rounded-6px bg-primary/5 p-10px"
+      >
+        <b>
+          {{ t('page.forecast.snapshots.reportReason') }} ·
+          {{ t('page.forecast.recommendations.result_' + report.result, report.result) }} · {{ report.current }} →
+          {{ report.desired }}
+        </b>
+        <div>
+          {{
+            report.result === 'held' && (!report.reason || /^decision from [^;]+$/.test(report.reason))
+              ? t('page.forecast.executions.reasonMissing')
+              : reasonText(report.reason)
+          }}
+        </div>
+      </section>
       <section>
         <div class="mb-6px font-medium">{{ t('page.forecast.snapshots.partVersion') }}</div>
         <NDescriptions :column="2" size="small" label-placement="left" bordered>
@@ -220,22 +318,13 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
         <div class="mb-6px font-medium">{{ t('page.forecast.snapshots.partWhy') }}</div>
         <div class="text-13px leading-22px">{{ whyText(detail.snapshot_reason) }}</div>
         <div class="text-13px leading-22px opacity-70">{{ spanText(detail) }}</div>
-        <div v-if="detail.executions?.length" class="mt-6px">
-          <div class="mb-4px text-13px font-medium">{{ t('page.forecast.snapshots.executions') }}</div>
-          <div v-for="item in detail.executions" :key="item.id" class="execution">
-            <div class="flex flex-wrap items-center gap-10px">
-              <time class="opacity-70">{{ formatDateTime(item.created_at) }}</time>
-              <strong>{{ scalingActionText(item.action) }} · {{ item.current }} → {{ item.desired }}</strong>
-              <NTag
-                size="small"
-                :bordered="false"
-                :type="item.result === 'applied' ? 'success' : item.result === 'failed' ? 'error' : 'default'"
-              >
-                {{ t(`page.forecast.recommendations.result_${item.result}`, item.result) }}
-              </NTag>
-            </div>
-            <div v-if="item.reason" class="mt-4px">{{ reasonText(item.reason) }}</div>
-          </div>
+        <div class="mt-8px flex gap-8px">
+          <NButton size="small" @click="showRecords('execution')">
+            {{ t('page.forecast.snapshots.executions') }}
+          </NButton>
+          <NButton size="small" @click="showRecords('admission')">
+            {{ t('page.forecast.snapshots.admissionRecords') }}
+          </NButton>
         </div>
       </section>
 
@@ -256,20 +345,26 @@ const columns = computed<DataTableColumns<Api.Forecast.Snapshot>>(() => [
       :columns="columns"
       :data="list.rows.value"
       :pagination="list.pagination"
-      :row-key="(row: Api.Forecast.Snapshot) => row.id"
+      :row-key="snapshotKey"
       :scroll-x="720"
     />
   </NModal>
+  <NModal
+    :show="Boolean(recordKind && detail && show)"
+    preset="card"
+    class="w-980px max-w-95vw"
+    :title="t('page.forecast.snapshots.' + (recordKind === 'execution' ? 'executions' : 'admissionRecords'))"
+    @update:show="v => !v && (recordKind = null)"
+  >
+    <NDataTable
+      remote
+      size="small"
+      :pagination="records.pagination"
+      :data="records.rows.value"
+      :columns="recordColumns"
+      :loading="records.loading.value"
+      :max-height="440"
+      :row-key="(r: RecordRow) => r.id"
+    />
+  </NModal>
 </template>
-
-<style scoped>
-.execution {
-  padding: 10px 0;
-  border-top: 1px solid rgba(128, 128, 128, 0.2);
-  font-size: 13px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-  font-variant-numeric: tabular-nums;
-}
-</style>

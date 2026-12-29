@@ -79,6 +79,9 @@ function status(emergency: boolean) {
       </div>
     </div>
     <div class="explain">
+      <p v-if="guard.settings.mode && guard.current">
+        {{ t('page.forecast.replicaCalc.observed', { desired: guard.current, ready: guard.ready ?? '—' }) }}
+      </p>
       <p>
         <strong>{{ r('history') }}</strong>
         {{ guard.period }} {{ guard.caliber }} · {{ r('historyHint') }}

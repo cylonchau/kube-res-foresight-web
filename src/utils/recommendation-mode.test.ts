@@ -1,3 +1,4 @@
+import { recommendationFactors } from './recommendation-mode.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -112,4 +113,12 @@ test('history aligns memory configuration and recommendations with observed repl
   const h = { ...history, current: [], series: { ...history.series, P90: [{ ...point(10, 0, 8), memory_bytes: 12 }] } };
   assert.deepEqual(ruleCurves(h, 'memory', true, label, c.actual_replicas)[0].data, [[10000, 36]]);
   assert.ok(!ruleCurves(h, 'memory', true, label, series(0)).some(r => r.figure === 'amount'));
+});
+
+test('a 24-core historical recommendation shows its own Pod and replica factors', () => {
+  const h = { ...history, current: [point(10, 1000, 8)], series: { ...history.series, P90: [point(10, 3000, 5)] } };
+  const line = ruleCurves(h, 'cpu', true, label)[0];
+  assert.deepEqual(recommendationFactors(line, 11000, 24), { pod: 3, replicas: 8 });
+  assert.equal(recommendationFactors(line, 9000, 24), null);
+  assert.equal(recommendationFactors(line, 11000, 9), null);
 });

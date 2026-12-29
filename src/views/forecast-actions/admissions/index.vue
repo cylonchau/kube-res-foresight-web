@@ -16,6 +16,7 @@ import { formatDateTime } from '@/utils/date';
 import { decisionLabel } from '@/utils/decision-mode';
 import { formatCpuMilli, formatMemoryBytes } from '@/utils/format';
 import { copyCell } from '@/utils/copy-cell';
+import SnapshotHistoryModal from '@/components/business/snapshot-history-modal.vue';
 import { reasonText } from '@/utils/reason';
 import { operateWidth } from '@/utils/operate-width';
 import { versionText } from '@/utils/version-label';
@@ -84,6 +85,7 @@ function resetSearch() {
   Object.assign(search, { moduleId: null, applied: null, origin: null, keyword: '', range: lastHours(24 * 7) });
 }
 
+const focused = ref<Api.Forecast.Admission | null>(null);
 const cpu = (value: number) => (value ? formatCpuMilli(value) : '-');
 const memory = (value: number) => (value ? formatMemoryBytes(value) : '-');
 const change = (now: number, before: number, format: (value: number) => string) =>
@@ -151,7 +153,20 @@ const columnMap: Record<string, any> = {
     width: 140,
     align: 'center',
     sorter: true,
-    render: (row: Api.Forecast.Admission) => versionText(row.version_label, row.version)
+    render: (row: Api.Forecast.Admission) =>
+      row.version > 0
+        ? h(
+            NButton,
+            {
+              text: true,
+              type: 'primary',
+              onClick: () => {
+                focused.value = row;
+              }
+            },
+            () => versionText(row.version_label, row.version)
+          )
+        : '—'
   },
   cpu: {
     title: 'CPU',
@@ -372,6 +387,13 @@ onMounted(async () => {
           : []
       "
       @update:show="value => !value && (detail = null)"
+    />
+    <SnapshotHistoryModal
+      :show="!!focused"
+      :module-id="focused?.module_id ?? null"
+      :module-name="focused ? moduleName(focused.module_id) : ''"
+      :focus-version="focused?.version ?? null"
+      @update:show="v => !v && (focused = null)"
     />
   </div>
 </template>

@@ -13,6 +13,8 @@ export function ruleTarget(kind: string): RuleTarget {
 }
 
 export interface RuleCurve {
+  /** Divisors retained from the same cycles as data, for inspection of held totals. */
+  counts?: number[];
   name: string;
   /** a basis of the recommendation, or what the workload was set to when each cycle ran */
   caliber: Api.RecommendationMode.Caliber | 'running';
@@ -47,12 +49,13 @@ export function ruleCurves(
   const target = ruleTarget(kind);
   const running = new Map((history.current || []).map(point => [point.at, point.replicas]));
   const replicasAt = replicaLookup(actualReplicas);
+  const countAt = (at: number) => running.get(at) ?? replicasAt(at * 1000);
   const amount = (point: Api.RecommendationMode.HistoryPoint) => {
     const own = target === 'cpu' ? point.cpu_milli : point.memory_bytes;
     if (own === null || own === undefined) return null;
     const value = target === 'cpu' ? own / 1000 : own;
     if (!perTotal) return value;
-    const replicas = running.get(point.at) ?? replicasAt(point.at * 1000);
+    const replicas = countAt(point.at);
     return replicas ? value * replicas : null;
   };
   const lines: Array<[RuleCurve['caliber'], Api.RecommendationMode.HistoryPoint[]]> = [
@@ -72,7 +75,13 @@ export function ruleCurves(
   ) => {
     // a cycle without the figure is no point: the one before stands until the next (see heldLine in series-gaps)
     const data = all.filter((point): point is [number, number] => point[1] !== null);
-    if (data.length) curves.push({ name: label(caliber, figure), caliber, figure, data, axis, optIn });
+    if (data.length) {
+      const counts =
+        perTotal && figure === 'amount' && caliber !== 'running'
+          ? data.map(([ms]) => countAt(ms / 1000) ?? 0)
+          : undefined;
+      curves.push({ name: label(caliber, figure), caliber, figure, data, axis, optIn, counts });
+    }
   };
   if (target === 'cpu' || target === 'memory') {
     for (const [caliber, points] of lines) {
@@ -215,4 +224,19 @@ export function configCurves(c: Api.Forecast.Compare): RuleCurve[] {
       });
   }
   return curves;
+}
+
+export function recommendationFactors(curve: RuleCurve | undefined, at: number, value: number) {
+  if (!curve?.counts) return null;
+  let lo = 0,
+    hi = curve.data.length;
+  while (lo < hi) {
+    const mid = Math.floor((hi + lo) / 2);
+    if (curve.data[mid][0] <= at) lo = mid + 1;
+    else hi = mid;
+  }
+  const i = lo - 1;
+  const n = curve.counts[i];
+  if (!n || curve.data[i]?.[1] !== value) return null;
+  return { pod: value / n, replicas: n };
 }

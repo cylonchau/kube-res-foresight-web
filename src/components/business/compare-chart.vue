@@ -4,6 +4,7 @@ import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { recommendationHits } from '@/utils/recommendation-hit';
 import { NButton, NCheckbox, NEmpty, NPopover } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
+import { recommendationFactors } from '@/utils/recommendation-mode';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { type ECOption, useEcharts } from '@/hooks/common/echarts';
 import { axisTimeLabelFor, formatDateTime } from '@/utils/date';
@@ -640,6 +641,17 @@ function figureAt(line: (typeof picks)[number], at: number): { value: number; re
  * that have a point right at the pointer, so with lines on different time grids (the actual values every minute, a forecast every few) most of them dropped out;
  * here a line is listed whenever it has a figure there.
  */
+function breakDown(name: string, at: number, value: number) {
+  if (!props.unit) return '';
+  const factors = recommendationFactors(
+    props.rules.find(r => r.name === name),
+    at,
+    value
+  );
+  return factors
+    ? ' (' + say('ruleFactors', { pod: formatMetric(factors.pod, props.unit), n: factors.replicas }) + ')'
+    : '';
+}
 function nearestTooltip(at: number) {
   const rows = [`<b>${stamp(at)}</b>`];
   for (const line of picks) {
@@ -653,7 +665,7 @@ function nearestTooltip(at: number) {
       line.kind === 'forecast' && figure.replicas !== null && figure.replicas !== undefined
         ? ` · ${say('predictedReplicas')} ${figure.replicas}`
         : '';
-    rows.push(`${sample}${entry.label}: ${text}${needs}`);
+    rows.push(`${sample}${entry.label}: ${text}${needs}${breakDown(line.name, at, figure.value)}`);
   }
   if (inHole(at)) rows.push(`<span style="opacity:.7">${say('gapHere')}</span>`);
   return rows.join('<br/>');
@@ -707,7 +719,7 @@ function inspectAt(x: number, y: number) {
   const rows = hits.map(hit => {
     const entry = entryOf(hit.name)!;
     const amount = hit.axis === 1 || !props.unit ? formatDecimal(hit.value, 0) : formatMetric(hit.value, props.unit);
-    return { entry, amount };
+    return { entry, amount: amount + breakDown(hit.name, hit.at, hit.value) };
   });
   const right = focus.x > c.getWidth() / 2;
   const below = focus.y < c.getHeight() / 2;

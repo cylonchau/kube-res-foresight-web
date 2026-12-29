@@ -106,6 +106,8 @@ function resetSearch() {
 
 function executionReason(row: Api.Forecast.Execution) {
   const reason = reasonText(row.reason);
+  if (row.result === 'held' && (!row.reason || /^decision from [^;]+$/.test(row.reason)))
+    return t('page.forecast.executions.reasonMissing');
   if (reason) return reason;
   if (row.result === 'conflict') return t('page.forecast.executions.controllerConflict');
   if (row.result === 'held' || row.result === 'error') return t('page.forecast.executions.reasonMissing');
@@ -208,15 +210,17 @@ const columnMap: Record<string, any> = {
     render(row: Api.Forecast.Execution) {
       const change = ['ScaleUp', 'ScaleDown'].includes(row.action) ? scalingActionText(row.action) : '';
       const result = t(`page.forecast.recommendations.result_${row.result}`, row.result);
-      const label = change && row.result === 'applied' ? change : [change, result].filter(Boolean).join(' · ');
+      const label =
+        row.result === 'applied' && row.reason?.includes('Pod spec written (') && !change
+          ? t('page.forecast.snapshots.podWritten')
+          : change && row.result === 'applied'
+            ? change
+            : [change, result].filter(Boolean).join(' · ');
       const tag = h(
         NTag,
         { size: 'small', bordered: false, type: resultType(row.result), title: executionReason(row) },
         () => label
       );
-      if (['held', 'error', 'conflict'].includes(row.result) && !reasonColumnShown()) {
-        return h('div', [tag, h('div', { class: 'mt-4px text-12px leading-16px break-words' }, executionReason(row))]);
-      }
       return tag;
     }
   },
@@ -347,15 +351,11 @@ const cfg = useTableColumnConfig({
   ].filter(key => canDelete || key !== '__selection__')
 });
 
-function reasonColumnShown() {
-  return cfg.columnChecks.value.some(col => col.key === 'reason' && col.checked);
-}
-
 /** The snapshot an execution acted on, opened over this page: no other page is opened. */
-const snapshotOf = ref<{ moduleId: number; version: number } | null>(null);
+const snapshotOf = ref<{ moduleId: number; version: number; report: Api.Forecast.Execution } | null>(null);
 const showOutcomes = ref(false);
 function openSnapshot(row: Api.Forecast.Execution) {
-  snapshotOf.value = { moduleId: row.module_id, version: row.decision_version };
+  snapshotOf.value = { moduleId: row.module_id, version: row.decision_version, report: row };
 }
 
 watch(cluster, () => list.search());
@@ -481,6 +481,7 @@ onMounted(async () => {
       :module-id="snapshotOf?.moduleId ?? null"
       :module-name="snapshotOf ? moduleName(snapshotOf.moduleId) : ''"
       :focus-version="snapshotOf?.version ?? null"
+      :report="snapshotOf?.report"
       @update:show="value => !value && (snapshotOf = null)"
     />
   </div>

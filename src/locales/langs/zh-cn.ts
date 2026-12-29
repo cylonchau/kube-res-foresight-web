@@ -622,7 +622,8 @@ const local = {
         smoothing: '{n} 分钟平滑',
         raw: '原始值',
         rounds: '已确认 {n}/{total} 轮',
-        formula: '计算明细 · 总用量 ÷（单 Pod Requests × 目标比例），向上取整。内存紧急保护还会检查上限。',
+        formula:
+          '计算明细 · 同一时刻全部 Pod 用量合计，按所选窗口统计后 ÷（单 Pod Requests × 目标比例），向上取整。内存紧急保护还会检查上限。',
         analysisTitle: '副本计算与执行依据',
         readJob: '刷新均值和作业',
         trial: '单次试算',
@@ -713,7 +714,7 @@ const local = {
         preview: '试算需求',
         hold: '暂缓缩容',
         ready: '就绪 / 期望',
-        usage: '总用量',
+        usage: '全部 Pod 合计',
         basis: '统计依据',
         need: '所需副本 / 生效下限',
         samples: '有效点数 / 采样间隔',
@@ -1000,7 +1001,7 @@ const local = {
       publishedTarget: '已发布目标',
       noCalculation: '缺少计算依据',
       usageLimitHelp:
-        '用量行显示实际均值。Limits 行显示窗口内上限均值及用量占比。缺少上限样本时，仅用当前上限计算对照占比。',
+        'Requests 行对照单 Pod 实际用量。Limits 行显示单 Pod 上限均值。预置指标先汇总每个 Pod 的容器上限，再按匹配的 Pod 取平均。窗口内配置可能与当前配置不同。缺少上限样本时仅用当前上限计算占比。',
       repCount: '{n} 个副本',
       replicasNeedBy: '按{r}算需要',
       schemeByConfigNote: '副本数保持 {n} 个不变，只调整每个 Pod 的 CPU、内存 Requests 和 Limits',
@@ -1413,7 +1414,8 @@ const local = {
       colCpuReqRec: 'CPU Requests 推荐（单 Pod）',
       colMemReqNow: '内存 Requests 当前（单 Pod）',
       colMemReqRec: '内存 Requests 推荐（单 Pod）',
-      colSchemeItem: '项目',
+      colSchemeItem: '计算项目',
+      observationsOnly: '仅展示观测值',
       repRequestsCaliberHelp:
         '这个区域里的 CPU Requests、内存 Requests 都是单 Pod 的口径：每个 Pod 现在的 Requests，副本数按它来算。',
       colRecShort: '推荐值',
@@ -3857,6 +3859,9 @@ const local = {
         moduleDefaultWhy: '没有降级：启用中的决策方式不计算这一项，用的是模块配置里填的默认值。'
       },
       snapshots: {
+        admissionRecords: '准入记录',
+        podWritten: 'Pod 规格已写入',
+        reportReason: '本次执行依据',
         name: '{module} 推荐 {version}',
         history: '快照历史',
         backToHistory: '返回快照历史',
@@ -4488,7 +4493,8 @@ const local = {
         afterGuard: '后续决策调整为 {n}',
         keep: '维持采样时的 {n} 个副本，暂缓缩容本身不会触发扩容',
         holdReason: '暂缓缩容原因',
-        observed: '期望 {desired}，已就绪 {ready}',
+        observed:
+          'Operator 采样时从 Kubernetes 工作负载 spec.replicas 读取期望副本数 {desired}，已就绪 {ready}。此值用于暂缓缩容，并非用量换算结果。',
         pressure: '窗口需求 {n} 个副本',
         stableHold: '自 {time} 起观察 {n} 分钟',
         unknownHold: '快照未记录具体触发条件',
@@ -5220,6 +5226,7 @@ const local = {
         mean_config: 'Prometheus 实测配置，口径与用量曲线一致。',
         compactReplicas: '副本',
         lastValues: '区间内各曲线最后一个有效值',
+        ruleFactors: '单 Pod {pod} × {n} 个副本',
         rule_amount: '{caliber} 推荐值',
         rule_replicas: '{caliber} 推荐副本数',
         ruleLatestAt: '所选时间内没有推荐计算结果，最近一次计算于 {at}',

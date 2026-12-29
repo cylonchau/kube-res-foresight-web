@@ -615,6 +615,25 @@ watch(
 const gr = (key: string) => t(`page.rule.guard.${key}`);
 const evidence = computed(() => trial.value ?? (job.value ? job.value.guard : props.detail?.replica_guard));
 const windows = computed(() => planWindows(evidence.value, recent.value?.windows, recent.value?.samples));
+const hasGuardRows = computed(() => windows.value.some(slot => slot.rows.some(w => !w.issue)));
+const guardNote = computed(() => {
+  const g = evidence.value;
+  if (!g?.settings.mode) return gr('historyOnly');
+  if (g.issue) return gr(g.issue);
+  return (
+    [
+      ...new Set(
+        windows.value
+          .flatMap(slot =>
+            slot.rows.map(w =>
+              w.issue ? gr(['coverage', 'request'].includes(w.issue) ? w.issue + 'Issue' : w.issue) : ''
+            )
+          )
+          .filter(Boolean)
+      )
+    ].join(' · ') || gr('waiting')
+  );
+});
 const calculationKey = computed(() => {
   const c = job.value?.guard?.settings ?? evidence.value?.settings;
   return c ? profileKey(c.profile, c.mode, Boolean(c.cpu_alarm || (c.memory && c.memory_alarm))) : '';
@@ -726,30 +745,46 @@ type Slot = ReturnType<typeof planWindows>[number];
 function slotLabel(slot: Slot) {
   return slot.minutes ? slot.minutes + gr('mean') : gr('samplesLabel');
 }
-function observation(slot: Slot, resource: string) {
+function observation(slot: Slot, resource: string, config = false) {
   const w = slot.observations.find(x => x.resource === resource);
   if (!w) return '—';
-  const total = props.basis === 'total';
+  const total = !config && props.basis === 'total';
   const amount = total ? w.total : w.pod;
   const format = (v: number) => tableAmount(resource as Res, v);
   if (amount != null) return format(amount);
+  if (config) return '—';
   const alternate = total ? w.pod : w.total;
   return alternate == null ? '—' : p(total ? 'basisPod' : 'basisTotal') + ' ' + format(alternate);
 }
 function slotCell(item: PlanRow, slot: Slot, explain = false) {
   if (item.key === 'final') {
+    if (explain) {
+      const rows = slot.rows.filter(w => !w.issue);
+      if (!rows.length) return slotHint(slot, false).join(' · ');
+      return [
+        gr(trial.value ? 'trial' : 'jobDemand'),
+        ...rows.map(
+          w =>
+            (w.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory')) +
+            ' ' +
+            (w.need || '—') +
+            ' → ' +
+            (w.confirmed || gr('noTrigger'))
+        ),
+        ...slotHint(slot, false)
+      ].join(' · ');
+    }
     if (slot.confirmed) return String(slot.confirmed);
     if (!evidence.value?.settings.mode || (slot.minutes && !evidence.value.settings.short)) return p('excluded');
-    return slot.rows.some(w => !w.issue) ? p('idleGuard') : p('noCalculation');
+    return slot.rows.some(w => !w.issue) ? p('idleGuard') : '—';
   }
   if (item.row?.status === null) {
     if (!slot.minutes) return p('excluded');
     const row = item.row;
-    const total = props.basis === 'total';
     const w = slot.observations.find(x => x.resource === row.resource);
-    const stats = limitObservation(w, total, total ? row.currentTotal || row.current * row.pods : row.current);
-    if (!stats) return p('noCalculation');
-    const format = (v: number) => (row.resource === 'cpu' ? formatCores(v, 2) : formatBytes(v, 1));
+    const stats = limitObservation(w, false, row.current);
+    if (!stats) return explain ? p('noLimit') : '—';
+    const format = (v: number) => (row.resource === 'cpu' ? formatCores(v, 2) : formatBytes(v, 2));
     const first =
       stats.mean != null
         ? p('limitMean', { value: format(stats.mean) })
@@ -762,18 +797,21 @@ function slotCell(item: PlanRow, slot: Slot, explain = false) {
         : stats.mean == null
           ? p('noLimit')
           : '';
-    if (explain) return [first, note].filter(Boolean).join(' · ');
+    if (explain)
+      return [p('basisPod'), first, w?.limit_total != null ? p('basisTotal') + ' · ' + format(w.limit_total) : '', note]
+        .filter(Boolean)
+        .join(' · ');
     return stats.mean != null ? tableAmount(row.resource, stats.mean) : '—';
   }
   const resource = item.row?.resource ?? (item.key === 'need-cpu' ? 'cpu' : 'memory');
   if (slot.minutes || slot.observations.length) {
-    const value = observation(slot, resource);
+    const value = observation(slot, resource, Boolean(item.row));
     return !slot.minutes && value === '—' ? p('incompleteSample') : value;
   }
   const w = slot.rows.find(x => x.resource === resource);
   if (!w || w.issue) return '—';
   if (!item.row) return w.need ? p('repCount', { n: w.need }) : gr('noTrigger');
-  const used = planUsage(w, evidence.value?.current ?? 0, props.basis === 'total');
+  const used = planUsage(w, evidence.value?.current ?? 0, false);
   if (used === null) return '—';
   return tableAmount(resource as Res, used);
 }
@@ -795,7 +833,7 @@ function slotHint(slot: Slot, config: boolean) {
   if (!slot.minutes) lines.unshift(p('sampleHelp'));
   for (const w of slot.observations) {
     const name = w.resource === 'cpu' ? 'CPU' : t('page.forecast.explain.field_memory');
-    const points = props.basis === 'total' ? w.total_points : w.pod_points;
+    const points = !config && props.basis === 'total' ? w.total_points : w.pod_points;
     lines.push(name + ' · ' + (points ? gr('samples') + ' ' + points + ' / ' + w.step + 's' : gr('noUsage')));
   }
   if (slot.rows.length) lines.push(gr(trial.value ? 'trial' : 'jobDemand'));
@@ -975,7 +1013,6 @@ function basisLinesOf(row: RecRow): string[] {
 /** the way where the Pod changes: the Requests and the Limits of a Pod (or of all the replicas, as the page is set) that each percentile asks for alone, and the three together. The
  *  Requests of the CPU and of the memory come first, then the Limits of the CPU and of the memory. */
 const configRows = computed<PlanRow[]>(() => {
-  const total = props.basis === 'total';
   const ordered = [...recRows.value].sort((a, b) => Number(a.status === null) - Number(b.status === null));
   return ordered
     .filter(row => row.recommended > 0 || row.current > 0)
@@ -985,10 +1022,10 @@ const configRows = computed<PlanRow[]>(() => {
       const field = isRequests ? 'suggested' : 'suggested_limit';
       const valueOf = (c: Caliber) =>
         c === 'all' ? row.recommended : (r?.candidates?.find(x => x.name === c)?.[field] ?? 0);
-      const show = (v: number) => tableAmount(row.resource, total ? v * row.pods : v);
+      const show = (v: number) => tableAmount(row.resource, v);
       const chosen = valueOf(caliber.value);
-      const base = total ? row.currentTotal || row.current * row.pods : row.current;
-      const target = total ? chosen * row.pods : chosen;
+      const base = row.current;
+      const target = chosen;
       return {
         key: row.key,
         label: row.label,
@@ -1583,25 +1620,39 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                           :title="p('basisDecides')"
                           :aria-label="p('basisDecides')"
                         >
-                          ●
+                          {{ p('basisDecides') }}
                         </span>
                       </td>
                       <td
-                        v-for="slot in windows"
-                        :key="slot.minutes"
+                        v-if="item.key === 'final' && windows.length && !hasGuardRows"
+                        :colspan="windows.length"
                         class="window-cell"
-                        :data-heading="slotLabel(slot)"
-                        :class="{ 'font-semibold': item.strong && slot.confirmed }"
                       >
-                        <span class="slot-value">
-                          {{ slotCell(item, slot) }}
-                          <IconTooltip
-                            v-if="slot.minutes && item.row?.status === null"
-                            :desc="slotCell(item, slot, true)"
-                          />
-                          <IconTooltip v-else-if="jobDemand(item, slot)" :desc="jobDemand(item, slot)" />
-                        </span>
+                        {{ p('observationsOnly') }}
+                        <IconTooltip :desc="guardNote" />
                       </td>
+                      <template v-else>
+                        <td
+                          v-for="slot in windows"
+                          :key="slot.minutes"
+                          class="window-cell"
+                          :data-heading="slotLabel(slot)"
+                          :class="{ 'font-semibold': item.strong && slot.confirmed }"
+                        >
+                          <span class="slot-value">
+                            {{ slotCell(item, slot) }}
+                            <IconTooltip
+                              v-if="slot.minutes && item.row?.status === null"
+                              :desc="slotCell(item, slot, true)"
+                            />
+                            <IconTooltip
+                              v-else-if="item.key === 'final' && slot.rows.length"
+                              :desc="slotCell(item, slot, true)"
+                            />
+                            <IconTooltip v-else-if="jobDemand(item, slot)" :desc="jobDemand(item, slot)" />
+                          </span>
+                        </td>
+                      </template>
                       <td>
                         <span v-if="item.adjust.text !== '-'" class="inline-flex items-center gap-4px">
                           <NTag size="small" :bordered="false" :type="item.adjust.type">{{ item.adjust.text }}</NTag>
@@ -1694,7 +1745,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               </div>
               <div class="usage-summary">
                 <strong>
-                  {{ recent ? gr(basis === 'total' ? 'observedTotal' : 'observedPod') : recLabel }}
+                  {{ recent ? gr('observedPod') : recLabel }}
                   <IconTooltip>
                     <div class="help-pop">{{ p('percentileRule', { step: step || '-', period: recLabel }) }}</div>
                   </IconTooltip>
@@ -1923,7 +1974,13 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
 .deciding {
   margin-left: 3px;
   color: var(--panel-accent);
-  font-size: 9px;
+  display: inline-block;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--panel-accent) 12%, transparent);
+  padding: 1px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: help;
 }
 @container (max-width: 940px) {
@@ -1948,6 +2005,9 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
   }
   .rec.plan :deep(th:not(:first-child, :nth-child(2), :last-child, .window-cell)) {
     display: none;
+  }
+  .rec.plan :deep(td[colspan]) {
+    grid-column: 1 / -1;
   }
   .rec.plan :deep(td[data-heading]::before) {
     content: attr(data-heading);

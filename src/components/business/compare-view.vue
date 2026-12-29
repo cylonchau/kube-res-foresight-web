@@ -627,7 +627,7 @@ onActivated(async () => {
     <NCard
       :bordered="false"
       size="small"
-      class="flex-shrink-0 rounded-16px shadow-sm"
+      class="min-h-0 flex-1 rounded-16px shadow-sm"
       content-class="history-plot"
       data-history-chart
     >
@@ -767,11 +767,21 @@ onActivated(async () => {
 </template>
 
 <style scoped>
-/* Leave room for the page controls and time axis on laptop screens. */
+[data-history-chart] {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 350px;
+}
 :deep(.history-plot) {
-  /* the card gives its content what is left over: this one has a height of its own */
-  flex: none !important;
-  height: clamp(410px, calc(100dvh - 324px), 780px);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: 4px !important;
+}
+:deep(.history-plot .chart-fill) {
+  flex: 1 1 0;
   min-height: 0;
 }
 </style>

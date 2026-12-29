@@ -206,6 +206,29 @@ const RULES: Rule[] = [
   ],
   [/^no analysis$/, () => '没有分析结果'],
   [/^context deadline exceeded$/, () => '读取超时'],
+  [
+    /^replica protection holds scale-in \((\w+)\)$/,
+    m =>
+      '暂缓缩容 · ' +
+      ((
+        {
+          short: '短期窗口需求尚未回落',
+          emergency: '紧急保护触发',
+          both: '短期需求尚未回落，同时触发紧急保护',
+          stable: '回落后仍在稳定期',
+          coverage: '有效采样覆盖率不足',
+          rolling: '副本变动或尚未就绪',
+          waiting: '等待有效采样或最新副本上报',
+          inventory: '缺少工作负载上报',
+          config: '保护配置无效',
+          request: '缺少 Requests',
+          limit: '缺少 Limits',
+          coarse: '采样间隔过大',
+          invalid: '无效的采样值',
+          missing: '缺少指标样本'
+        } as Record<string, string>
+      )[m[1]] ?? m[1])
+  ],
   [/^replica protection holds scale-in$/, () => '副本保护暂缓缩容'],
   [/^replica protection evidence expired$/, () => '副本保护采样已过期'],
   [/^blocked replica change (\d+) -> (\d+)$/, m => `已阻止副本调整 ${m[1]} → ${m[2]}`],

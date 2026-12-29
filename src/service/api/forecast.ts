@@ -343,8 +343,12 @@ export function fetchGetSnapshots(
   return request<Api.Forecast.Paged<Api.Forecast.Snapshot>>({ url: `${base}/snapshots`, method: 'get', params });
 }
 
-export function fetchGetSnapshot(id: number) {
-  return request<Api.Forecast.Snapshot>({ url: `${base}/snapshots/${id}`, method: 'get' });
+export function fetchGetSnapshot(id: number, includeExecutions = true) {
+  return request<Api.Forecast.Snapshot>({
+    url: `${base}/snapshots/${id}`,
+    params: { include_executions: includeExecutions },
+    method: 'get'
+  });
 }
 
 export function fetchGetFallbacks(
@@ -409,6 +413,8 @@ export function fetchGetScaleOutcomes(params: ListWindow & { module_id?: number;
 export function fetchGetExecutions(
   params: ListWindow & {
     changes_only?: boolean;
+    version_from?: number;
+    version_until?: number;
     module_id?: number;
     result?: string;
     action?: string;
@@ -501,7 +507,14 @@ export function fetchGetLatestScores(params: {
 }
 
 export function fetchGetAdmissions(
-  params: ListWindow & { module_id?: number; applied?: boolean; origin?: string; keyword?: string }
+  params: ListWindow & {
+    module_id?: number;
+    version_from?: number;
+    version_until?: number;
+    applied?: boolean;
+    origin?: string;
+    keyword?: string;
+  }
 ) {
   return saysWindow(
     request<Api.Forecast.Paged<Api.Forecast.Admission>>({ url: `${base}/admissions`, method: 'get', params })
