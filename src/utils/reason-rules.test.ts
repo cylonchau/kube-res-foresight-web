@@ -18,6 +18,7 @@ test('the sentences the platform writes are said in Chinese', () => {
     'the Pod spec is kept at 2432Mi: the forecast moved 4.0%, within the 20% that changes it',
     'the Pod spec is kept at 1400: the forecast moved 4.0%, within the 20% that changes it',
     'decision from platform:rule; scale-down waits until the platform has answered again',
+    'replica protection holds scale-in; blocked replica change 5 -> 3',
     'cooldown: 30s since the last scaling action, 5m0s required',
     'average of cpu over 5 minutes is 0.9 > 0.8',
     'insufficient history: formula needs 60 samples, got 3'

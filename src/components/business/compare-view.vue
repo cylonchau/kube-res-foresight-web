@@ -767,11 +767,11 @@ onActivated(async () => {
 </template>
 
 <style scoped>
-/* the one chart of the page takes the screen under the search, and more than it on a low one */
+/* Leave room for the page controls and time axis on laptop screens. */
 :deep(.history-plot) {
   /* the card gives its content what is left over: this one has a height of its own */
   flex: none !important;
-  height: max(660px, calc(100vh - 260px));
+  height: clamp(410px, calc(100dvh - 324px), 780px);
   min-height: 0;
 }
 </style>

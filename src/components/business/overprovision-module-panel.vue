@@ -23,7 +23,7 @@ import ResourceClassTag from '@/components/business/resource-class-tag.vue';
 import HelpLabel from '@/components/common/help-label.vue';
 import FormulaView from '@/components/common/formula-view.vue';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
-import { allText, amountText, podsOf, shownAmount } from '@/utils/amount';
+import { tableAmount, amountText, podsOf, shownAmount } from '@/utils/amount';
 import { CHART_GROUPS, chartGroups, resetChartGroups } from '@/utils/chart-groups';
 import { fetchReplicaAnalysis, fetchRecentUsage } from '@/service/api';
 import {
@@ -39,7 +39,7 @@ import { formatDateTime } from '@/utils/date';
 import { type FormulaLine, recommendationLines } from '@/utils/formula';
 import { formatBytes, formatCores, formatDecimal, formatPercent, roundedBytes, roundedCores } from '@/utils/format';
 import { type Level, directionLevel, replicaDeltaParts, replicaView } from '@/utils/overprovision-replicas';
-import { adjustmentOf, adjustmentText, shareText } from '@/utils/overprovision-verdict';
+import { adjustmentOf, shareText } from '@/utils/overprovision-verdict';
 import { reasonText } from '@/utils/reason';
 import AskField from '@/components/business/ask-field.vue';
 
@@ -392,7 +392,6 @@ const recRows = computed<RecRow[]>(() => {
 });
 /** the figures are the ones of the spec and of the platform, as they are: the Requests of 4 cores is "4 cores", never "5" */
 const cellNow = (row: RecRow) => amountText(row.resource, row.current);
-const cellNowTotal = (row: RecRow) => allText(row.resource, row.current, row.currentTotal, replicas.value);
 const cellRec = (row: RecRow) => shownAmount(row.resource, row.recommended);
 
 /** how the figure now stands against the recommended one: how much of it is more (or less) than the use needs, and the share of the figure that is */
@@ -403,7 +402,7 @@ interface AdjustCell {
 function cellAdjust(row: RecRow, value = row.recommended, byVerdict = true): AdjustCell {
   const a = adjustmentOf(row.current, value, row.resource);
   if (!a) return { text: '-', type: 'default' };
-  const amount = adjustmentText(row.resource, a);
+  const amount = tableAmount(row.resource, a.amount) + ' (' + formatPercent(a.share, 1) + ')';
   if (byVerdict && row.status === 'limited') return { text: p('adjLimited'), type: 'info' };
   if (a.direction === 'same') return { text: p('adjSame'), type: 'success' };
   if (row.status === null)
@@ -732,14 +731,14 @@ function observation(slot: Slot, resource: string) {
   if (!w) return '—';
   const total = props.basis === 'total';
   const amount = total ? w.total : w.pod;
-  const format = (v: number) => (resource === 'cpu' ? formatCores(v, 2) : formatBytes(v, 1));
+  const format = (v: number) => tableAmount(resource as Res, v);
   if (amount != null) return format(amount);
   const alternate = total ? w.pod : w.total;
   return alternate == null ? '—' : p(total ? 'basisPod' : 'basisTotal') + ' ' + format(alternate);
 }
 function slotCell(item: PlanRow, slot: Slot, explain = false) {
   if (item.key === 'final') {
-    if (slot.confirmed) return p('shortFloor', { n: slot.confirmed });
+    if (slot.confirmed) return String(slot.confirmed);
     if (!evidence.value?.settings.mode || (slot.minutes && !evidence.value.settings.short)) return p('excluded');
     return slot.rows.some(w => !w.issue) ? p('idleGuard') : p('noCalculation');
   }
@@ -764,7 +763,7 @@ function slotCell(item: PlanRow, slot: Slot, explain = false) {
           ? p('noLimit')
           : '';
     if (explain) return [first, note].filter(Boolean).join(' · ');
-    return stats.mean != null ? format(stats.mean) : '—';
+    return stats.mean != null ? tableAmount(row.resource, stats.mean) : '—';
   }
   const resource = item.row?.resource ?? (item.key === 'need-cpu' ? 'cpu' : 'memory');
   if (slot.minutes || slot.observations.length) {
@@ -776,7 +775,7 @@ function slotCell(item: PlanRow, slot: Slot, explain = false) {
   if (!item.row) return w.need ? p('repCount', { n: w.need }) : gr('noTrigger');
   const used = planUsage(w, evidence.value?.current ?? 0, props.basis === 'total');
   if (used === null) return '—';
-  return resource === 'cpu' ? formatCores(used, 3) : formatBytes(used, 2);
+  return tableAmount(resource as Res, used);
 }
 function jobDemand(item: PlanRow, slot: Slot) {
   if (item.row || !item.key.startsWith('need-')) return '';
@@ -843,6 +842,7 @@ interface PlanRow {
 /** what a row of one of the two ways shows, as the value of a question about it */
 const rowValue = (row: PlanRow) =>
   [
+    p('compactUnits'),
     `${p('colCurrent')} ${row.now}`,
     ...COLUMNS.map(c => `${c === 'all' ? p('caliberAllColumn') : p('colByPercentile', { c })} ${row.cells[c]}`),
     row.adjust.text !== '-' ? `${p('colAdjust')} ${row.adjust.text}` : ''
@@ -862,7 +862,7 @@ const replicaRows = computed<PlanRow[]>(() => {
   const view = repView.value;
   if (!plan || !view) return [];
   const planOf = (c: Caliber) => (c === 'all' ? plan : (plan.by_caliber?.[c] ?? null));
-  const count = (n?: number) => (n && n > 0 ? p('repCount', { n }) : '-');
+  const count = (n?: number) => (n && n > 0 ? String(n) : '—');
   const rows: PlanRow[] = [];
   // CPU and memory each ask for a number of replicas; the recommendation is the larger of the two, so the one that asks for fewer cannot leave the other short
   for (const resource of ['cpu', 'memory'] as Res[]) {
@@ -874,7 +874,7 @@ const replicaRows = computed<PlanRow[]>(() => {
       key: `need-${resource}`,
       label: resource === 'memory' ? p('memDemand') : p('cpuDemand'),
       // the figure now is the Requests of one Pod, the figure the replicas are worked out against
-      now: request > 0 ? p('podRequest', { value: amountText(resource, request) }) : '-',
+      now: request > 0 ? tableAmount(resource, request) : '-',
       cells: cellsOf(c => count(planOf(c)?.resources.find(candidate => candidate.resource === resource)?.needed)),
       decides: selectedLong.value?.binding === resource ? caliber.value : '',
       basisLines: need?.parts
@@ -892,7 +892,7 @@ const replicaRows = computed<PlanRow[]>(() => {
             formatDecimal(part.needed, 2)
         ),
       adjust: {
-        text: gap == null ? p('noCalculation') : p('singleGap', { delta: gap > 0 ? '+' + gap : String(gap) }),
+        text: gap == null ? p('noCalculation') : gap > 0 ? '+' + gap : String(gap),
         type: 'default'
       },
       strong: false
@@ -915,7 +915,7 @@ const replicaRows = computed<PlanRow[]>(() => {
   rows.push({
     key: 'final',
     label: p('mergedTarget'),
-    now: basisCount.value > 0 ? p('baseCount', { n: basisCount.value }) : p('repUnknown'),
+    now: count(basisCount.value),
     cells: cellsOf(c => count(planOf(c)?.needed)),
     decides: '',
     adjust,
@@ -985,14 +985,14 @@ const configRows = computed<PlanRow[]>(() => {
       const field = isRequests ? 'suggested' : 'suggested_limit';
       const valueOf = (c: Caliber) =>
         c === 'all' ? row.recommended : (r?.candidates?.find(x => x.name === c)?.[field] ?? 0);
-      const show = (v: number) => shownAmount(row.resource, total ? v * row.pods : v);
+      const show = (v: number) => tableAmount(row.resource, total ? v * row.pods : v);
       const chosen = valueOf(caliber.value);
       const base = total ? row.currentTotal || row.current * row.pods : row.current;
       const target = total ? chosen * row.pods : chosen;
       return {
         key: row.key,
         label: row.label,
-        now: total ? cellNowTotal(row) : cellNow(row),
+        now: base > 0 ? tableAmount(row.resource, base) : '—',
         cells: cellsOf(c => (valueOf(c) > 0 ? show(valueOf(c)) : '-')),
         decides: isRequests ? (r?.candidates?.find(x => x.decides)?.name ?? '') : '',
         adjust:
@@ -1506,7 +1506,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
               <span v-if="snapshotMismatch" class="text-warning">{{ p('snapshotMismatch') }}</span>
               <span v-if="basisMismatch" class="text-warning">{{ p('basisMismatch') }}</span>
             </div>
-            <div class="table-scroll">
+            <div class="plan-container">
               <NTable
                 size="small"
                 :bordered="true"
@@ -1518,13 +1518,16 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                   <tr>
                     <th>
                       {{ p('colSchemeItem') }}
-                      <IconTooltip v-if="way === 'replicas'" placement="top">
-                        <div class="help-pop">{{ p('repRequestsCaliberHelp') }}</div>
+                      <IconTooltip placement="top">
+                        <div class="help-pop">
+                          {{ p('compactUnits') }}
+                          <template v-if="way === 'replicas'">{{ p('repRequestsCaliberHelp') }}</template>
+                        </div>
                       </IconTooltip>
                     </th>
                     <th>{{ p(way === 'replicas' ? 'planBasis' : 'configBasis') }}</th>
                     <th v-for="c in COLUMNS" :key="c" :class="{ sel: caliber === c }">
-                      {{ c === 'all' ? p('caliberAllColumn') : p('colByPercentile', { c }) }}
+                      {{ c === 'all' ? 'MAX' : c }}
                     </th>
                     <th v-for="slot in windows" :key="slot.minutes" class="window-cell">
                       {{ slotLabel(slot) }}
@@ -1534,7 +1537,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                         </div>
                       </IconTooltip>
                     </th>
-                    <th>{{ p(way === 'replicas' ? 'demandGap' : 'configChange', { c: chosenName }) }}</th>
+                    <th>{{ p(way === 'replicas' ? 'compactGap' : 'configChange', { c: chosenName }) }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1565,6 +1568,7 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                       <td
                         v-for="c in COLUMNS"
                         :key="c"
+                        :data-heading="c === 'all' ? 'MAX' : c"
                         :class="{ sel: caliber === c, key: item.strong && caliber === c }"
                       >
                         {{ item.cells[c] }}
@@ -1573,19 +1577,20 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
                             <div v-for="(line, index) in targetLines[c]" :key="index">{{ line }}</div>
                           </div>
                         </IconTooltip>
-                        <NTag
-                          v-if="item.decides && (item.decides === c || (item.decides === 'all' && c === 'all'))"
-                          size="tiny"
-                          :bordered="false"
-                          type="info"
+                        <span
+                          v-if="item.decides === c"
+                          class="deciding"
+                          :title="p('basisDecides')"
+                          :aria-label="p('basisDecides')"
                         >
-                          {{ p('basisDecides') }}
-                        </NTag>
+                          ●
+                        </span>
                       </td>
                       <td
                         v-for="slot in windows"
                         :key="slot.minutes"
                         class="window-cell"
+                        :data-heading="slotLabel(slot)"
                         :class="{ 'font-semibold': item.strong && slot.confirmed }"
                       >
                         <span class="slot-value">
@@ -1880,11 +1885,88 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
   font-weight: 600;
 }
 
-.rec.with-windows {
-  min-width: 1340px;
+.plan-container {
+  min-width: 0;
+  container-type: inline-size;
 }
-.rec.plan :deep(th:first-child) {
-  width: 184px;
+.rec.plan {
+  min-width: 0;
+  width: 100%;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.rec.plan :deep(tr > :is(th, td)) {
+  font-size: 12px;
+  padding: 4px 3px;
+  text-align: center;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.rec.plan :deep(tr > :first-child) {
+  width: 152px;
+  text-align: left;
+  padding-left: 8px;
+}
+.rec.plan.with-windows :deep(th:nth-child(n + 3):nth-child(-n + 6)) {
+  width: 7%;
+}
+.rec.plan :deep(tr > :last-child) {
+  width: 14%;
+}
+.rec.plan :deep(.n-tag) {
+  font-size: 11px;
+  line-height: 16px;
+}
+.rec.plan :deep(tr > :last-child > span) {
+  max-width: 100%;
+}
+.deciding {
+  margin-left: 3px;
+  color: var(--panel-accent);
+  font-size: 9px;
+  cursor: help;
+}
+@container (max-width: 940px) {
+  .rec.plan :deep(thead),
+  .rec.plan :deep(tbody) {
+    display: block;
+    width: 100%;
+  }
+  .rec.plan :deep(tr) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .rec.plan :deep(tr > :first-child) {
+    grid-column: span 2;
+    width: auto;
+  }
+  .rec.plan :deep(tr > :last-child) {
+    grid-column: 4;
+    grid-row: 1;
+    width: auto;
+  }
+  .rec.plan :deep(th:not(:first-child, :nth-child(2), :last-child, .window-cell)) {
+    display: none;
+  }
+  .rec.plan :deep(td[data-heading]::before) {
+    content: attr(data-heading);
+    display: block;
+    color: var(--panel-muted);
+    font-size: 11px;
+  }
+  .rec.plan :deep(tbody tr) {
+    border-top: 1px solid var(--panel-edge);
+  }
+}
+@container (max-width:460px) {
+  .rec.plan :deep(tr) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rec.plan :deep(tr > :last-child) {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }
 .scheme-label,
 .slot-value {
@@ -1898,10 +1980,10 @@ const failed = computed(() => (props.detail?.queries ?? []).filter(q => q.error 
   flex-shrink: 0;
 }
 .rec.plan :deep(.window-cell) {
-  white-space: nowrap;
+  white-space: normal;
 }
 .rec.plan :deep(th.window-cell) {
-  width: 140px;
+  width: auto;
 }
 .rec.plan :deep(td.window-cell .slot-value) {
   white-space: normal;

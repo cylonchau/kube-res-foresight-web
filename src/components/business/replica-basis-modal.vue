@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { NModal, NTable, NTag } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import FormulaView from '@/components/common/formula-view.vue';
-import { amountText, podsOf } from '@/utils/amount';
+import { tableAmount, amountText, podsOf } from '@/utils/amount';
 import { type Caliber, configBasisLines } from '@/utils/config-basis';
 import { formatPercent } from '@/utils/format';
 import { type Level, directionLevel, replicaView } from '@/utils/overprovision-replicas';
@@ -97,7 +97,7 @@ const inputRows = computed(() => {
   for (const resource of ['cpu', 'memory'] as const) {
     const r = rec.value?.[resource];
     if (!r) continue;
-    const unit = (v: number | undefined | null) => amountText(resource, v);
+    const unit = (v: number | undefined | null) => tableAmount(resource, v);
     const held = r.sustained ?? r.usage;
     rows.push({
       key: `${resource}-pod`,
@@ -426,19 +426,20 @@ const title = computed(() => (props.scheme === 'replicas' ? p('basisModalTitleRe
         <NTable size="small" :bordered="true" :single-line="false" class="basis-table text-12px">
           <thead>
             <tr>
-              <th>{{ p('basisInputItem') }}</th>
-              <th>{{ p('basisInputScope') }}</th>
-              <th>P90 {{ p('basisUse') }}</th>
-              <th>P95 {{ p('basisUse') }}</th>
-              <th>P99 {{ p('basisUse') }}</th>
+              <th :title="p('compactUnits')">{{ p('colSchemeItem') }}</th>
+              <th>P90</th>
+              <th>P95</th>
+              <th>P99</th>
               <th>Requests</th>
               <th>Limits</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in inputRows" :key="row.key">
-              <td class="font-medium">{{ row.name }}</td>
-              <td>{{ row.scope }}</td>
+              <td class="font-medium">
+                {{ row.name }}
+                <small>{{ row.scope }}</small>
+              </td>
               <td>
                 {{ row.p90 }}
                 <div v-if="row.raw.length" class="basis-raw">{{ p('basisRaw1', { v: row.raw[0] }) }}</div>
@@ -456,7 +457,7 @@ const title = computed(() => (props.scheme === 'replicas' ? p('basisModalTitleRe
             </tr>
             <tr v-if="view">
               <td class="font-medium">{{ p('basisReplicasRow') }}</td>
-              <td colspan="6">
+              <td colspan="5">
                 {{
                   p('basisReplicasFacts', {
                     now: view.current || '-',
@@ -678,6 +679,15 @@ const title = computed(() => (props.scheme === 'replicas' ? p('basisModalTitleRe
   border-radius: 6px;
 }
 
+.basis-table :deep(td),
+.basis-table :deep(th) {
+  padding: 5px 6px;
+  overflow-wrap: anywhere;
+}
+.basis-table small {
+  display: block;
+  color: var(--panel-muted);
+}
 .basis-table {
   table-layout: auto;
 }

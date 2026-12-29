@@ -224,6 +224,7 @@ const isHidden = (name: string) => (waits(name) ? !hidden.value.includes(`+${nam
 
 /** every line of the chart: its key, the name a person reads, its kind (which says how it is drawn), its colour and what it is */
 interface Entry {
+  compactLabel?: string;
   name: string;
   label: string;
   kind: LineKind;
@@ -255,6 +256,11 @@ function ruleEntry(rule: RuleCurve): Entry {
   }
   return {
     name: rule.name,
+    compactLabel: running
+      ? rule.name
+      : rule.caliber +
+        ' ' +
+        (amount ? (props.metric?.short ?? say('rule_amount', { caliber: '' })) : say('compactReplicas')),
     label: amount ? `${props.metric?.short ?? ''} ${rule.name}`.trim() : rule.name,
     kind: running ? 'configured' : 'recommended',
     color: rule.config === 'limits' ? '#b45309' : colors.value.caliber[rule.caliber],
@@ -892,7 +898,7 @@ watch(
               'is-hit': inspection?.rows.some(row => row.entry.name === item.name)
             }"
             :aria-pressed="!isHidden(item.name)"
-            :title="[item.meaning, item.tip].filter(Boolean).join('\n')"
+            :title="[item.label, item.meaning, item.tip].filter(Boolean).join('\n')"
             @click="toggle(item.name, isHidden(item.name))"
           >
             <svg width="26" height="8" aria-hidden="true">
@@ -907,7 +913,7 @@ watch(
                 :stroke-dasharray="dashArray(item.kind, item.caliber)"
               />
             </svg>
-            <span>{{ item.label }}</span>
+            <span class="legend-label">{{ item.compactLabel || item.label }}</span>
             <strong v-if="item.last" class="tabular-nums">{{ item.last }}</strong>
           </button>
         </span>
@@ -1186,10 +1192,10 @@ watch(
 @container (min-width: 900px) {
   :is(.chart-fill, .chart-full) .chart-box {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(258px, 25%, 332px);
+    grid-template-columns: minmax(0, 1fr) clamp(176px, 16.67%, 288px);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: 'tools tools' 'plot legend';
-    column-gap: 14px;
+    column-gap: 8px;
   }
   .chart-bar {
     grid-area: tools;
@@ -1204,7 +1210,7 @@ watch(
     display: block;
     min-height: 0;
     max-height: none;
-    padding: 0 10px 8px;
+    padding: 0 6px 3px;
     background: var(--panel-bg);
     scrollbar-width: thin;
     overflow-wrap: anywhere;
@@ -1214,8 +1220,9 @@ watch(
     position: sticky;
     top: 0;
     z-index: 1;
-    margin: 0 -10px;
-    padding: 8px 10px;
+    margin: 0 -6px;
+    padding: 4px 6px;
+    line-height: 16px;
     background: var(--panel-inset);
     border-bottom: 1px solid var(--panel-edge);
   }
@@ -1224,18 +1231,27 @@ watch(
     gap: 0;
   }
   .legend-kind {
-    margin-top: 10px;
+    margin-top: 4px;
+    line-height: 16px;
     font-size: 11px;
     font-weight: 600;
   }
   .legend-item {
     display: grid;
-    grid-template-columns: 26px minmax(0, 1fr) auto;
-    gap: 7px;
-    padding: 4px 2px;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 4px;
+    padding: 1px 0;
     text-align: left;
     border-bottom: 1px solid var(--panel-edge);
-    line-height: 18px;
+    line-height: 16px;
+  }
+  .legend-item svg {
+    width: 18px;
+  }
+  .legend-label {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
   }
   .legend-item strong {
     white-space: nowrap;

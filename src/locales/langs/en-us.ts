@@ -1495,7 +1495,9 @@ const local = {
       limNone: 'this module sets no replica constraint',
       schemeLimits: 'Replica constraints of this module in module management: {text}.',
       schemeRange: 'Ran {min}–{max} in the period, {now} now.',
-      schemeByReplicas: '1. Change the replicas (the Pod stays)',
+      schemeByReplicas: '1. Recommended replicas',
+      compactGap: '{c} delta',
+      compactUnits: 'CPU is in cores. The suffix m means millicores. Replica values are counts.',
       schemeByConfig: '2. Change the Pod (the replicas stay)',
       schemeFirst: 'first',
       schemeLegend:
@@ -4617,6 +4619,9 @@ const local = {
         keywordPlaceholder: 'Target, namespace, reason',
         action_ScaleUp: 'Scale up',
         action_ScaleDown: 'Scale down',
+        changed: 'Changed',
+        controllerConflict: 'Another scaling controller owns this workload.',
+        reasonMissing: 'No reason was reported.',
         action_None: 'None',
         origin: 'Changed by',
         originHelp:
@@ -5512,6 +5517,7 @@ const local = {
         noAmount: 'Resource recommendations',
         noSamples: 'No usable data for {names} in this range',
         mean_config: 'Observed configuration from Prometheus on the same basis as usage.',
+        compactReplicas: 'replicas',
         lastValues: 'Last available value per line in this range',
         rule_amount: '{caliber} recommended',
         rule_replicas: '{caliber} recommended replicas',

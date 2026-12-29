@@ -46,13 +46,14 @@ const originOptions = computed(() =>
   ['operator', 'hpa'].map(value => ({ label: t(`page.forecast.executions.origin_${value}`), value }))
 );
 const resultOptions = computed(() =>
-  ['applied', 'observed', 'held', 'conflict', 'error'].map(value => ({
-    label: t(`page.forecast.recommendations.result_${value}`),
+  ['applied', 'held', 'conflict', 'error'].map(value => ({
+    label:
+      value === 'applied' ? t('page.forecast.executions.changed') : t(`page.forecast.recommendations.result_${value}`),
     value
   }))
 );
 const actionOptions = computed(() =>
-  ['ScaleUp', 'ScaleDown', 'None'].map(value => ({ label: t(`page.forecast.executions.action_${value}`), value }))
+  ['ScaleUp', 'ScaleDown'].map(value => ({ label: t(`page.forecast.executions.action_${value}`), value }))
 );
 
 // the list below reads the sort parameters, and a change of the sort searches it again
@@ -60,6 +61,7 @@ let searchList: () => void = () => {};
 const { handleSorterChange, sortParams } = useTableSort(() => searchList());
 const list = usePagedList<Api.Forecast.Execution>(async (page, pageSize) => {
   const { data } = await fetchGetExecutions({
+    changes_only: true,
     module_id: search.moduleId ?? undefined,
     cluster: cluster.value ?? undefined,
     source: search.source ?? undefined,
@@ -102,6 +104,13 @@ function resetSearch() {
   });
 }
 
+function executionReason(row: Api.Forecast.Execution) {
+  const reason = reasonText(row.reason);
+  if (reason) return reason;
+  if (row.result === 'conflict') return t('page.forecast.executions.controllerConflict');
+  if (row.result === 'held' || row.result === 'error') return t('page.forecast.executions.reasonMissing');
+  return '—';
+}
 const resultType = (result: string) =>
   result === 'applied'
     ? 'success'
@@ -193,19 +202,23 @@ const columnMap: Record<string, any> = {
   action: {
     title: t('page.forecast.recommendations.action'),
     key: 'action',
-    width: 90,
+    width: 128,
     align: 'center',
-    render: (row: Api.Forecast.Execution) => scalingActionText(row.action)
-  },
-  result: {
-    title: t('page.forecast.recommendations.result'),
-    key: 'result',
-    width: 110,
-    align: 'center',
-    render: (row: Api.Forecast.Execution) =>
-      h(NTag, { size: 'small', bordered: false, type: resultType(row.result) }, () =>
-        t(`page.forecast.recommendations.result_${row.result}`, row.result)
-      )
+    resizable: true,
+    render(row: Api.Forecast.Execution) {
+      const change = ['ScaleUp', 'ScaleDown'].includes(row.action) ? scalingActionText(row.action) : '';
+      const result = t(`page.forecast.recommendations.result_${row.result}`, row.result);
+      const label = change && row.result === 'applied' ? change : [change, result].filter(Boolean).join(' · ');
+      const tag = h(
+        NTag,
+        { size: 'small', bordered: false, type: resultType(row.result), title: executionReason(row) },
+        () => label
+      );
+      if (['held', 'error', 'conflict'].includes(row.result) && !reasonColumnShown()) {
+        return h('div', [tag, h('div', { class: 'mt-4px text-12px leading-16px break-words' }, executionReason(row))]);
+      }
+      return tag;
+    }
   },
   decision_version: {
     title: t('page.forecast.executions.decisionVersion'),
@@ -288,9 +301,9 @@ const columnMap: Record<string, any> = {
   reason: {
     title: t('page.forecast.evaluation.reason'),
     key: 'reason',
-    minWidth: 260,
-    ellipsis: { tooltip: true },
-    render: (row: Api.Forecast.Execution) => reasonText(row.reason) || '-'
+    width: 340,
+    resizable: true,
+    render: (row: Api.Forecast.Execution) => h('div', { class: 'break-words leading-18px' }, executionReason(row))
   },
   operate: {
     title: t('common.operate'),
@@ -327,13 +340,16 @@ const cfg = useTableColumnConfig({
     'current',
     'desired',
     'action',
-    'result',
+    'reason',
     'target',
     'decision_mode',
-    'reason',
     'operate'
   ].filter(key => canDelete || key !== '__selection__')
 });
+
+function reasonColumnShown() {
+  return cfg.columnChecks.value.some(col => col.key === 'reason' && col.checked);
+}
 
 /** The snapshot an execution acted on, opened over this page: no other page is opened. */
 const snapshotOf = ref<{ moduleId: number; version: number } | null>(null);

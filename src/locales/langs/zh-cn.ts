@@ -1436,7 +1436,9 @@ const local = {
       limNone: '这个模块没有配置副本数约束',
       schemeLimits: '模块管理里这个模块的副本数约束：{text}。',
       schemeRange: '周期内实际 {min}–{max}，现在 {now}。',
-      schemeByReplicas: '① 调整副本数（Pod 配置不变）',
+      schemeByReplicas: '① 推荐副本数',
+      compactGap: '{c} 差额',
+      compactUnits: 'CPU 数值单位为核，m 表示毫核。副本需求和目标以个为单位。',
       schemeByConfig: '② 调整单 Pod 配置（副本数不变）',
       schemeFirst: '优先',
       schemeLegend:
@@ -4358,6 +4360,9 @@ const local = {
         keywordPlaceholder: '目标、命名空间、原因',
         action_ScaleUp: '扩容',
         action_ScaleDown: '缩容',
+        changed: '实际变更',
+        controllerConflict: '存在其他扩缩控制器，未执行调整',
+        reasonMissing: '上报记录未提供原因',
         action_None: '无动作',
         origin: '操作来源',
         originHelp:
@@ -5198,6 +5203,7 @@ const local = {
         noAmount: '资源推荐值',
         noSamples: '所选时段缺少可用数据（{names}）',
         mean_config: 'Prometheus 实测配置，口径与用量曲线一致。',
+        compactReplicas: '副本',
         lastValues: '区间内各曲线最后一个有效值',
         rule_amount: '{caliber} 推荐值',
         rule_replicas: '{caliber} 推荐副本数',

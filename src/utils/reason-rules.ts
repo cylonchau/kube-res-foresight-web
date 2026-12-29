@@ -203,6 +203,11 @@ const RULES: Rule[] = [
   ],
   [/^no analysis$/, () => '没有分析结果'],
   [/^context deadline exceeded$/, () => '读取超时'],
+  [/^replica protection holds scale-in$/, () => '副本保护暂缓缩容'],
+  [/^replica protection evidence expired$/, () => '副本保护采样已过期'],
+  [/^blocked replica change (\d+) -> (\d+)$/, m => `已阻止副本调整 ${m[1]} → ${m[2]}`],
+  [/^raised to the module minimum of (\d+) replicas$/, m => `达到模块副本下限 ${m[1]}`],
+  [/^limited to the module maximum of (\d+) replicas$/, m => `达到模块副本上限 ${m[1]}`],
   // how the operator held a change to the limits of the module (see MakePlan in the operator)
   [
     /^cooldown: (\S+) since the last scaling action, (\S+) required$/,

@@ -1,4 +1,4 @@
-import { formatBytes, formatCores, roundedBytes, roundedCores } from './format.ts';
+import { formatDecimal, formatBytes, formatCores, roundedBytes, roundedCores } from './format.ts';
 
 /**
  * The figures of the Requests and the Limits as they are: the value Prometheus gave (and the one the platform recommends, which the platform has already rounded up to
@@ -46,4 +46,12 @@ export function allText(
 ): string {
   if (total && total > 0) return amountText(resource, total);
   return totalText(resource, pod, replicas);
+}
+
+/** Compact tables label the resource in the first column. Kubernetes m means millicores. */
+export function tableAmount(resource: AmountResource, value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value < 0) return '—';
+  if (resource === 'memory') return formatBytes(value, 2);
+  if (value > 0 && value < 0.0005) return '<1m';
+  return value > 0 && value < 1 ? formatDecimal(value * 1000, 0) + 'm' : formatDecimal(value, 3);
 }
