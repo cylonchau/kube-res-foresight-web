@@ -881,6 +881,9 @@ const local = {
       caliberAll: 'MAX',
       caliberAllColumn: 'MAX',
       colByPercentile: '按 {c} 推荐',
+      adviceFormat: '原始单位与副本口径',
+      adviceCurrent: '当前',
+      adviceSuggested: '推荐',
       adviceTitle: 'AI 建议',
       adviceHelp:
         '每天早上 8 点，AI 读资源大盘的分析（和这个页面同一套数字，从 Prometheus 现读），挑出最需要看的模块，写一份简短报告，保存下来，这里显示最近一份。AI 只解释，数字来自工具，不自己计算；可信度低或数据不完整的结论会写成不确定；它只写报告，不改任何配置。最近一次运行失败时，会在报告旁边写出原因。',

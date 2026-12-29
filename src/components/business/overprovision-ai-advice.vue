@@ -5,8 +5,7 @@ import { useI18n } from 'vue-i18n';
 import IconTooltip from '@/components/common/icon-tooltip.vue';
 import { fetchAssistantStatus, fetchEnableAiAdvice, fetchGetAiAdvice, fetchRunAiAdvice } from '@/service/api';
 import { formatDateTime } from '@/utils/date';
-import { renderMiniMarkdown } from '@/utils/mini-markdown';
-import { looksLikeHtml, sanitizeAnswerHtml } from '@/utils/safe-html';
+import { renderAdvice } from '@/utils/advice-report';
 import { reasonText } from '@/utils/reason';
 
 defineOptions({ name: 'OverprovisionAiAdvice' });
@@ -33,10 +32,9 @@ let polls = 0;
 const running = computed(() => advice.value?.last?.status === 'running');
 const report = computed(() => advice.value?.report ?? null);
 const failed = computed(() => advice.value?.last?.status === 'failed');
-const html = computed(() => {
-  const text = report.value?.output ?? '';
-  return looksLikeHtml(text) ? sanitizeAnswerHtml(text) : renderMiniMarkdown(text);
-});
+const html = computed(() =>
+  renderAdvice(report.value?.output ?? '', [p('adviceCurrent'), 'P95', p('adviceSuggested')], p('adviceFormat'))
+);
 
 async function load(silent = false) {
   if (!silent) loading.value = true;
@@ -195,13 +193,112 @@ onBeforeUnmount(stop);
 }
 
 .advice-body {
-  max-height: 320px;
+  max-height: clamp(220px, 42vh, 520px);
   margin-top: 8px;
   overflow-y: auto;
   font-size: 13px;
   line-height: 1.7;
 }
 
+.advice-body {
+  color: var(--panel-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.advice-body :deep(p) {
+  margin: 6px 0;
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+.advice-body :deep(p:first-child) {
+  padding: 9px 12px;
+  margin: 0 0 10px;
+  border-left: 3px solid var(--panel-accent);
+  border-radius: 4px;
+  background: var(--panel-tint);
+  color: var(--panel-ink);
+  font-size: 13px;
+}
+.advice-body :deep(.md-h),
+.advice-body :deep(h3) {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--panel-ink);
+}
+.advice-body :deep(code) {
+  font-size: 12px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--panel-inset);
+}
+.advice-body :deep(summary) {
+  cursor: pointer;
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+.advice-body :deep(.report-table) {
+  overflow-x: auto;
+  border: 1px solid var(--panel-edge);
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.advice-body :deep(table) {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  text-align: left;
+  line-height: 1.55;
+  font-size: 13px;
+}
+.advice-body :deep(th) {
+  background: var(--panel-inset);
+  color: var(--panel-muted);
+  text-align: left;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 9px 14px;
+}
+.advice-body :deep(td) {
+  padding: 11px 14px;
+  border-top: 1px solid var(--panel-edge);
+  min-width: 94px;
+}
+.advice-body :deep(td:first-child) {
+  font-weight: 600;
+  min-width: 160px;
+}
+.advice-body :deep(td:last-child) {
+  min-width: 200px;
+  color: var(--panel-muted);
+}
+.advice-body :deep(tbody tr:hover) {
+  background: var(--panel-tint);
+}
+.advice-body :deep(.quantities) {
+  white-space: nowrap;
+  cursor: help;
+}
+.advice-body :deep(.quantities div) {
+  display: grid;
+  grid-template-columns: minmax(34px, auto) 1fr;
+  gap: 10px;
+  line-height: 22px;
+}
+.advice-body :deep(.quantities span) {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--panel-muted);
+}
+.advice-body :deep(.quantities div:last-child) {
+  font-weight: 600;
+  color: var(--panel-accent);
+}
+.advice-body :deep(.replica-change) {
+  white-space: nowrap;
+  font-weight: 600;
+}
 .help-pop {
   max-width: 360px;
 }

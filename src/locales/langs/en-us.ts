@@ -907,6 +907,9 @@ const local = {
       caliberAll: 'MAX',
       caliberAllColumn: 'MAX',
       colByPercentile: 'By {c}',
+      adviceFormat: 'Original units and replica definitions',
+      adviceCurrent: 'Current',
+      adviceSuggested: 'Suggested',
       adviceTitle: 'AI advice',
       adviceHelp:
         'Every day at 8 the AI reads the analysis of the resource dashboard (the same figures as this page, read from Prometheus now), picks the modules that most need a look and writes a short report, which is kept; the newest one is shown here. The AI explains and does not calculate: the figures come from the tool, a result of low confidence or with partial data is written as not certain, and it only writes a report and changes no setting. When the last run failed, the reason is written beside the report.',
